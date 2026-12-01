@@ -204,7 +204,7 @@ function tableEl(T, group) {
       const td = el('td');
       if (k === 0) td.textContent = c;
       else if (c && typeof c === 'object') {
-        td.className = 'gc' + (T.head[k] === 'TOT' ? ' tot' : ''); const sp = el('span', 'gv', c.v); td.append(sp); if (c.hm && c.n) { sp.dataset.hm = JSON.stringify([c.hm]); sp.classList.add('hmx'); sp.dataset.hmt = (r[0] || '') + ' · ' + T.head[k]; } if (c.n) td.append(el('small', null, c.n.toLocaleString('ru')));
+        td.className = 'gc' + (T.head[k] === 'TOT' ? ' tot' : ''); const sp = el('span', 'gv', c.v); td.append(sp); if (c.hm && c.n) { sp.dataset.hm = JSON.stringify([c.hm]); sp.classList.add('hmx'); sp.dataset.hmt = (r[0] || '') + ' · ' + T.head[k]; } if (c.n && !c.ns) td.append(el('small', null, c.n.toLocaleString('ru'))); /* ns — число раздач под цифрой не показывать (оно уже в самой клетке: «раз (доля)») */
         const v = pv(c);
         if (v != null && vals.length >= 1) { const [l1, h1] = T.heatCol ? colLH(k) : T.heatRow ? rowLH(r) : [lo, hi]; const H = heat(v, l1, h1); sp.style.color = H.fg; sp.style.background = H.bg; heated = true; }
         if (c.n && c.n < HEAT_N) td.classList.add(c.n < 30 ? 'few2' : 'few');
