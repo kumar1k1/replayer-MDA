@@ -38,7 +38,7 @@ class Sync {
 
   /* ---------- WebDAV ---------- */
   href(rel) {
-    const parts = [this.folder, ...(rel ? rel.split('/') : [])].filter(Boolean);
+    const parts = [...this.folder.split(/[\\/]+/), ...(rel ? rel.split('/') : [])].filter(Boolean);   // папка может быть вложенной: Покер/Разбор раздач
     return this.url + '/' + parts.map(encodeURIComponent).join('/') + (rel === '' ? '/' : '');
   }
   async req(method, rel, body, headers = {}) {
