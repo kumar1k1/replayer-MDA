@@ -47,8 +47,9 @@ ipcMain.handle('saveSettings', (_, s) => {
   settings = { ...settings, me: s.me, root: s.root };
   writeSettings(settings);
   openRoot(settings.root);
-  return true;
+  return s.copyFrom && s.copyFrom !== s.root ? store.copyFrom(s.copyFrom) : 0;
 });
+ipcMain.handle('countHands', (_, dir) => { try { return store.countHands(dir); } catch { return 0; } });
 ipcMain.handle('pickFolder', async (_, title) => {
   const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];

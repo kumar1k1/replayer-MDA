@@ -129,5 +129,22 @@ function importFolder(dir, author) {
   return list.length;
 }
 
-module.exports = { setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setNote, addMedia, delMedia, delHand,
+/* раздачи в другой папке: сколько их и копирование в текущую (при смене папки) */
+function countHands(dir) {
+  return ls(path.join(dir, 'hands')).filter(id => fs.existsSync(path.join(dir, 'hands', id, 'hand.json'))).length;
+}
+function copyFrom(dir) {
+  let n = 0;
+  for (const id of ls(path.join(dir, 'hands'))) {
+    const src = path.join(dir, 'hands', id), dst = path.join(root, 'hands', id);
+    if (!fs.existsSync(path.join(src, 'hand.json')) || fs.existsSync(dst)) continue;
+    fs.cpSync(src, dst, { recursive: true }); n++;
+  }
+  for (const f of ls(path.join(dir, 'people'))) {
+    const dst = path.join(root, 'people', f);
+    if (f.endsWith('.json') && !fs.existsSync(dst)) fs.copyFileSync(path.join(dir, 'people', f), dst);
+  }
+  return n;
+}
+module.exports = { countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };

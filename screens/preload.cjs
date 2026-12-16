@@ -5,6 +5,7 @@ const call = (n, ...a) => ipcRenderer.invoke(n, ...a);
 contextBridge.exposeInMainWorld('api', {
   settings: () => call('settings'),
   saveSettings: s => call('saveSettings', s),
+  countHands: dir => call('countHands', dir),
   pickFolder: t => call('pickFolder', t),
   loadAll: () => call('loadAll'),
   addHand: o => call('addHand', o),

@@ -1,7 +1,7 @@
 {
   "name": "razbor-razdach",
   "productName": "Разбор раздач",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Разбор раздач: лента скриншотов, комментарии и прикреплённые скрины",
   "main": "main.cjs",
   "private": true,
@@ -36,7 +36,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Разбор раздач",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Razbor-razdach-Setup-${version}.${ext}"
+      "artifactName": "Razbor-razdach-Setup.${ext}"
     }
   },
   "devDependencies": {

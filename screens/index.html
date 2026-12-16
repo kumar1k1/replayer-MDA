@@ -719,9 +719,14 @@ function setup(first) {
       const name = $('#sName').value.trim();
       if (!name) { $('#sErr').textContent = 'Напишите ник'; $('#sName').focus(); return; }
       me = { id: s.me?.id || uid(), name, color };
-      try { await api.saveSettings({ me, root }); }
+      let copyFrom = null, n = 0;
+      if (s.root && root !== s.root && (n = await api.countHands(s.root)) > 0 &&
+          confirm(`Скопировать раздачи из прежней папки (` + n + `) в новую?\n\nНужно, если вы переходите на общую облачную папку. Прежняя папка останется как была.`)) copyFrom = s.root;
+      let copied = 0;
+      try { copied = await api.saveSettings({ me, root, copyFrom }); }
       catch { $('#sErr').textContent = 'Эта папка недоступна — выберите другую'; return; }
       $('#setup').hidden = true; showMe(); res(true);
+      if (copied) toast('Скопировано раздач: ' + copied);
     };
   });
 }

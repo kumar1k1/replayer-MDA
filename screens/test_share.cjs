@@ -23,6 +23,14 @@ const mk = `const mk = t => new Promise(r => { const c = document.createElement(
     await new Promise(r => setTimeout(r, 800)); mr.stop(); await new Promise(r => mr.onstop = r); return new Blob(ch).arrayBuffer(); };
   const wait = ms => new Promise(r => setTimeout(r, ms));`;
 const JS = {
+  M: `(async () => { ${mk} await wait(500);
+    await addHands([await mk('m1')]); await addHands([await mk('m2')]); await flushAll();
+    const s = await api.settings(), old = s.root, nw = old + '_облако';
+    const n = await api.countHands(old);
+    const copied = await api.saveSettings({ me: s.me, root: nw, copyFrom: old });
+    await reload();
+    const again = await api.saveSettings({ me: s.me, root: nw, copyFrom: old });
+    return { в_старой: n, скопировано: copied, в_ленте: hands.length, повторно: again, папка: (await api.settings()).root }; })()`,
   N1: `(async () => { ${mk} await wait(500);
     await addHands([await mk('a1')]); $('#note').value = 'коммент Димы'; $('#note').dispatchEvent(new Event('input')); await flushAll();
     await addHands([await mk('a2')]); await addHands([await mk('a3')]); select(null);
