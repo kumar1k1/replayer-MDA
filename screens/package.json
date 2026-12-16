@@ -1,7 +1,7 @@
 {
   "name": "razbor-razdach",
   "productName": "Разбор раздач",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Разбор раздач: лента скриншотов, комментарии и прикреплённые скрины",
   "main": "main.cjs",
   "private": true,
@@ -16,6 +16,8 @@
     "executableName": "razbor-razdach",
     "files": [
       "main.cjs",
+      "preload.cjs",
+      "store.cjs",
       "index.html",
       "icon.png"
     ],

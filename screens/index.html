@@ -186,6 +186,55 @@
            align-items:center; gap:9px; padding:10px 16px; border-radius:12px; font-weight:500;
            background:var(--surface3); border:1px solid var(--line2); box-shadow:0 12px 32px rgba(0,0,0,.5); }
   #toast svg { color:var(--acc); }
+
+  /* люди и цвета */
+  .pdot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--c, var(--acc)); flex:0 0 auto; }
+  #meBtn { gap:8px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .chip.p { color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); }
+  .hand .cap { flex-wrap:wrap; }
+  .hand .num { display:inline-flex; align-items:center; gap:6px; }
+  .hand .num i { width:8px; height:8px; border-radius:50%; background:var(--c); }
+  .hand .pic { position:relative; }
+  .hx { position:absolute; top:10px; right:10px; width:34px; height:34px; padding:0; justify-content:center; border-radius:10px;
+        background:rgba(10,12,15,.78); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.14); color:#fca5a5; }
+  .hx:hover { background:#dc2626; border-color:#dc2626; color:#fff; }
+  .hx svg { width:17px; height:17px; stroke-width:2.4; }
+  .lblby { text-transform:none; letter-spacing:0; font-weight:600; color:var(--text2); margin-left:6px; display:inline-flex; align-items:center; gap:6px; }
+  .box.mine { border-left:3px solid var(--c, var(--acc)); }
+  .th { border-bottom:3px solid var(--c); }
+  .th .who { position:absolute; left:5px; bottom:4px; font-size:11px; font-weight:650; padding:1px 7px; border-radius:6px;
+             background:rgba(10,12,15,.8); color:var(--c); }
+  .vc { border-left:3px solid var(--c); }
+  .vc .play { background:var(--c) !important; }
+  .vc .vn { font-size:12px; font-weight:650; color:var(--c); white-space:nowrap; max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+  .vc .fill { background:var(--c); }
+  .vc .xs { width:24px; }
+  #others { display:flex; flex-direction:column; gap:10px; }
+  .oc { border-radius:12px; padding:11px 14px; border:1px solid color-mix(in srgb, var(--c) 35%, transparent);
+        border-left:3px solid var(--c); background:color-mix(in srgb, var(--c) 7%, var(--bg)); }
+  .oh { display:flex; align-items:center; gap:7px; font-size:12.5px; margin-bottom:5px; }
+  .oh .pdot { background:var(--c); }
+  .oh b { color:var(--c); }
+  .oh span { color:var(--mute); margin-left:auto; }
+  .ot { white-space:pre-wrap; line-height:1.6; }
+  /* окно настроек */
+  #setup { position:fixed; inset:0; z-index:70; background:rgba(3,4,6,.8); backdrop-filter:blur(6px); display:grid; place-items:center; }
+  #setup[hidden] { display:none; }
+  .dlg { width:min(560px, 92vw); background:var(--surface); border:1px solid var(--line2); border-radius:18px; padding:26px 28px;
+         box-shadow:0 30px 80px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:10px; }
+  .dlg h2 { margin:0; font-size:20px; letter-spacing:-.01em; }
+  .dlg .sub { margin:0; color:var(--mute); font-size:13px; line-height:1.55; }
+  .dlg > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; margin-top:8px; }
+  .dlg .box input { padding:10px 13px; font-weight:600; }
+  #sColors { display:flex; gap:10px; }
+  .sw { width:34px; height:34px; padding:0; border-radius:50%; background:var(--c); border:3px solid transparent; }
+  .sw:hover { background:var(--c); border-color:rgba(255,255,255,.3); }
+  .sw.on { border-color:#fff; box-shadow:0 0 0 2px var(--c); }
+  .folder { display:flex; align-items:center; gap:10px; background:var(--bg); border:1px solid var(--line2); border-radius:12px; padding:7px 7px 7px 13px; }
+  #sRoot { flex:1; font-size:13px; word-break:break-all; }
+  .dlg .row { display:flex; align-items:center; gap:10px; margin-top:12px; }
+  #sErr { flex:1; color:var(--red); font-size:13px; }
 </style>
 </head>
 <body>
@@ -205,16 +254,19 @@
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
 </svg>
 
 <header>
   <div class="logo"><div class="mk">♠</div><div><h1>Разбор раздач</h1><small>скрины и заметки</small></div></div>
   <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Добавить раздачу</button>
+  <button id="impBtn" title="Все скриншоты из папки — каждый станет отдельной раздачей"><svg class="i"><use href="#i-folder"/></svg>Загрузить папку</button>
   <span id="count"></span>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
+  <button class="btn-ghost" id="meBtn" title="Имя, цвет и папка с раздачами"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
-<div id="warn">Хранилище браузера недоступно — раздачи живут до закрытия окна. Откройте программу через ярлык «Разбор раздач».</div>
 
 <div id="wrap">
   <div id="feed"><div id="feedIn"></div></div>
@@ -224,10 +276,10 @@
       <div id="sideHead"><span class="ttl"><span id="sideNum"></span><span id="sideTitle"></span></span>
         <button class="btn-ghost" id="sideClose" title="Закрыть (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div id="sideBody">
-        <div class="field"><label for="title">Название</label>
+        <div class="field"><label for="title">Название <span class="lblby" id="titleBy"></span></label>
           <div class="box"><input id="title" placeholder="Например: AKo, 3-бет с BTN, 25 бб"></div></div>
-        <div class="field"><label for="note">Комментарий</label>
-          <div class="box" id="noteBox">
+        <div class="field"><label for="note">Мой комментарий <span class="lblby" id="myWho"></span></label>
+          <div class="box mine" id="noteBox">
             <textarea id="note" placeholder="Что думаю об этой раздаче…"></textarea>
             <div id="att"></div>
             <div id="voices"></div>
@@ -237,6 +289,7 @@
           </div>
           <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии. Голосовое: «Голосовое» — запись, ещё раз — стоп.</div>
         </div>
+        <div class="field" id="othersF"><label>Комментарии других</label><div id="others"></div></div>
       </div>
       <div id="sideFoot"><span id="created"></span>
         <button class="btn-ghost" id="delBtn"><svg class="i"><use href="#i-trash"/></svg>Удалить</button></div>
@@ -254,6 +307,21 @@
   <button class="nav" id="prev"><svg class="i"><use href="#i-l"/></svg></button>
   <button class="nav" id="next"><svg class="i"><use href="#i-r"/></svg></button>
 </div>
+
+<div id="setup" hidden><div class="dlg">
+  <h2 id="sHead">Добро пожаловать</h2>
+  <p class="sub" id="sSub">Как вас подписывать? Ваши комментарии и голосовые будут выделены вашим цветом.</p>
+  <label for="sName">Ваше имя</label>
+  <div class="box"><input id="sName" maxlength="24" placeholder="Например: Дима"></div>
+  <label>Ваш цвет</label>
+  <div id="sColors"></div>
+  <label>Папка с раздачами</label>
+  <div class="folder"><span id="sRoot"></span><button id="sPick">Выбрать…</button></div>
+  <p class="sub">Чтобы разбирать вместе с другом с разных компьютеров, выберите общую облачную папку
+    (Яндекс.Диск, Google Диск, OneDrive), а друг в своей программе — ту же папку. Тогда вы видите его раздачи
+    и комментарии, а он — ваши.</p>
+  <div class="row"><span id="sErr"></span><button class="btn-ghost" id="sCancel">Отмена</button><button class="btn-acc" id="sOk">Готово</button></div>
+</div></div>
 <div id="toast"><svg class="i"><use href="#i-check"/></svg><span></span></div>
 
 <input type="file" id="fileNew" accept="image/*" multiple hidden>
@@ -261,125 +329,162 @@
 
 <script>
 'use strict';
-/* Раздача: { id, created, title, comment, img: {id, blob}, att: [{id, blob}], voice: [{id, blob, dur, created}] }
-   img — скрин раздачи в ленте, att — скрины, прикреплённые к комментарию. */
+/* Данные — в папке на диске (store.cjs через window.api). Раздача:
+   { id, created, author, title, titleBy, imgUrl, notes: [{author, text, updated}],
+     att: [{id, author, created, url}], voice: [{id, author, created, dur, url}] }
+   У каждого человека (people) — имя и цвет; свои комментарии правит только автор. */
 const $ = (s, el = document) => el.querySelector(s);
 const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const urls = new WeakMap();
-const urlOf = b => { let u = urls.get(b); if (!u) { u = URL.createObjectURL(b); urls.set(b, u); } return u; };
 const imgFiles = list => [...(list || [])].filter(f => f && f.type && f.type.startsWith('image/'));
+const extOf = f => (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
 const fmt = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtS = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const mmss = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function toast(t) { const el = $('#toast'); $('#toast span').textContent = t; el.style.display = 'flex';
-  clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2200); }
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2400); }
+function plural(n) { const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? 'раздача' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'раздачи' : 'раздач'; }
 
-/* ---------- хранилище (IndexedDB; если нет — в памяти) ---------- */
-let db = null, spots = [], cur = null;
-function openDb() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('razbor-hands', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('spots', { keyPath: 'id' });
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
+const COLORS = ['#34d399', '#60a5fa', '#f472b6', '#fbbf24', '#a78bfa', '#fb923c', '#22d3ee', '#f87171'];
+let me = null, people = {}, hands = [], cur = null;
+const H = id => hands.find(h => h.id === id);
+const person = id => (me && id === me.id) ? me : (people[id] || { id, name: 'Без имени', color: '#94a3b8' });
+const colorOf = id => person(id).color;
+const nameOf = id => person(id).name;
+const numOf = h => hands.length - hands.indexOf(h);
+
+/* ---------- загрузка из папки ---------- */
+let loading = false, again = false;
+async function reload() {
+  if (loading) { again = true; return; }
+  loading = true;
+  try {
+    const d = await api.loadAll();
+    people = d.people;
+    hands = d.hands.sort((a, b) => b.created - a.created);
+    for (const h of hands) keepPending(h);
+    renderFeed();
+    if (cur) { if (H(cur)) renderSide(); else select(null); }
+  } catch (e) { toast('Не удалось прочитать папку с раздачами'); }
+  finally { loading = false; if (again) { again = false; reload(); } }
 }
-function req(mode, fn) {
-  if (!db) return Promise.resolve(mode === 'readonly' ? [] : null);
-  return new Promise((res, rej) => {
-    const r = fn(db.transaction('spots', mode).objectStore('spots'));
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-}
-const dbPut = s => req('readwrite', st => st.put(s));
-const dbDel = id => req('readwrite', st => st.delete(id));
-const dbAll = () => req('readonly', st => st.getAll());
 
 /* ---------- лента ---------- */
-const numOf = s => spots.length - spots.indexOf(s);
-function handHtml(s) {
-  const has = !!(s.comment || '').trim(), nv = (s.voice || []).length;
-  return `<div class="pic"><img src="${urlOf(s.img.blob)}" alt="" loading="lazy" decoding="async"></div>
-    <div class="cap"><span class="num">#${numOf(s)}</span>
-      <span class="t ${s.title ? '' : 'empty'}">${esc(s.title || 'Без названия')}</span><span class="sp"></span>
-      ${s.att.length ? `<span class="chip on">${ico("clip")}Скринов: ${s.att.length}</span>` : ""}
-      ${nv ? `<span class="chip on">${ico("mic")}Оставлено голосовое${nv > 1 ? " · " + nv : ""}</span>` : ""}
-      <span class="chip ${has ? "on" : ""}">${ico("msg")}${has ? "Оставлен комментарий" : "Нет комментария"}</span>
-      <span class="date">${fmt(s.created)}</span></div>`;
+function capHtml(h) {
+  const chips = [];
+  if (h.att.length) chips.push(`<span class="chip">${ico('clip')}Скринов: ${h.att.length}</span>`);
+  const vb = {};
+  for (const v of h.voice) vb[v.author] = (vb[v.author] || 0) + 1;
+  for (const [a, n] of Object.entries(vb))
+    chips.push(`<span class="chip p" style="--c:${colorOf(a)}">${ico('mic')}Оставлено голосовое${n > 1 ? ' ×' + n : ''} · ${esc(nameOf(a))}</span>`);
+  for (const n of h.notes)
+    chips.push(`<span class="chip p" style="--c:${colorOf(n.author)}">${ico('msg')}Оставлен комментарий · ${esc(nameOf(n.author))}</span>`);
+  if (!h.notes.length) chips.push(`<span class="chip">${ico('msg')}Нет комментария</span>`);
+  return `<span class="num" style="--c:${colorOf(h.author)}" title="Добавил: ${esc(nameOf(h.author))}"><i></i>#${numOf(h)}</span>
+    <span class="t ${h.title ? '' : 'empty'}">${esc(h.title || 'Без названия')}</span><span class="sp"></span>
+    <span class="chips">${chips.join('')}</span><span class="date">${fmt(h.created)}</span>`;
+}
+function setCap(h) {
+  const el = document.querySelector(`.hand[data-id="${h.id}"] .cap`); if (!el) return;
+  const c = capHtml(h); if (el._sig !== c) { el.innerHTML = c; el._sig = c; }
 }
 function renderFeed() {
   const box = $('#feedIn');
-  box.innerHTML = '';
-  const add = document.createElement('div');
-  add.className = 'addZone'; add.id = 'addZone';
-  add.innerHTML = `<div class="plus">${ico('plus')}</div><div><b>Добавить раздачу</b>
-    <span>Перетащите скриншот сюда, нажмите на плюсик или <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>`;
-  box.appendChild(add);
-  for (const s of spots) {
-    const el = document.createElement('div');
-    el.className = 'hand' + (cur === s ? ' sel' : ''); el.dataset.id = s.id;
-    el.innerHTML = handHtml(s);
-    box.appendChild(el);
+  let prev = $('#addZone');
+  if (!prev) {
+    prev = document.createElement('div'); prev.className = 'addZone'; prev.id = 'addZone';
+    prev.innerHTML = `<div class="plus">${ico('plus')}</div><div><b>Добавить раздачу</b>
+      <span>Перетащите скриншоты сюда, нажмите на плюсик или <kbd>Ctrl</kbd>+<kbd>V</kbd>. Всю папку скринов — «Загрузить папку».</span></div>`;
+    box.prepend(prev);
+  }
+  const want = new Set(hands.map(h => h.id));
+  box.querySelectorAll('.hand').forEach(el => { if (!want.has(el.dataset.id)) el.remove(); });
+  for (const h of hands) {
+    let el = box.querySelector(`.hand[data-id="${h.id}"]`);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'hand'; el.dataset.id = h.id;
+      el.innerHTML = `<div class="pic"><img src="${h.imgUrl}" alt="" loading="lazy" decoding="async">${h.author === me.id ? `<button class="hx" title="Удалить раздачу">${ico("x")}</button>` : ""}</div><div class="cap"></div>`;
+    }
+    if (prev.nextElementSibling !== el) prev.after(el);
+    el.classList.toggle('sel', h.id === cur);
+    setCap(h);
+    prev = el;
   }
   filter();
-}
-function refreshHand(s) {
-  const el = document.querySelector(`.hand[data-id="${s.id}"]`);
-  if (el) el.innerHTML = handHtml(s);
 }
 function filter() {
   const q = $('#q').value.trim().toLowerCase();
   let shown = 0;
-  for (const s of spots) {
-    const ok = !q || ((s.title || '') + '\n' + (s.comment || '')).toLowerCase().includes(q);
-    const el = document.querySelector(`.hand[data-id="${s.id}"]`);
+  for (const h of hands) {
+    const txt = [h.title, ...h.notes.map(n => n.text), ...h.notes.map(n => nameOf(n.author))].join('\n').toLowerCase();
+    const ok = !q || txt.includes(q);
+    const el = document.querySelector(`.hand[data-id="${h.id}"]`);
     if (el) el.style.display = ok ? '' : 'none';
     if (ok) shown++;
   }
-  $('#count').textContent = q ? `${shown} из ${spots.length}` : `${spots.length} ${plural(spots.length)}`;
+  $('#count').textContent = q ? `${shown} из ${hands.length}` : `${hands.length} ${plural(hands.length)}`;
 }
-function plural(n) { const a = n % 10, b = n % 100;
-  return a === 1 && b !== 11 ? 'раздача' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'раздачи' : 'раздач'; }
 
+/* ---------- добавление ---------- */
 async function addHands(files) {
   files = imgFiles(files);
   if (!files.length) return;
-  let first = null;
-  for (const f of files) {           // каждый скрин — отдельная раздача
-    const s = { id: uid(), created: Date.now(), title: '', comment: '', img: { id: uid(), blob: f }, att: [] };
-    spots.unshift(s); await dbPut(s); first = s;
-  }
-  renderFeed();
-  select(first);
+  let last = null; const t0 = Date.now();
+  for (const [i, f] of files.entries()) last = await api.addHand({ buf: await f.arrayBuffer(), ext: extOf(f), created: t0 + i });
+  await reload();
+  select(last);
   toast(files.length > 1 ? `Добавлено раздач: ${files.length}` : 'Раздача добавлена');
 }
 async function attach(files) {
   files = imgFiles(files);
   if (!cur || !files.length) return;
-  for (const f of files) cur.att.push({ id: uid(), blob: f });
-  await dbPut(cur); renderAtt(); refreshHand(cur);
+  const id = cur;
+  for (const f of files) await api.addMedia('att', id, { buf: await f.arrayBuffer(), ext: extOf(f) });
+  await reload();
   toast(files.length > 1 ? `Прикреплено скринов: ${files.length}` : 'Скрин прикреплён');
 }
+$('#impBtn').onclick = async () => {
+  const n = await api.importFolder();
+  if (n < 0) return;
+  if (!n) return toast('В этой папке нет картинок');
+  await reload(); $('#feed').scrollTop = 0;
+  toast(`Загружено раздач: ${n}`);
+};
 
-/* ---------- панель комментариев ---------- */
-function select(s) {
-  cur = s;
-  document.querySelectorAll('.hand.sel').forEach(e => e.classList.remove('sel'));
+/* ---------- панель раздачи ---------- */
+function select(id) {
+  if (cur && cur !== id) flushAll();
+  cur = id;
   player.pause(); playId = null;
-  if (!s) { $('#side').classList.remove('open'); return; }
-  const el = document.querySelector(`.hand[data-id="${s.id}"]`);
+  document.querySelectorAll('.hand.sel').forEach(e => e.classList.remove('sel'));
+  if (!id) { $('#side').classList.remove('open'); return; }
+  const h = H(id);
+  const el = document.querySelector(`.hand[data-id="${id}"]`);
   if (el) { el.classList.add('sel'); setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260); }
   $('#side').classList.add('open');
-  showTitle();
-  $('#title').value = s.title || '';
-  $('#note').value = s.comment || '';
+  $('#title').value = h.title || '';
+  const mine = h.notes.find(n => n.author === me.id);
+  $('#note').value = mine ? mine.text : '';
   setSaved('');
-  $('#created').textContent = 'Добавлена ' + fmt(s.created);
-  renderAtt(); renderVoices();
+  renderSide();
   $('#note').focus();
 }
+function renderSide() {
+  const h = H(cur);
+  if (document.activeElement !== $('#title') && !pend.title) $('#title').value = h.title || '';
+  showTitle();
+  $('#titleBy').textContent = h.title && h.titleBy && h.titleBy !== me.id ? '· ' + nameOf(h.titleBy) : '';
+  $('#myWho').innerHTML = `<i class="pdot" style="--c:${me.color}"></i>${esc(me.name)}`;
+  $('#noteBox').style.setProperty('--c', me.color);
+  $('#created').innerHTML = `Добавил <b style="color:${colorOf(h.author)}">${esc(nameOf(h.author))}</b> · ${fmt(h.created)}`;
+  $('#delBtn').style.display = h.author === me.id ? '' : 'none';
+  renderAtt(h); renderVoices(h); renderOthers(h);
+}
 function showTitle() {
-  const t = (cur.title || '').trim();
-  $('#sideNum').textContent = 'Раздача #' + numOf(cur);
+  const h = H(cur), t = ($('#title').value || '').trim();
+  $('#sideNum').textContent = 'Раздача #' + numOf(h);
   $('#sideTitle').textContent = t || 'Без названия';
   $('#sideTitle').className = t ? '' : 'empty';
 }
@@ -388,36 +493,69 @@ function setSaved(st) {
   el.className = st === 'ok' ? 'ok' : '';
   el.innerHTML = st === 'ok' ? ico('check') + 'Сохранено' : st === 'wait' ? 'Сохраняю…' : '';
 }
-function renderAtt() {
-  $('#att').innerHTML = cur.att.map((a, i) =>
-    `<div class="th" data-i="${i}"><img src="${urlOf(a.blob)}" alt=""><button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button></div>`).join('');
+function renderAtt(h) {
+  $('#att').innerHTML = h.att.map((a, i) =>
+    `<div class="th" data-i="${i}" style="--c:${colorOf(a.author)}" title="Прикрепил: ${esc(nameOf(a.author))}">
+      <img src="${a.url}" alt="" loading="lazy"><span class="who">${esc(nameOf(a.author))}</span>
+      ${a.author === me.id ? `<button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button>` : ''}</div>`).join('');
 }
-let saveT = null, saveS = null;
-function changed() {
+function renderOthers(h) {
+  const o = h.notes.filter(n => n.author !== me.id).sort((a, b) => a.updated - b.updated);
+  $('#othersF').style.display = o.length ? '' : 'none';
+  $('#others').innerHTML = o.map(n => `<div class="oc" style="--c:${colorOf(n.author)}">
+      <div class="oh"><i class="pdot"></i><b>${esc(nameOf(n.author))}</b><span>${fmtS(n.updated)}</span></div>
+      <div class="ot">${esc(n.text)}</div></div>`).join('');
+}
+
+/* сохранение своего названия и комментария (через полсекунды после ввода) */
+const pend = {};
+function queue(kind) {
   if (!cur) return;
-  cur.title = $('#title').value; cur.comment = $('#note').value; showTitle();
+  const p = pend[kind]; if (p) clearTimeout(p.t);
+  const o = { id: cur, val: kind === 'note' ? $('#note').value : $('#title').value };
+  o.t = setTimeout(() => flush(kind), 500);
+  pend[kind] = o;
   setSaved('wait');
-  const s = saveS = cur; clearTimeout(saveT);
-  saveT = setTimeout(async () => { saveT = saveS = null; await dbPut(s); if (cur === s) setSaved('ok'); refreshHand(s); }, 400);
 }
-$('#title').oninput = changed; $('#note').oninput = changed;
+function keepPending(h) {             // пока своё не записано — показываем набранное, а не старое с диска
+  const pt = pend.title, pn = pend.note;
+  if (pt && pt.id === h.id) h.title = pt.val;
+  if (pn && pn.id === h.id) setMine(h, pn.val);
+}
+function setMine(h, val) {
+  h.notes = h.notes.filter(n => n.author !== me.id);
+  if (val.trim()) h.notes.push({ author: me.id, text: val, updated: Date.now() });
+}
+async function flush(kind) {
+  const o = pend[kind]; if (!o) return;
+  clearTimeout(o.t); delete pend[kind];
+  if (kind === 'note') await api.setNote(o.id, o.val); else await api.setTitle(o.id, o.val);
+  const h = H(o.id);
+  if (h) { if (kind === 'title') { h.title = o.val; h.titleBy = me.id; } else setMine(h, o.val); setCap(h); filter(); }
+  if (!pend.note && !pend.title && cur === o.id) setSaved('ok');
+}
+const flushAll = () => Promise.all([flush('note'), flush('title')]);
+$('#title').oninput = () => { queue('title'); showTitle(); };
+$('#note').oninput = () => queue('note');
 $('#sideClose').onclick = () => select(null);
 $('#attBtn').onclick = () => $('#fileAtt').click();
 $('#att').onclick = async e => {
+  const h = H(cur);
   const x = e.target.closest('.x');
-  if (x) { if (!confirm('Открепить этот скрин?')) return;
-    cur.att = cur.att.filter(a => a.id !== x.dataset.id); await dbPut(cur); renderAtt(); refreshHand(cur); return; }
+  if (x) { if (!confirm('Открепить этот скрин?')) return; await api.delMedia('att', cur, x.dataset.id); await reload(); return; }
   const th = e.target.closest('.th');
-  if (th) openLb(cur.att.map(a => a.blob), +th.dataset.i, (cur.title || 'Раздача #' + numOf(cur)) + ' · прикреплённые скрины');
+  if (th) openLb(h.att.map(a => a.url), +th.dataset.i, (h.title || 'Раздача #' + numOf(h)) + ' · прикреплённые скрины');
 };
-$('#delBtn').onclick = async () => {
-  if (!cur || !confirm('Удалить раздачу вместе с комментарием и прикреплёнными скринами?')) return;
-  const s = cur; select(null); spots = spots.filter(v => v !== s); await dbDel(s.id); renderFeed(); toast('Раздача удалена');
-};
+async function delHand(id) {
+  const h = H(id); if (!h || h.author !== me.id) return;
+  if (!confirm(`Удалить раздачу #${numOf(h)}${h.title ? " «" + h.title + "»" : ""}?\n\nУдалятся и все комментарии, скрины и голосовые к ней — у друга тоже.`)) return;
+  if (cur === id) { delete pend.note; delete pend.title; select(null); }
+  const ok = await api.delHand(id);
+  await reload(); toast(ok ? 'Раздача удалена' : 'Чужую раздачу удалить нельзя');
+}
+$('#delBtn').onclick = () => cur && delHand(cur);
 
 /* ---------- голосовые ---------- */
-const mmss = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
-const fmtS = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 let rec = null;
 async function startRec() {
   if (!cur) return;
@@ -425,15 +563,16 @@ async function startRec() {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { alert('Нет доступа к микрофону.\nПроверьте: Параметры Windows → Конфиденциальность → Микрофон — разрешить классическим приложениям.'); return; }
   const mr = new MediaRecorder(stream);
-  const chunks = [], s = cur, t0 = Date.now();
+  const chunks = [], id = cur, t0 = Date.now();
   mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   mr.onstop = async () => {
     stream.getTracks().forEach(t => t.stop());
     clearInterval(rec.tick); rec = null; recUi();
     const dur = (Date.now() - t0) / 1000;
     if (dur < 0.7) return toast('Слишком коротко — не сохранено');
-    (s.voice ||= []).push({ id: uid(), blob: new Blob(chunks, { type: mr.mimeType || 'audio/webm' }), dur, created: Date.now() });
-    await dbPut(s); if (cur === s) renderVoices(); refreshHand(s);
+    const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+    await api.addMedia('voice', id, { buf: await blob.arrayBuffer(), ext: 'webm', dur });
+    await reload();
     toast('Голосовое сохранено');
   };
   mr.start(250);
@@ -448,42 +587,45 @@ $('#recBtn').onclick = () => { if (rec) rec.mr.stop(); else startRec(); };
 
 const player = new Audio();
 let playId = null;
-function renderVoices() {
-  $('#voices').innerHTML = (cur.voice || []).map(v =>
-    `<div class="vc" data-id="${v.id}"><button class="play">${ico(playId === v.id && !player.paused ? 'pause' : 'play')}</button>
+function renderVoices(h) {
+  $('#voices').innerHTML = h.voice.map(v =>
+    `<div class="vc" data-id="${v.id}" style="--c:${colorOf(v.author)}"><button class="play">${ico(playId === v.id && !player.paused ? 'pause' : 'play')}</button>
+      <span class="vn">${esc(nameOf(v.author))}</span>
       <div class="bar"><div class="fill"></div></div><span class="vt">${mmss(v.dur)}</span>
-      <span class="vd">${fmtS(v.created)}</span><button class="x" title="Удалить голосовое">${ico('x')}</button></div>`).join('');
+      <span class="vd">${fmtS(v.created)}</span>
+      ${v.author === me.id ? `<button class="x" title="Удалить голосовое">${ico('x')}</button>` : '<span class="xs"></span>'}</div>`).join('');
 }
-function voiceRow() { return playId && document.querySelector(`.vc[data-id="${playId}"]`); }
 player.ontimeupdate = () => {
-  const row = voiceRow(), v = (cur?.voice || []).find(x => x.id === playId);
+  const row = playId && document.querySelector(`.vc[data-id="${playId}"]`);
+  const v = cur && H(cur)?.voice.find(x => x.id === playId);
   if (!row || !v) return;
   $('.fill', row).style.width = Math.min(100, player.currentTime / v.dur * 100) + '%';
   $('.vt', row).textContent = mmss(player.currentTime);
 };
-player.onended = () => { playId = null; if (cur) renderVoices(); };
+player.onended = () => { playId = null; if (cur) renderVoices(H(cur)); };
 $('#voices').onclick = async e => {
   const row = e.target.closest('.vc'); if (!row) return;
-  const v = cur.voice.find(x => x.id === row.dataset.id);
+  const h = H(cur), v = h.voice.find(x => x.id === row.dataset.id);
   if (e.target.closest('.x')) {
     if (!confirm('Удалить это голосовое?')) return;
     if (playId === v.id) { player.pause(); playId = null; }
-    cur.voice = cur.voice.filter(x => x !== v); await dbPut(cur); renderVoices(); refreshHand(cur); return;
+    await api.delMedia('voice', cur, v.id); await reload(); return;
   }
   if (e.target.closest('.play')) {
     if (playId === v.id) { if (player.paused) player.play(); else player.pause(); }
-    else { player.pause(); playId = v.id; player.src = urlOf(v.blob); player.play(); }
-    renderVoices();
+    else { player.pause(); playId = v.id; player.src = v.url; player.play(); }
+    renderVoices(h);
   }
 };
 
 /* ---------- нажатия в ленте ---------- */
 $('#feedIn').onclick = e => {
   if (e.target.closest('#addZone')) { $('#fileNew').click(); return; }
-  const h = e.target.closest('.hand'); if (!h) return;
-  const s = spots.find(v => v.id === h.dataset.id);
-  if (cur === s && e.target.closest('.pic')) openLb([s.img.blob, ...s.att.map(a => a.blob)], 0, s.title || 'Раздача #' + numOf(s));
-  else select(s);
+  const el = e.target.closest('.hand'); if (!el) return;
+  const h = H(el.dataset.id);
+  if (e.target.closest('.hx')) { delHand(h.id); return; }
+  if (cur === h.id && e.target.closest('.pic')) openLb([h.imgUrl, ...h.att.map(a => a.url)], 0, h.title || 'Раздача #' + numOf(h));
+  else select(h.id);
 };
 $('#fab').onclick = () => $('#fileNew').click();
 $('#fileNew').onchange = e => { addHands(e.target.files); e.target.value = ''; };
@@ -492,6 +634,7 @@ $('#q').oninput = filter;
 
 /* ---------- Ctrl+V ---------- */
 document.addEventListener('paste', e => {
+  if (!$('#setup').hidden) return;
   const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
   if (!files.length) return;
   e.preventDefault();
@@ -524,7 +667,7 @@ function openLb(list, i, title) { lbList = list; lbI = i; $('#lbTitle').textCont
 function showLb() {
   const n = lbList.length; lbI = (lbI + n) % n;
   $('#lb').classList.remove('full');
-  $('#lbImg').src = urlOf(lbList[lbI]);
+  $('#lbImg').src = lbList[lbI];
   $('#lbNum').textContent = n > 1 ? `${lbI + 1} / ${n}` : '';
   $('#prev').style.display = $('#next').style.display = n > 1 ? '' : 'none';
 }
@@ -541,22 +684,80 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'ArrowRight') { lbI++; showLb(); }
     return;
   }
-  if (e.key === 'Escape' && cur) select(null);
+  if (e.key === 'Escape' && cur && $('#setup').hidden) select(null);
 });
+
+/* ---------- имя, цвет, папка ---------- */
+function setup(first) {
+  return new Promise(async res => {
+    const s = await api.settings();
+    let color = s.me?.color || COLORS[0], root = s.root || s.defaultRoot;
+    $('#sHead').textContent = first ? 'Добро пожаловать' : 'Настройки';
+    $('#sCancel').style.display = first ? 'none' : '';
+    $('#sName').value = s.me?.name || '';
+    $('#sErr').textContent = '';
+    const paint = () => {
+      $('#sColors').innerHTML = COLORS.map(c => `<button class="sw ${c === color ? 'on' : ''}" data-c="${c}" style="--c:${c}"></button>`).join('');
+      $('#sRoot').textContent = root;
+    };
+    paint();
+    $('#sColors').onclick = e => { const b = e.target.closest('.sw'); if (b) { color = b.dataset.c; paint(); } };
+    $('#sPick').onclick = async () => { const r = await api.pickFolder('Папка с раздачами'); if (r) { root = r; paint(); } };
+    $('#setup').hidden = false; $('#sName').focus();
+    $('#sCancel').onclick = () => { $('#setup').hidden = true; res(false); };
+    $('#sOk').onclick = async () => {
+      const name = $('#sName').value.trim();
+      if (!name) { $('#sErr').textContent = 'Напишите имя'; $('#sName').focus(); return; }
+      me = { id: s.me?.id || uid(), name, color };
+      try { await api.saveSettings({ me, root }); }
+      catch { $('#sErr').textContent = 'Эта папка недоступна — выберите другую'; return; }
+      $('#setup').hidden = true; showMe(); res(true);
+    };
+  });
+}
+function showMe() { $('#meName').textContent = me.name; $('#meDot').style.setProperty('--c', me.color); }
+$('#meBtn').onclick = async () => { await flushAll(); if (await setup(false)) { select(null); await reload(); } };
+
+/* ---------- перенос раздач из прежней версии (хранились внутри программы) ---------- */
+async function migrate() {
+  const s = await api.settings();
+  if (s.migrated) return;
+  try {
+    const dbs = await indexedDB.databases?.() || [];
+    if (dbs.some(d => d.name === 'razbor-hands')) {
+      const db = await new Promise((ok, no) => { const r = indexedDB.open('razbor-hands', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('spots', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      const old = await new Promise((ok, no) => { const r = db.transaction('spots', 'readonly').objectStore('spots').getAll();
+        r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      for (const s of old) {
+        const ext = b => (b.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
+        const id = await api.addHand({ buf: await s.img.blob.arrayBuffer(), ext: ext(s.img.blob), created: s.created, title: s.title || '' });
+        if ((s.comment || '').trim()) await api.setNote(id, s.comment);
+        for (const a of s.att || []) await api.addMedia('att', id, { buf: await a.blob.arrayBuffer(), ext: ext(a.blob), created: s.created });
+        for (const v of s.voice || []) await api.addMedia('voice', id, { buf: await v.blob.arrayBuffer(), ext: 'webm', dur: v.dur, created: v.created });
+      }
+      db.close();
+      if (old.length) toast(`Перенесено раздач из прежней версии: ${old.length}`);
+    }
+  } catch (e) { console.error(e); return; }
+  await api.setMigrated();
+}
 
 /* ---------- перед закрытием программы: дописать всё недописанное ---------- */
 window.flushAll = async () => {
-  if (saveT) { clearTimeout(saveT); const s = saveS; saveT = saveS = null; if (s) await dbPut(s); }
+  await flushAll();
   if (rec) await new Promise(res => { const old = rec.mr.onstop; rec.mr.onstop = async () => { await old(); res(); }; rec.mr.stop(); });
   return true;
 };
 
 /* ---------- запуск ---------- */
 (async () => {
-  try { db = await openDb(); try { navigator.storage?.persist?.(); } catch {} }
-  catch { db = null; $('#warn').style.display = 'block'; }
-  spots = (await dbAll()).sort((a, b) => b.created - a.created);
-  renderFeed();
+  const s = await api.settings();
+  if (!s.me || !s.root || !s.rootOk) await setup(true);
+  else { me = s.me; showMe(); }
+  await migrate();
+  await reload();
+  api.onChanged(reload);
 })();
 </script>
 </body>

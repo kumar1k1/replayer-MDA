@@ -1,0 +1,19 @@
+'use strict';
+/* Мост между окном и диском: окно видит только эти функции. */
+const { contextBridge, ipcRenderer } = require('electron');
+const call = (n, ...a) => ipcRenderer.invoke(n, ...a);
+contextBridge.exposeInMainWorld('api', {
+  settings: () => call('settings'),
+  saveSettings: s => call('saveSettings', s),
+  pickFolder: t => call('pickFolder', t),
+  loadAll: () => call('loadAll'),
+  addHand: o => call('addHand', o),
+  setTitle: (id, t) => call('setTitle', id, t),
+  setNote: (id, t) => call('setNote', id, t),
+  addMedia: (kind, id, o) => call('addMedia', kind, id, o),
+  delMedia: (kind, id, mid) => call('delMedia', kind, id, mid),
+  delHand: id => call('delHand', id),
+  importFolder: () => call('importFolder'),
+  setMigrated: () => call('setMigrated'),
+  onChanged: cb => ipcRenderer.on('changed', () => cb()),
+});

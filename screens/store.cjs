@@ -1,0 +1,125 @@
+'use strict';
+/* Хранилище «Разбора раздач» — обычная папка на диске (её можно сделать общей через облачную папку).
+   <папка>/razbor.json                     — метка
+   <папка>/people/<автор>.json             — { id, name, color }
+   <папка>/hands/<раздача>/hand.json       — { id, created, author, title, titleBy, img }
+                         /<img>             — скрин раздачи
+                         /notes/<автор>.json — { author, text, updated }   (каждый пишет только свой файл)
+                         /att/<id>.json + файл   — прикреплённые скрины { id, author, created, file }
+                         /voice/<id>.json + файл — голосовые { id, author, created, dur, file }
+   Сначала пишется картинка/звук, потом описание: полусинхронизированная запись просто не видна. */
+const fs = require('fs'), path = require('path');
+
+let root = null;
+const IMG = /\.(png|jpe?g|webp|gif|bmp)$/i;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const okId = id => { if (!/^[\w-]{3,64}$/.test(String(id))) throw new Error('bad id'); return id; };
+const okExt = e => (/^[a-z0-9]{2,5}$/i.test(e || '') ? e.toLowerCase() : 'png');
+
+function writeAtomic(p, data) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const t = p + '.tmp' + process.pid;
+  fs.writeFileSync(t, data);
+  fs.renameSync(t, p);
+}
+const writeJson = (p, o) => writeAtomic(p, JSON.stringify(o, null, 1));
+function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }
+const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
+const hdir = id => path.join(root, 'hands', okId(id));
+
+function setRoot(r) {
+  root = r;
+  fs.mkdirSync(path.join(r, 'hands'), { recursive: true });
+  fs.mkdirSync(path.join(r, 'people'), { recursive: true });
+  const m = path.join(r, 'razbor.json');
+  if (!fs.existsSync(m)) writeJson(m, { app: 'razbor-hands', v: 2 });
+}
+const getRoot = () => root;
+
+function metaList(dir) {
+  const out = [];
+  for (const f of ls(dir)) {
+    if (!f.endsWith('.json')) continue;
+    const m = readJson(path.join(dir, f));
+    if (m && m.file && fs.existsSync(path.join(dir, m.file))) out.push({ ...m, path: path.join(dir, m.file) });
+  }
+  return out.sort((a, b) => a.created - b.created);
+}
+
+function loadAll() {
+  const people = {};
+  for (const f of ls(path.join(root, 'people'))) {
+    const p = f.endsWith('.json') && readJson(path.join(root, 'people', f));
+    if (p && p.id) people[p.id] = p;
+  }
+  const hands = [];
+  for (const id of ls(path.join(root, 'hands'))) {
+    const d = path.join(root, 'hands', id);
+    const h = readJson(path.join(d, 'hand.json'));
+    if (!h || !h.img || !fs.existsSync(path.join(d, h.img))) continue;
+    const notes = [];
+    for (const f of ls(path.join(d, 'notes'))) {
+      const n = f.endsWith('.json') && readJson(path.join(d, 'notes', f));
+      if (n && n.author && (n.text || '').trim()) notes.push(n);
+    }
+    hands.push({ ...h, imgPath: path.join(d, h.img), notes,
+      att: metaList(path.join(d, 'att')), voice: metaList(path.join(d, 'voice')) });
+  }
+  return { root, people, hands };
+}
+
+function addHand({ author, buf, ext, created, title, srcPath }) {
+  const id = uid(), d = path.join(root, 'hands', id), img = 'shot.' + okExt(ext);
+  fs.mkdirSync(d, { recursive: true });
+  if (srcPath) fs.copyFileSync(srcPath, path.join(d, img)); else writeAtomic(path.join(d, img), Buffer.from(buf));
+  writeJson(path.join(d, 'hand.json'), { id, created: created || Date.now(), author, title: title || '', titleBy: author, img });
+  return id;
+}
+function setTitle(id, title, author) {
+  const p = path.join(hdir(id), 'hand.json'), h = readJson(p);
+  if (!h) return false;
+  h.title = title; h.titleBy = author;
+  writeJson(p, h); return true;
+}
+function setNote(id, author, text) {
+  const p = path.join(hdir(id), 'notes', okId(author) + '.json');
+  if (!(text || '').trim()) { try { fs.unlinkSync(p); } catch {} return true; }
+  writeJson(p, { author, text, updated: Date.now() }); return true;
+}
+function addMedia(kind, id, { author, buf, ext, dur, created }) {
+  const mid = uid(), d = path.join(hdir(id), kind), file = mid + '.' + okExt(ext);
+  writeAtomic(path.join(d, file), Buffer.from(buf));
+  const m = { id: mid, author, created: created || Date.now(), file };
+  if (dur != null) m.dur = dur;
+  writeJson(path.join(d, mid + '.json'), m);
+  return mid;
+}
+function delMedia(kind, id, mid, author) {   // только своё
+  const d = path.join(hdir(id), kind), m = readJson(path.join(d, okId(mid) + '.json'));
+  if (!m || m.author !== author) return false;
+  try { fs.unlinkSync(path.join(d, mid + '.json')); } catch {}
+  if (m && m.file) try { fs.unlinkSync(path.join(d, path.basename(m.file))); } catch {}
+  return true;
+}
+function delHand(id, author) {            // удалять можно только свою раздачу
+  const h = readJson(path.join(hdir(id), 'hand.json'));
+  if (!h || h.author !== author) return false;
+  fs.rmSync(hdir(id), { recursive: true, force: true }); return true;
+}
+function savePerson(p) { writeJson(path.join(root, 'people', okId(p.id) + '.json'), { id: p.id, name: p.name, color: p.color }); }
+
+/* все картинки папки (без подпапок), старые первыми */
+function imagesIn(dir) {
+  return ls(dir).filter(f => IMG.test(f)).map(f => {
+    const p = path.join(dir, f); let st; try { st = fs.statSync(p); } catch { return null; }
+    return st.isFile() ? { path: p, ext: path.extname(f).slice(1), mtime: st.mtimeMs } : null;
+  }).filter(Boolean).sort((a, b) => a.mtime - b.mtime);
+}
+function importFolder(dir, author) {
+  const list = imagesIn(dir), t0 = Date.now();
+  list.forEach((f, i) => addHand({ author, srcPath: f.path, ext: f.ext, created: t0 + i }));
+  return list.length;
+}
+
+module.exports = { setRoot, getRoot, loadAll, addHand, setTitle, setNote, addMedia, delMedia, delHand,
+  savePerson, importFolder, imagesIn, uid };
