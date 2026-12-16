@@ -4,157 +4,239 @@
 <meta charset="utf-8">
 <title>Разбор раздач</title>
 <style>
-  :root { --bg:#12161b; --panel:#1a2027; --card:#1d242c; --line:#2b333d; --text:#e6e9ee; --mute:#8a94a1;
-          --acc:#3aa76d; --acc2:#45b97b; --sel:#e0b84a; --red:#d45a5a; --pw:440px; }
+  :root {
+    --bg:#0a0c0f; --surface:#12151a; --surface2:#171b21; --surface3:#1e232b;
+    --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+    --text:#f3f5f8; --text2:#c4cad3; --mute:#7f8896;
+    --acc:#34d399; --acc-d:#10b981; --acc-bg:rgba(52,211,153,.12);
+    --gold:#fbbf24; --red:#f87171;
+    --r:14px; --pw:460px;
+    --sh:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
+  }
   * { box-sizing:border-box; }
   html, body { height:100%; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 "Segoe UI", Arial, sans-serif; overflow:hidden; }
-  button { background:#27303a; color:var(--text); border:1px solid #39444f; border-radius:7px; padding:6px 12px;
-           font:inherit; cursor:pointer; }
-  button:hover { background:#313b46; }
-  input, textarea { background:#11151a; color:var(--text); border:1px solid var(--line); border-radius:7px;
-                    padding:8px 10px; font:inherit; width:100%; }
-  input:focus, textarea:focus { outline:none; border-color:var(--acc); }
+  body { margin:0; background:var(--bg); color:var(--text); overflow:hidden;
+         font:14.5px/1.5 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+         -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  svg.i { width:16px; height:16px; flex:0 0 auto; stroke:currentColor; fill:none; stroke-width:2;
+          stroke-linecap:round; stroke-linejoin:round; }
+  button { font:inherit; color:var(--text); cursor:pointer; border:1px solid var(--line2); background:var(--surface2);
+           border-radius:10px; padding:7px 13px; display:inline-flex; align-items:center; gap:7px;
+           transition:background .15s, border-color .15s, color .15s; }
+  button:hover { background:var(--surface3); border-color:rgba(255,255,255,.18); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  .btn-ghost { background:transparent; border-color:transparent; color:var(--text2); }
+  .btn-ghost:hover { background:var(--surface2); border-color:var(--line); color:var(--text); }
+  .btn-acc { background:var(--acc); border-color:var(--acc); color:#04140d; font-weight:600; }
+  .btn-acc:hover { background:#4ee0a8; border-color:#4ee0a8; }
+  input, textarea { font:inherit; color:var(--text); background:transparent; border:none; outline:none; width:100%; }
+  ::placeholder { color:#5f6874; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#262c35; border-radius:10px; border:3px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background:#333b46; }
+  ::-webkit-scrollbar-track { background:transparent; }
 
   /* шапка */
-  header { height:56px; display:flex; align-items:center; gap:12px; padding:0 18px; background:#0e1115;
-           border-bottom:1px solid var(--line); }
-  h1 { font-size:17px; margin:0; font-weight:600; white-space:nowrap; }
-  #count { color:var(--mute); font-size:13px; white-space:nowrap; }
-  #q { max-width:280px; margin-left:auto; }
-  .ghost { background:transparent; border-color:transparent; color:var(--mute); font-size:13px; }
-  .ghost:hover { color:var(--text); background:#1d242c; }
+  header { height:64px; display:flex; align-items:center; gap:14px; padding:0 22px;
+           background:rgba(10,12,15,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  .logo { display:flex; align-items:center; gap:11px; }
+  .logo .mk { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:18px;
+              background:linear-gradient(135deg, #34d399, #0ea5e9); color:#06120d; box-shadow:0 4px 14px rgba(52,211,153,.25); }
+  .logo h1 { font-size:16px; margin:0; font-weight:650; letter-spacing:-.01em; }
+  .logo small { display:block; color:var(--mute); font-size:12px; margin-top:-2px; }
+  .search { margin-left:auto; display:flex; align-items:center; gap:9px; width:320px; height:38px; padding:0 12px;
+            background:var(--surface); border:1px solid var(--line); border-radius:10px; color:var(--mute);
+            transition:border-color .15s, background .15s; }
+  .search:focus-within { border-color:rgba(52,211,153,.55); background:var(--surface2); }
+  .search input { font-size:14px; }
+  #count { color:var(--mute); font-size:12.5px; white-space:nowrap; font-variant-numeric:tabular-nums;
+           padding:3px 10px; border:1px solid var(--line); border-radius:20px; }
+  #warn { background:rgba(251,191,36,.1); color:#fcd34d; border-bottom:1px solid rgba(251,191,36,.2);
+          font-size:13px; padding:7px 22px; display:none; }
 
-  /* раскладка: лента + панель */
-  #wrap { position:relative; height:calc(100% - 56px); display:flex; }
-  #feed { flex:1; overflow-y:auto; scroll-behavior:smooth; padding:22px 24px 120px; }
-  #feedIn { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+  /* раскладка */
+  #wrap { position:relative; height:calc(100% - 64px); display:flex; }
+  #feed { flex:1; overflow-y:auto; padding:26px 28px 140px; }
+  #feedIn { max-width:1000px; margin:0 auto; display:flex; flex-direction:column; gap:24px; }
 
-  /* лента */
-  .hand { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer;
-          transition:border-color .15s, box-shadow .15s; }
-  .hand:hover { border-color:#3d4855; }
-  .hand.sel { border-color:var(--sel); box-shadow:0 0 0 2px var(--sel); }
-  .hand.drop { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc); }
-  .hand .pic { background:#000; display:flex; justify-content:center; }
-  .hand .pic img { max-width:100%; max-height:70vh; display:block; }
-  .hand .cap { display:flex; align-items:center; gap:12px; padding:10px 14px; font-size:13px; color:var(--mute); }
-  .hand .cap .t { color:var(--text); font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .hand .cap .sp { flex:1; }
-  .badge { background:#26303a; border-radius:10px; padding:1px 8px; white-space:nowrap; }
-  .badge.on { background:#1f3b2c; color:#8fdcae; }
-  .n { color:#5d6875; font-variant-numeric:tabular-nums; }
+  /* зона «+» */
+  .addZone { display:flex; align-items:center; gap:18px; padding:20px 22px; border-radius:var(--r); cursor:pointer;
+             border:1.5px dashed rgba(255,255,255,.14); background:var(--surface); color:var(--text2);
+             transition:border-color .15s, background .15s; }
+  .addZone:hover, .addZone.drop { border-color:var(--acc); background:var(--acc-bg); }
+  .addZone .plus { width:46px; height:46px; border-radius:12px; display:grid; place-items:center; flex:0 0 auto;
+                   background:var(--acc-bg); color:var(--acc); }
+  .addZone .plus svg { width:24px; height:24px; stroke-width:2.4; }
+  .addZone b { color:var(--text); font-weight:600; display:block; font-size:15px; }
+  .addZone span { font-size:13px; color:var(--mute); }
+  kbd { font:600 11.5px/1 "Segoe UI", sans-serif; padding:3px 6px; border-radius:5px; background:var(--surface3);
+        border:1px solid var(--line2); border-bottom-width:2px; color:var(--text2); }
 
-  /* плюсик / зона сброса */
-  .addZone { border:2px dashed #3a4552; border-radius:12px; padding:34px 20px; text-align:center; color:var(--mute);
-             cursor:pointer; transition:.15s; }
-  .addZone:hover, .addZone.drop { border-color:var(--acc); color:var(--text); background:#17201b; }
-  .addZone .plus { font-size:44px; line-height:1; color:var(--acc); display:block; margin-bottom:6px; }
-  #fab { position:absolute; left:24px; bottom:24px; width:58px; height:58px; border-radius:50%; font-size:32px;
-         line-height:1; padding:0; background:var(--acc); border:none; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.45); z-index:6; }
-  #fab:hover { background:var(--acc2); }
+  /* карточка раздачи */
+  .hand { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); overflow:hidden;
+          cursor:pointer; box-shadow:var(--sh); transition:border-color .15s, box-shadow .15s; }
+  .hand:hover { border-color:var(--line2); }
+  .hand.sel { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc), 0 10px 30px rgba(16,185,129,.14); }
+  .hand .pic { background:#050607; display:flex; justify-content:center; border-bottom:1px solid var(--line); }
+  .hand .pic img { max-width:100%; max-height:72vh; display:block; image-rendering:auto; }
+  .hand .cap { display:flex; align-items:center; gap:10px; padding:12px 16px; }
+  .hand .num { font-variant-numeric:tabular-nums; color:var(--mute); font-size:12.5px; font-weight:600;
+               background:var(--surface3); border-radius:7px; padding:2px 8px; }
+  .hand .t { font-weight:600; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:-.005em; }
+  .hand .t.empty { color:var(--mute); font-weight:500; }
+  .hand .sp { flex:1; }
+  .hand .date { color:var(--mute); font-size:12.5px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chip { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; padding:3px 9px;
+          border-radius:20px; white-space:nowrap; color:var(--mute); background:var(--surface3); }
+  .chip svg.i { width:13px; height:13px; }
+  .chip.on { color:var(--acc); background:var(--acc-bg); }
 
-  /* перетаскивание поверх всего окна */
-  #dropAll { position:fixed; inset:0; z-index:40; background:rgba(18,30,24,.75); border:4px dashed var(--acc);
-             display:none; align-items:center; justify-content:center; font-size:24px; pointer-events:none; }
+  #fab { height:38px; padding:0 15px 0 11px; box-shadow:0 6px 18px rgba(16,185,129,.25); }
+  #fab svg { width:19px; height:19px; stroke-width:2.6; }
+
+  #dropAll { position:fixed; inset:12px; z-index:40; border-radius:20px; border:2px dashed var(--acc);
+             background:rgba(6,20,14,.82); backdrop-filter:blur(4px); display:none; flex-direction:column;
+             align-items:center; justify-content:center; gap:10px; font-size:20px; font-weight:600; pointer-events:none; }
+  #dropAll svg { width:44px; height:44px; color:var(--acc); }
   body.dragging #dropAll { display:flex; }
 
-  /* панель комментариев */
-  #side { width:0; overflow:hidden; background:var(--panel); border-left:1px solid var(--line);
-          transition:width .22s ease; flex:0 0 auto; }
+  /* боковая панель */
+  #side { width:0; overflow:hidden; flex:0 0 auto; background:var(--surface); border-left:1px solid var(--line);
+          transition:width .24s cubic-bezier(.2,.8,.2,1); }
   #side.open { width:var(--pw); }
   #sideIn { width:var(--pw); height:100%; display:flex; flex-direction:column; }
-  #sideHead { display:flex; align-items:center; gap:8px; padding:14px 16px 10px; border-bottom:1px solid var(--line); }
-  #sideHead .ttl { font-weight:600; flex:1; }
-  #sideClose { padding:2px 10px; font-size:18px; }
-  #sideBody { flex:1; overflow-y:auto; padding:14px 16px 20px; display:flex; flex-direction:column; gap:12px; }
-  .mini { border-radius:8px; overflow:hidden; background:#000; cursor:zoom-in; }
-  .mini img { width:100%; display:block; max-height:200px; object-fit:contain; }
-  label.lbl { font-size:12px; color:var(--mute); text-transform:uppercase; letter-spacing:.04em; margin-bottom:-6px; }
-  #note { min-height:180px; resize:vertical; line-height:1.5; }
-  #noteBox { border:1px solid var(--line); border-radius:9px; background:#11151a; transition:.15s; }
-  #noteBox:focus-within { border-color:var(--acc); }
-  #noteBox.drop { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
-  #noteBox textarea { border:none; background:transparent; }
-  #att { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:0 10px 10px; }
+  #sideHead { display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line); }
+  #sideHead .ttl { flex:1; font-weight:650; font-size:15px; letter-spacing:-.01em; }
+  #sideHead .num { color:var(--mute); font-weight:500; margin-left:6px; }
+  #sideClose { width:34px; height:34px; padding:0; justify-content:center; }
+  #sideBody { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:16px; }
+  .mini { position:relative; border-radius:12px; overflow:hidden; background:#050607; cursor:zoom-in;
+          border:1px solid var(--line); }
+  .mini img { width:100%; display:block; max-height:220px; object-fit:contain; }
+  .mini .zoom { position:absolute; right:8px; bottom:8px; width:30px; height:30px; border-radius:8px; display:grid;
+                place-items:center; background:rgba(10,12,15,.75); backdrop-filter:blur(6px); color:var(--text);
+                opacity:0; transition:opacity .15s; }
+  .mini:hover .zoom { opacity:1; }
+  .field { display:flex; flex-direction:column; gap:7px; }
+  .field > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; }
+  .box { background:var(--bg); border:1px solid var(--line2); border-radius:12px; transition:border-color .15s, box-shadow .15s; }
+  .box:focus-within { border-color:rgba(52,211,153,.6); box-shadow:0 0 0 3px rgba(52,211,153,.12); }
+  .box.drop { border-color:var(--acc); box-shadow:0 0 0 3px rgba(52,211,153,.25); }
+  #title { padding:10px 13px; font-weight:600; }
+  #note { display:block; min-height:200px; resize:vertical; padding:12px 13px; line-height:1.6; color:var(--text); }
+  #att { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:4px 12px 12px; }
   #att:empty { display:none; }
-  .th { position:relative; aspect-ratio:3/2; border-radius:6px; overflow:hidden; background:#000; cursor:zoom-in;
-        border:1px solid var(--line); }
+  .th { position:relative; aspect-ratio:16/10; border-radius:9px; overflow:hidden; background:#050607; cursor:zoom-in;
+        border:1px solid var(--line2); transition:border-color .15s; }
+  .th:hover { border-color:var(--acc); }
   .th img { width:100%; height:100%; object-fit:cover; display:block; }
-  .th .x { position:absolute; top:3px; right:3px; width:22px; height:22px; padding:0; line-height:20px; font-size:15px;
-           border-radius:50%; background:rgba(0,0,0,.75); border:none; color:#fff; display:none; }
-  .th:hover .x { display:block; }
-  .th .x:hover { background:var(--red); }
-  #noteBar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--line);
-             font-size:12px; color:var(--mute); }
+  .th .x { position:absolute; top:5px; right:5px; width:24px; height:24px; padding:0; justify-content:center;
+           border-radius:7px; background:rgba(10,12,15,.8); border:none; opacity:0; transition:opacity .15s; }
+  .th:hover .x { opacity:1; }
+  .th .x:hover { background:var(--red); color:#fff; }
+  .th .x svg { width:13px; height:13px; }
+  #noteBar { display:flex; align-items:center; gap:8px; padding:9px 12px; border-top:1px solid var(--line); }
   #noteBar .sp { flex:1; }
-  #attBtn { font-size:13px; padding:4px 10px; }
-  #saved { color:var(--acc); }
-  #sideFoot { padding:12px 16px; border-top:1px solid var(--line); display:flex; justify-content:space-between;
-              font-size:12px; color:var(--mute); align-items:center; }
-  #delBtn { color:#f0a0a0; font-size:13px; }
+  #attBtn { font-size:13px; padding:6px 11px; }
+  #saved { font-size:12px; color:var(--mute); display:flex; align-items:center; gap:5px; }
+  #saved.ok { color:var(--acc); }
+  .hintline { font-size:12px; color:var(--mute); line-height:1.9; }
+  #sideFoot { display:flex; align-items:center; justify-content:space-between; padding:13px 18px;
+              border-top:1px solid var(--line); font-size:12.5px; color:var(--mute); }
+  #delBtn { color:#fca5a5; font-size:13px; padding:6px 10px; }
+  #delBtn:hover { background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.3); color:#fecaca; }
 
-  /* просмотр скрина */
-  #lb { position:fixed; inset:0; z-index:50; background:rgba(4,6,8,.95); display:flex; flex-direction:column; }
+  /* просмотр */
+  #lb { position:fixed; inset:0; z-index:50; background:rgba(3,4,6,.96); display:flex; flex-direction:column; }
   #lb[hidden] { display:none; }
-  #lbTop { display:flex; gap:12px; align-items:center; padding:10px 16px; color:var(--mute); font-size:13px; }
-  #lbTop .t { color:var(--text); font-weight:600; font-size:15px; }
+  #lbTop { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line); }
+  #lbTop .t { font-weight:650; font-size:15px; }
+  #lbNum { font-size:12.5px; color:var(--mute); padding:2px 9px; border:1px solid var(--line2); border-radius:20px;
+           font-variant-numeric:tabular-nums; }
+  #lbNum:empty { display:none; }
   #lbTop .sp { flex:1; }
-  #lbWrap { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; }
-  #lbImg { max-width:94vw; max-height:calc(100vh - 70px); cursor:zoom-in; transform-origin:0 0; }
+  #lbTop .keys { color:var(--mute); font-size:12.5px; display:flex; gap:6px; align-items:center; }
+  #lbWrap { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:18px; }
+  #lbImg { max-width:100%; max-height:calc(100vh - 100px); cursor:zoom-in; border-radius:6px;
+           box-shadow:0 20px 60px rgba(0,0,0,.6); }
   #lb.full #lbWrap { align-items:flex-start; justify-content:flex-start; }
-  #lb.full #lbImg { max-width:none; max-height:none; cursor:zoom-out; margin:auto; }
-  .nav { position:fixed; top:50%; transform:translateY(-50%); font-size:30px; width:50px; height:80px; padding:0;
-         background:rgba(40,49,59,.7); border:none; }
-  #prev { left:12px; } #next { right:12px; }
+  #lb.full #lbImg { max-width:none; max-height:none; cursor:zoom-out; margin:auto; border-radius:0; }
+  .nav { position:fixed; top:50%; margin-top:-26px; width:52px; height:52px; padding:0; justify-content:center;
+         border-radius:50%; background:rgba(30,35,43,.85); backdrop-filter:blur(8px); }
+  .nav svg { width:22px; height:22px; }
+  #prev { left:18px; } #next { right:18px; }
 
-  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:#2a3340; padding:9px 18px;
-           border-radius:8px; display:none; z-index:60; box-shadow:0 4px 14px rgba(0,0,0,.4); }
-  #warn { background:#3a2a14; color:#f0c987; font-size:13px; padding:6px 18px; display:none; }
+  #toast { position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:60; display:none;
+           align-items:center; gap:9px; padding:10px 16px; border-radius:12px; font-weight:500;
+           background:var(--surface3); border:1px solid var(--line2); box-shadow:0 12px 32px rgba(0,0,0,.5); }
+  #toast svg { color:var(--acc); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+</svg>
+
 <header>
-  <h1>♠ Разбор раздач</h1>
+  <div class="logo"><div class="mk">♠</div><div><h1>Разбор раздач</h1><small>скрины и заметки</small></div></div>
+  <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Раздача</button>
   <span id="count"></span>
-  <input id="q" placeholder="Поиск по названию и комментариям">
-  <button class="ghost" id="exp" title="Сохранить все раздачи со скринами в один файл">Сохранить копию</button>
-  <button class="ghost" id="imp" title="Загрузить раздачи из сохранённой копии">Загрузить копию</button>
+  <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
+  <button class="btn-ghost" id="exp" title="Сохранить все раздачи со скринами в один файл"><svg class="i"><use href="#i-down"/></svg>Сохранить копию</button>
+  <button class="btn-ghost" id="imp" title="Загрузить раздачи из сохранённой копии"><svg class="i"><use href="#i-up"/></svg>Загрузить</button>
 </header>
-<div id="warn">Хранилище браузера недоступно — раздачи живут до закрытия окна. Откройте файл через ярлык.</div>
+<div id="warn">Хранилище браузера недоступно — раздачи живут до закрытия окна. Откройте программу через ярлык «Разбор раздач».</div>
 
 <div id="wrap">
   <div id="feed"><div id="feedIn"></div></div>
-  <button id="fab" title="Добавить раздачу">+</button>
 
   <aside id="side">
     <div id="sideIn">
-      <div id="sideHead"><span class="ttl">Комментарий к раздаче</span><button id="sideClose" title="Закрыть (Esc)">×</button></div>
+      <div id="sideHead"><span class="ttl">Раздача<span class="num" id="sideNum"></span></span>
+        <button class="btn-ghost" id="sideClose" title="Закрыть (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div id="sideBody">
-        <div class="mini" id="mini"><img alt=""></div>
-        <label class="lbl">Название</label>
-        <input id="title" placeholder="Например: AKo, 3-бет с BTN, 25 бб">
-        <label class="lbl">Комментарий и скрины</label>
-        <div id="noteBox">
-          <textarea id="note" placeholder="Что думаю об этой раздаче…&#10;&#10;Скрины сюда: перетащить, «Прикрепить» или Ctrl+V"></textarea>
-          <div id="att"></div>
-          <div id="noteBar"><button id="attBtn">📎 Прикрепить скрин</button><span class="sp"></span><span id="saved"></span></div>
+        <div class="mini" id="mini"><img alt=""><span class="zoom"><svg class="i"><use href="#i-zoom"/></svg></span></div>
+        <div class="field"><label for="title">Название</label>
+          <div class="box"><input id="title" placeholder="Например: AKo, 3-бет с BTN, 25 бб"></div></div>
+        <div class="field"><label for="note">Комментарий</label>
+          <div class="box" id="noteBox">
+            <textarea id="note" placeholder="Что думаю об этой раздаче…"></textarea>
+            <div id="att"></div>
+            <div id="noteBar"><button id="attBtn"><svg class="i"><use href="#i-clip"/></svg>Прикрепить скрин</button>
+              <span class="sp"></span><span id="saved"></span></div>
+          </div>
+          <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии</div>
         </div>
       </div>
-      <div id="sideFoot"><span id="created"></span><button class="ghost" id="delBtn">Удалить раздачу</button></div>
+      <div id="sideFoot"><span id="created"></span>
+        <button class="btn-ghost" id="delBtn"><svg class="i"><use href="#i-trash"/></svg>Удалить</button></div>
     </div>
   </aside>
 </div>
 
-<div id="dropAll">Отпустите — раздача добавится в ленту</div>
+<div id="dropAll"><svg class="i"><use href="#i-img"/></svg>Отпустите — раздача добавится в ленту</div>
 
 <div id="lb" hidden>
   <div id="lbTop"><span class="t" id="lbTitle"></span><span id="lbNum"></span><span class="sp"></span>
-    <span>нажмите — полный размер · ← → листать · Esc — закрыть</span><button id="lbClose">Закрыть</button></div>
+    <span class="keys">клик — полный размер · <kbd>←</kbd><kbd>→</kbd> листать · <kbd>Esc</kbd> закрыть</span>
+    <button class="btn-ghost" id="lbClose"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div id="lbWrap"><img id="lbImg" alt=""></div>
-  <button class="nav" id="prev">‹</button><button class="nav" id="next">›</button>
+  <button class="nav" id="prev"><svg class="i"><use href="#i-l"/></svg></button>
+  <button class="nav" id="next"><svg class="i"><use href="#i-r"/></svg></button>
 </div>
-<div id="toast"></div>
+<div id="toast"><svg class="i"><use href="#i-check"/></svg><span></span></div>
 
 <input type="file" id="fileNew" accept="image/*" multiple hidden>
 <input type="file" id="fileAtt" accept="image/*" multiple hidden>
@@ -165,13 +247,14 @@
 /* Раздача: { id, created, title, comment, img: {id, blob}, att: [{id, blob}] }
    img — скрин раздачи в ленте, att — скрины, прикреплённые к комментарию. */
 const $ = s => document.querySelector(s);
+const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const urls = new WeakMap();
 const urlOf = b => { let u = urls.get(b); if (!u) { u = URL.createObjectURL(b); urls.set(b, u); } return u; };
 const imgFiles = list => [...(list || [])].filter(f => f && f.type && f.type.startsWith('image/'));
 const fmt = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block';
+function toast(t) { const el = $('#toast'); $('#toast span').textContent = t; el.style.display = 'flex';
   clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2200); }
 
 /* ---------- хранилище (IndexedDB; если нет — в памяти) ---------- */
@@ -195,33 +278,35 @@ const dbDel = id => req('readwrite', st => st.delete(id));
 const dbAll = () => req('readonly', st => st.getAll());
 
 /* ---------- лента ---------- */
-function handHtml(s, k) {
-  const has = (s.comment || '').trim() || s.att.length;
-  return `<div class="pic"><img src="${urlOf(s.img.blob)}" alt="" loading="lazy"></div>
-    <div class="cap"><span class="n">#${spots.length - k}</span>
-      <span class="t">${esc(s.title || 'Без названия')}</span><span class="sp"></span>
-      ${s.att.length ? `<span class="badge on">📎 ${s.att.length}</span>` : ''}
-      <span class="badge ${has ? 'on' : ''}">${has ? '💬 есть комментарий' : '💬 нет комментария'}</span>
-      <span>${fmt(s.created)}</span></div>`;
+const numOf = s => spots.length - spots.indexOf(s);
+function handHtml(s) {
+  const has = !!(s.comment || '').trim();
+  return `<div class="pic"><img src="${urlOf(s.img.blob)}" alt="" loading="lazy" decoding="async"></div>
+    <div class="cap"><span class="num">#${numOf(s)}</span>
+      <span class="t ${s.title ? '' : 'empty'}">${esc(s.title || 'Без названия')}</span><span class="sp"></span>
+      ${s.att.length ? `<span class="chip on">${ico('clip')}${s.att.length}</span>` : ''}
+      <span class="chip ${has ? 'on' : ''}">${ico('msg')}${has ? 'Комментарий' : 'Нет комментария'}</span>
+      <span class="date">${fmt(s.created)}</span></div>`;
 }
 function renderFeed() {
   const box = $('#feedIn');
   box.innerHTML = '';
   const add = document.createElement('div');
   add.className = 'addZone'; add.id = 'addZone';
-  add.innerHTML = `<span class="plus">+</span>Перетащите сюда скриншот раздачи, нажмите на плюсик или <b>Ctrl+V</b>`;
+  add.innerHTML = `<div class="plus">${ico('plus')}</div><div><b>Добавить раздачу</b>
+    <span>Перетащите скриншот сюда, нажмите на плюсик или <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>`;
   box.appendChild(add);
-  spots.forEach((s, k) => {
+  for (const s of spots) {
     const el = document.createElement('div');
     el.className = 'hand' + (cur === s ? ' sel' : ''); el.dataset.id = s.id;
-    el.innerHTML = handHtml(s, k);
+    el.innerHTML = handHtml(s);
     box.appendChild(el);
-  });
+  }
   filter();
 }
 function refreshHand(s) {
   const el = document.querySelector(`.hand[data-id="${s.id}"]`);
-  if (el) el.innerHTML = handHtml(s, spots.indexOf(s));
+  if (el) el.innerHTML = handHtml(s);
 }
 function filter() {
   const q = $('#q').value.trim().toLowerCase();
@@ -232,8 +317,10 @@ function filter() {
     if (el) el.style.display = ok ? '' : 'none';
     if (ok) shown++;
   }
-  $('#count').textContent = q ? `найдено ${shown} из ${spots.length}` : `раздач: ${spots.length}`;
+  $('#count').textContent = q ? `${shown} из ${spots.length}` : `${spots.length} ${plural(spots.length)}`;
 }
+function plural(n) { const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? 'раздача' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'раздачи' : 'раздач'; }
 
 async function addHands(files) {
   files = imgFiles(files);
@@ -261,27 +348,33 @@ function select(s) {
   document.querySelectorAll('.hand.sel').forEach(e => e.classList.remove('sel'));
   if (!s) { $('#side').classList.remove('open'); return; }
   const el = document.querySelector(`.hand[data-id="${s.id}"]`);
-  if (el) { el.classList.add('sel'); setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 240); }
+  if (el) { el.classList.add('sel'); setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260); }
   $('#side').classList.add('open');
+  $('#sideNum').textContent = '#' + numOf(s);
   $('#mini img').src = urlOf(s.img.blob);
   $('#title').value = s.title || '';
   $('#note').value = s.comment || '';
-  $('#saved').textContent = '';
-  $('#created').textContent = 'добавлена ' + fmt(s.created);
+  setSaved('');
+  $('#created').textContent = 'Добавлена ' + fmt(s.created);
   renderAtt();
   $('#note').focus();
 }
+function setSaved(st) {
+  const el = $('#saved');
+  el.className = st === 'ok' ? 'ok' : '';
+  el.innerHTML = st === 'ok' ? ico('check') + 'Сохранено' : st === 'wait' ? 'Сохраняю…' : '';
+}
 function renderAtt() {
   $('#att').innerHTML = cur.att.map((a, i) =>
-    `<div class="th" data-i="${i}"><img src="${urlOf(a.blob)}" alt=""><button class="x" data-id="${a.id}" title="Открепить">×</button></div>`).join('');
+    `<div class="th" data-i="${i}"><img src="${urlOf(a.blob)}" alt=""><button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button></div>`).join('');
 }
 let saveT = null;
 function changed() {
   if (!cur) return;
   cur.title = $('#title').value; cur.comment = $('#note').value;
-  $('#saved').textContent = '…';
+  setSaved('wait');
   const s = cur; clearTimeout(saveT);
-  saveT = setTimeout(async () => { await dbPut(s); $('#saved').textContent = 'сохранено'; refreshHand(s); }, 400);
+  saveT = setTimeout(async () => { await dbPut(s); if (cur === s) setSaved('ok'); refreshHand(s); }, 400);
 }
 $('#title').oninput = changed; $('#note').oninput = changed;
 $('#sideClose').onclick = () => select(null);
@@ -291,9 +384,9 @@ $('#att').onclick = async e => {
   if (x) { if (!confirm('Открепить этот скрин?')) return;
     cur.att = cur.att.filter(a => a.id !== x.dataset.id); await dbPut(cur); renderAtt(); refreshHand(cur); return; }
   const th = e.target.closest('.th');
-  if (th) openLb(cur.att.map(a => a.blob), +th.dataset.i, (cur.title || 'Раздача') + ' — прикреплённые скрины');
+  if (th) openLb(cur.att.map(a => a.blob), +th.dataset.i, (cur.title || 'Раздача #' + numOf(cur)) + ' · прикреплённые скрины');
 };
-$('#mini').onclick = () => openLb([cur.img.blob, ...cur.att.map(a => a.blob)], 0, cur.title || 'Раздача');
+$('#mini').onclick = () => openLb([cur.img.blob, ...cur.att.map(a => a.blob)], 0, cur.title || 'Раздача #' + numOf(cur));
 $('#delBtn').onclick = async () => {
   if (!cur || !confirm('Удалить раздачу вместе с комментарием и прикреплёнными скринами?')) return;
   const s = cur; select(null); spots = spots.filter(v => v !== s); await dbDel(s.id); renderFeed(); toast('Раздача удалена');
@@ -304,7 +397,7 @@ $('#feedIn').onclick = e => {
   if (e.target.closest('#addZone')) { $('#fileNew').click(); return; }
   const h = e.target.closest('.hand'); if (!h) return;
   const s = spots.find(v => v.id === h.dataset.id);
-  if (cur === s && e.target.closest('.pic')) openLb([s.img.blob, ...s.att.map(a => a.blob)], 0, s.title || 'Раздача');
+  if (cur === s && e.target.closest('.pic')) openLb([s.img.blob, ...s.att.map(a => a.blob)], 0, s.title || 'Раздача #' + numOf(s));
   else select(s);
 };
 $('#fab').onclick = () => $('#fileNew').click();
@@ -322,15 +415,11 @@ document.addEventListener('paste', e => {
 });
 
 /* ---------- перетаскивание ---------- */
-let dragN = 0;
+let dragN = 0, dropEl = null;
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
-document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragN++; });
+document.addEventListener('dragenter', e => { if (hasFiles(e)) dragN++; });
 document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragN <= 0) { dragN = 0; markDrop(null); } });
-function dropTarget(t) {
-  if (cur && t.closest?.('#side')) return $('#noteBox');
-  return null;
-}
-let dropEl = null;
+const dropTarget = t => (cur && t.closest?.('#side')) ? $('#noteBox') : null;
 function markDrop(el) {
   document.body.classList.toggle('dragging', dragN > 0 && !el);
   if (dropEl === el) return; dropEl?.classList.remove('drop'); dropEl = el; el?.classList.add('drop');
@@ -351,7 +440,7 @@ function showLb() {
   const n = lbList.length; lbI = (lbI + n) % n;
   $('#lb').classList.remove('full');
   $('#lbImg').src = urlOf(lbList[lbI]);
-  $('#lbNum').textContent = n > 1 ? `${lbI + 1} из ${n}` : '';
+  $('#lbNum').textContent = n > 1 ? `${lbI + 1} / ${n}` : '';
   $('#prev').style.display = $('#next').style.display = n > 1 ? '' : 'none';
 }
 function closeLb() { $('#lb').hidden = true; lbList = null; }
