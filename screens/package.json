@@ -1,0 +1,44 @@
+{
+  "name": "razbor-razdach",
+  "productName": "Разбор раздач",
+  "version": "1.0.0",
+  "description": "Разбор раздач: лента скриншотов, комментарии и прикреплённые скрины",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron make_icon.cjs",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "local.razbor.razdach",
+    "productName": "Разбор раздач",
+    "executableName": "razbor-razdach",
+    "files": [
+      "main.cjs",
+      "index.html",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Разбор раздач",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Razbor-razdach-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0"
+  }
+}
