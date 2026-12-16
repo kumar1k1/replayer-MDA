@@ -1,46 +1,51 @@
 'use strict';
-/* Сквозная проверка: два окна программы и тестовый Диск (dav_server.cjs на порту 1920).
-   npx electron test_e2e.cjs A1 | B | A2 — по очереди. */
+/* Сквозная проверка по IP: два окна программы. Дима — главная (порт 47811), Саша подключается к 127.0.0.1:47811.
+   Дима открыт всё время: npx electron test_e2e.cjs HOST (в фоне), затем npx electron test_e2e.cjs B.
+   SHOT=файл — снимок окна. Всё во временной папке. */
 const { app } = require('electron');
 const path = require('path'), os = require('os'), fs = require('fs');
-const step = process.argv[process.argv.length - 1], who = step === 'B' ? 'B' : 'A';
+const step = process.argv[process.argv.length - 1], who = step === 'B' || step === 'SB' ? 'B' : 'A';
 const T = path.join(os.tmpdir(), 'razbor-e2e');
 app.setPath('userData', path.join(T, 'user' + who));
 const sf = path.join(T, 'user' + who, 'settings.json');
 const s = fs.existsSync(sf) ? JSON.parse(fs.readFileSync(sf, 'utf8')) : {};
 s.me = who === 'A' ? { id: 'userAAA1', name: 'Дима', color: '#34d399' } : { id: 'userBBB2', name: 'Саша', color: '#60a5fa' };
 s.root = path.join(T, 'root' + who); s.migrated = true;
-s.sync = { ...(s.sync || {}), url: 'http://127.0.0.1:1920' };
 fs.mkdirSync(path.dirname(sf), { recursive: true }); fs.writeFileSync(sf, JSON.stringify(s));
-const waitOk = `const waitOk = async () => { for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (syncState.state === 'ok' && syncState.at > t0) return true; } return syncState; };`;
+const sleep = 'const sleep = ms => new Promise(r => setTimeout(r, ms));';
 const JS = {
-  S: `(async () => { $('#meBtn').click(); await new Promise(r => setTimeout(r, 800)); $('#yHelp').click(); $('#yCheck').click(); await new Promise(r => setTimeout(r, 1500)); return 1; })()`,
-  A1: `(async () => { const t0 = Date.now(); ${waitOk}
-    await api.syncSave({ login: 'dima', pass: 'app-pass', folder: 'Разбор раздач', on: true });
-    const chk = await api.syncCheck({ login: 'dima', pass: '', folder: 'Разбор раздач' });
+  HOST: `(async () => { ${sleep}
+    const st = await api.syncSave({ mode: 'host', port: 47811, pass: 'секрет', addr: '' });
     const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(0, 0, 50, 50);
     const f = await new Promise(r => c.toBlob(b => r(new File([b], 'a.png', { type: 'image/png' }))));
     await addHands([f]);
     $('#title').value = 'KQs от Димы'; $('#title').dispatchEvent(new Event('input'));
     $('#note').value = 'Дима: тут колл'; $('#note').dispatchEvent(new Event('input')); await flushAll();
-    const ok = await waitOk();
-    return { проверка_входа: chk, синхронизация: ok, шапка: $('#syncTxt').textContent }; })()`,
-  B: `(async () => { const t0 = Date.now(); ${waitOk}
-    await api.syncSave({ login: 'dima', pass: 'app-pass', folder: 'Разбор раздач', on: true });
-    await waitOk(); await new Promise(r => setTimeout(r, 1500));
+    const head1 = $('#syncTxt').textContent;
+    for (let i = 0; i < 80; i++) { await sleep(500); const h = hands.find(h => h.title === 'KQs от Димы'); if (h && h.notes.some(n => n.author === 'userBBB2')) break; }
+    await sleep(1500);
     const h = hands.find(h => h.title === 'KQs от Димы');
-    if (!h) return { ошибка: 'раздачи Димы нет', раздач: hands.length };
+    return { сервер: st.state, шапка_до: head1, шапка_после: $('#syncTxt').textContent, коммент_Саши: h.notes.find(n => n.author === 'userBBB2')?.text,
+      раздачи: hands.map(h => h.title), новых: $('#cNew b').textContent }; })()`,
+  B: `(async () => { ${sleep}
+    const bad = await api.syncCheck({ addr: '127.0.0.1:47811', pass: 'не тот' });
+    const good = await api.syncCheck({ addr: '127.0.0.1:47811', pass: 'секрет' });
+    await api.syncSave({ mode: 'join', addr: '127.0.0.1:47811', pass: 'секрет' });
+    for (let i = 0; i < 40 && !hands.length; i++) await sleep(500);
+    await sleep(1500);
+    const h = hands.find(h => h.title === 'KQs от Димы');
+    if (!h) return { ошибка: 'раздачи Димы нет', проверка: good, шапка: $('#syncTxt').textContent };
     select(h.id);
     const ro = $('#title').readOnly;
     $('#note').value = 'Саша: тут фолд'; $('#note').dispatchEvent(new Event('input')); await flushAll();
-    await new Promise(r => setTimeout(r, 2500)); await waitOk();
-    return { видит_раздачу_Димы: true, коммент_Димы: h.notes.find(n => n.author === 'userAAA1')?.text, новых: $('#cNew b').textContent,
+    const c = document.createElement('canvas'); c.width = 200; c.height = 100;
+    const f = await new Promise(r => c.toBlob(b => r(new File([b], 's.png', { type: 'image/png' }))));
+    select(null); await addHands([f]); $('#title').value = 'раздача Саши'; $('#title').dispatchEvent(new Event('input')); await flushAll();
+    await sleep(5000);
+    return { проверка_плохой: bad, проверка_верный: good, коммент_Димы: h.notes.find(n => n.author === 'userAAA1')?.text,
       название_только_чтение: ro, шапка: $('#syncTxt').textContent }; })()`,
-  A2: `(async () => { const t0 = Date.now(); ${waitOk}
-    await waitOk(); await new Promise(r => setTimeout(r, 1500));
-    const h = hands.find(h => h.title === 'KQs от Димы');
-    return { коммент_Саши: h.notes.find(n => n.author === 'userBBB2')?.text, новых: $('#cNew b').textContent,
-      метки: [...document.querySelectorAll('.hand .chip')].map(c => c.textContent.trim()) }; })()`,
+  S: `(async () => { $('#meBtn').click(); await new Promise(r => setTimeout(r, 2500)); $('#lHelpH').click(); await new Promise(r => setTimeout(r, 300)); return 1; })()`,
+  SB: `(async () => { $('#meBtn').click(); await new Promise(r => setTimeout(r, 800)); $('#lCheck').click(); await new Promise(r => setTimeout(r, 1500)); return 1; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
   await new Promise(r => setTimeout(r, 1200));

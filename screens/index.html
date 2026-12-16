@@ -256,6 +256,13 @@
   .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .yrow { display:flex; align-items:center; gap:10px; }
   .yrow .sp { flex:1; }
+  .lhelp { font-size:12.5px; color:var(--acc); align-self:flex-start; }
+  .seg { display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--bg2, rgba(255,255,255,.04)); border:1px solid var(--line, rgba(255,255,255,.08)); }
+  .seg button { flex:1; padding:9px 10px; border-radius:9px; font-size:13px; color:var(--text2); background:none; border:0; cursor:pointer; }
+  .seg button.on { background:var(--acc); color:#06140e; font-weight:650; }
+  .addr { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .addr b { font-size:15px; letter-spacing:.02em; user-select:text; }
+  #lRes { font-size:13px; } #lRes.ok { color:var(--acc); } #lRes.bad { color:var(--red); }
   #yHelp { font-size:12.5px; color:var(--acc); }
   #yRes { font-size:13px; }
   #yRes.ok { color:var(--acc); } #yRes.bad { color:var(--red); }
@@ -302,7 +309,7 @@
   <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария">Без моего комментария <b>0</b></button>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
   <button class="btn-ghost sy-off" id="syncBtn"><svg class="i"><use href="#i-cloud"/></svg><span id="syncTxt"></span></button>
-  <button class="btn-ghost" id="meBtn" title="Ник, цвет и Яндекс.Диск"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
+  <button class="btn-ghost" id="meBtn" title="Ник, цвет и связь с другом"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
 
 <div id="wrap">
@@ -355,24 +362,36 @@
   <label>Ваш цвет</label>
   <div id="sColors"></div>
   <div id="sSyncBlock" class="blk">
-  <label>Совместный разбор через Яндекс.Диск</label>
-  <p class="sub">Программа сама отправляет ваши раздачи и комментарии в общую папку на Яндекс.Диске и забирает раздачи друга.
-    Ставить Яндекс.Диск на компьютер не нужно.</p>
-  <div class="two">
-    <div class="box"><input id="yLogin" placeholder="Логин Яндекса" autocomplete="off" spellcheck="false"></div>
-    <div class="box"><input id="yPass" type="password" placeholder="Пароль приложения" autocomplete="new-password"></div>
+  <label>Разбор вдвоём — связь с другом по IP</label>
+  <div class="seg" id="lMode">
+    <button data-m="off">Без связи</button><button data-m="host">Моя программа главная</button><button data-m="join">Подключиться к другу</button>
   </div>
-  <div class="box"><input id="yFolder" placeholder="Общая папка на Диске" spellcheck="false"></div>
-  <div class="yrow"><button id="yCheck">Проверить</button><span id="yRes"></span><span class="sp"></span>
-    <button class="btn-ghost" id="yHelp">Как получить пароль приложения?</button></div>
-  <ol class="sub steps" id="ySteps" hidden>
-    <li>Откройте <a href="#" data-u="https://id.yandex.ru/security/app-passwords">Яндекс ID → Безопасность → Пароли приложений</a>.</li>
-    <li>«Создать пароль» → «Файлы (WebDAV)» → название, например «Разбор раздач» → скопируйте пароль и вставьте сюда.
-      Основной пароль от почты сюда не вводится.</li>
-    <li>Общую папку создайте на <a href="#" data-u="https://disk.yandex.ru/client/disk">disk.yandex.ru</a>,
-      «Настроить доступ» → пригласите друга с полным доступом.</li>
-    <li>Друг принимает приглашение и вводит в своей программе свой логин, свой пароль приложения и то же название папки.</li>
-  </ol>
+  <div id="lHost" class="blk">
+    <p class="sub">Друг подключается к вашей программе по адресу и паролю. Пока ваша программа открыта, раздачи и комментарии
+      ходят в обе стороны; пока закрыта — каждый работает у себя, всё догонится при следующем включении.</p>
+    <div class="two">
+      <div class="box"><input id="lPassH" type="password" placeholder="Пароль для друга" autocomplete="new-password"></div>
+      <div class="box"><input id="lPort" inputmode="numeric" placeholder="Порт"></div>
+    </div>
+    <div class="addr"><span class="sub">Адрес для друга:</span> <b id="lAddr">—</b><button class="btn-ghost" id="lCopy">Скопировать</button></div>
+    <p class="sub" id="lLocal"></p>
+    <button class="btn-ghost lhelp" id="lHelpH">Что настроить в роутере?</button>
+    <ol class="sub steps" id="lStepsH" hidden>
+      <li>Нужен «белый» внешний IP: спросите у провайдера, что ваш адрес <b id="lExt2">…</b> белый (постоянный). Если нет — подключите услугу.</li>
+      <li>В настройках роутера (обычно 192.168.0.1 или 192.168.1.1) найдите «Переадресация портов» / «Port forwarding» / «Виртуальные серверы»:
+        внешний порт <b class="pp">47800</b> → этот компьютер (<b id="lLan">…</b>), порт <b class="pp">47800</b>, протокол TCP.</li>
+      <li>При первом включении Windows спросит про доступ к сети — нажмите «Разрешить».</li>
+      <li>Отправьте другу адрес и пароль. Друг: Настройки → «Подключиться к другу» → адрес и пароль → «Проверить».</li>
+    </ol>
+  </div>
+  <div id="lJoin" class="blk">
+    <p class="sub">Введите адрес и пароль, которые прислал владелец главной программы.</p>
+    <div class="two">
+      <div class="box"><input id="lAddrJ" placeholder="Адрес, например 95.24.10.7:47800" spellcheck="false"></div>
+      <div class="box"><input id="lPassJ" type="password" placeholder="Пароль" autocomplete="new-password"></div>
+    </div>
+    <div class="yrow"><button id="lCheck">Проверить</button><span id="lRes"></span></div>
+  </div>
   </div>
   <div id="sFolderBlock" class="blk">
   <label>Папка на этом компьютере</label>
@@ -744,9 +763,13 @@ function setup(first) {
     $('#sCancel').style.display = first ? 'none' : '';
     $('#sFolderBlock').style.display = $('#sSyncBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет
     const y = (await api.syncGet()).cfg || {};
-    $('#yLogin').value = y.login || ''; $('#yPass').value = ''; $('#yFolder').value = y.folder || 'Разбор раздач';
-    $('#yPass').placeholder = y.hasPass ? 'Сохранён ✓' : 'Пароль приложения';
-    $('#yRes').textContent = ''; $('#yRes').className = '';
+    link = { ...y };
+    $('#lPassH').value = $('#lPassJ').value = '';
+    $('#lPassH').placeholder = y.hasPass && y.mode === 'host' ? 'Пароль сохранён ✓' : 'Придумайте пароль для друга';
+    $('#lPassJ').placeholder = y.hasPass && y.mode === 'join' ? 'Пароль сохранён ✓' : 'Пароль';
+    $('#lPort').value = y.port; $('#lAddrJ').value = y.addr || '';
+    $('#lRes').textContent = ''; $('#lRes').className = '';
+    paintLink();
     $('#sName').value = s.me?.name || '';
     $('#sErr').textContent = '';
     const paint = () => {
@@ -768,34 +791,60 @@ function setup(first) {
       let copied = 0;
       try { copied = await api.saveSettings({ me, root, copyFrom }); }
       catch { $('#sErr').textContent = 'Эта папка недоступна — выберите другую'; return; }
-      if (!first) await api.syncSave({ login: $('#yLogin').value, pass: $('#yPass').value, folder: $('#yFolder').value, on: !!$('#yLogin').value.trim() });
+      if (!first) {
+        const hp = $('#lPassH').value, jp = $('#lPassJ').value;
+        if (link.mode === 'host' && !hp && !(link.hasPass && link.savedMode === 'host')) { $('#sErr').textContent = 'Придумайте пароль для друга'; $('#lPassH').focus(); return; }
+        if (link.mode === 'join' && !$('#lAddrJ').value.trim()) { $('#sErr').textContent = 'Введите адрес главной программы'; $('#lAddrJ').focus(); return; }
+        const st = await api.syncSave({ mode: link.mode, port: $('#lPort').value, addr: $('#lAddrJ').value, pass: link.mode === 'host' ? hp : jp });
+        if (st && st.state === 'err') toast(st.msg);
+      }
       $('#setup').hidden = true; showMe(); res(true);
       if (copied) toast('Скопировано раздач: ' + copied);
     };
   });
 }
-$('#yCheck').onclick = async () => {
-  const el = $('#yRes'); el.className = ''; el.textContent = 'Проверяю…';
-  const f = $('#yFolder').value.trim() || 'Разбор раздач';
-  const r = await api.syncCheck({ login: $('#yLogin').value.trim(), pass: $('#yPass').value, folder: f });
-  el.className = r.ok ? 'ok' : 'bad';
-  el.textContent = !r.ok ? r.msg : r.folder ? 'Вход есть, папка «' + f + '» найдена' : 'Вход есть. Папки «' + f + '» нет — программа создаст её';
+let link = { mode: 'off' };
+function paintLink() {
+  link.savedMode ??= link.mode;
+  for (const b of $('#lMode').children) b.classList.toggle('on', b.dataset.m === link.mode);
+  $('#lHost').style.display = link.mode === 'host' ? '' : 'none';
+  $('#lJoin').style.display = link.mode === 'join' ? '' : 'none';
+  const port = +$('#lPort').value || 47800;
+  document.querySelectorAll('.pp').forEach(e => e.textContent = port);
+  $('#lAddr').textContent = link.ext ? link.ext + ':' + port : 'узнаю…';
+  $('#lExt2').textContent = link.ext || '—';
+  $('#lLan').textContent = (link.ips || []).join(', ') || '—';
+  $('#lLocal').textContent = (link.ips || []).length ? 'Если друг в той же домашней сети: ' + link.ips.map(i => i + ':' + port).join(', ') : '';
+  if (link.mode === 'host' && !link.ext && !link.extAsked) {
+    link.extAsked = true;
+    api.extIp().then(ip => { link.ext = ip || ''; if (!ip) $('#lAddr').textContent = 'не удалось узнать — посмотрите на 2ip.ru'; else paintLink(); });
+  }
+}
+$('#lMode').onclick = e => { const b = e.target.closest('button'); if (b) { link.mode = b.dataset.m; paintLink(); } };
+$('#lPort').oninput = paintLink;
+$('#lHelpH').onclick = () => { $('#lStepsH').hidden = !$('#lStepsH').hidden; };
+$('#lCopy').onclick = () => { navigator.clipboard.writeText($('#lAddr').textContent); toast('Адрес скопирован'); };
+$('#lCheck').onclick = async () => {
+  const el = $('#lRes'); el.className = ''; el.textContent = 'Проверяю…';
+  const r = await api.syncCheck({ addr: $('#lAddrJ').value.trim(), pass: $('#lPassJ').value });
+  el.className = r.ok ? 'ok' : 'bad'; el.textContent = r.ok ? 'Связь есть, пароль верный' : r.msg;
 };
-$('#yHelp').onclick = () => { $('#ySteps').hidden = !$('#ySteps').hidden; };
-$('#ySteps').onclick = e => { const a = e.target.closest('a[data-u]'); if (a) { e.preventDefault(); api.openUrl(a.dataset.u); } };
 
 /* состояние синхронизации в шапке */
 let syncState = { state: 'off' };
-function showSync(st) {
-  syncState = st || { state: 'off' };
-  const b = $('#syncBtn'), t = { off: 'Яндекс.Диск не подключён', busy: 'Синхронизация…', err: 'Нет связи с Диском',
-    ok: 'Синхронизировано · ' + new Date(syncState.at || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) }[syncState.state];
+function showSync(x) {
+  syncState = x || { state: 'off' };
+  const st = syncState, hm = t => new Date(t || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const b = $('#syncBtn'), t = st.state === 'off' ? 'Без связи с другом' : st.state === 'busy' ? 'Синхронизация…'
+    : st.state === 'err' ? (st.mode === 'host' ? 'Связь не включена' : 'Нет связи с главной программой')
+    : st.state === 'host' ? 'Жду подключения друга'
+    : st.mode === 'host' ? 'Друг на связи · ' + hm(st.at) : 'Синхронизировано · ' + hm(st.at);
   $('#syncTxt').textContent = t;
-  b.className = 'btn-ghost sy-' + syncState.state;
-  b.title = syncState.state === 'err' ? syncState.msg : syncState.state === 'off' ? 'Подключить Яндекс.Диск для разбора вдвоём' : 'Нажмите, чтобы синхронизировать сейчас';
+  b.className = 'btn-ghost sy-' + (st.state === 'host' ? 'busy' : st.state);
+  b.title = st.state === 'err' ? st.msg : st.state === 'off' ? 'Включить разбор вдвоём' : st.mode === 'host' ? 'Ваша программа главная' : 'Нажмите, чтобы синхронизировать сейчас';
 }
 $('#syncBtn').onclick = async () => {
-  if (syncState.state === 'off' || (syncState.state === 'err' && syncState.code === 401)) { $('#meBtn').click(); return; }
+  if (syncState.state === 'off' || syncState.mode === 'host' || (syncState.state === 'err' && syncState.code === 401)) { $('#meBtn').click(); return; }
   if (syncState.state === 'err') toast(syncState.msg);
   api.syncNow();
 };

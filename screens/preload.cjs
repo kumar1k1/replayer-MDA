@@ -22,6 +22,6 @@ contextBridge.exposeInMainWorld('api', {
   syncSave: c => call('syncSave', c),
   syncCheck: c => call('syncCheck', c),
   syncNow: () => call('syncNow'),
-  openUrl: u => call('openUrl', u),
+  extIp: () => call('extIp'),
   onSync: cb => ipcRenderer.on('syncStatus', (_, s) => cb(s)),
 });

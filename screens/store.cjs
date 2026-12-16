@@ -114,7 +114,10 @@ function delHand(id, author) {            // удалять можно толь�
   if (!h || h.author !== author) return false;
   fs.rmSync(hdir(id), { recursive: true, force: true }); return true;
 }
-function savePerson(p) { writeJson(path.join(root, 'people', okId(p.id) + '.json'), { id: p.id, name: p.name, color: p.color }); }
+function savePerson(p) {   // пишем, только если изменилось: иначе каждый запуск гонял бы файл другу
+  const f = path.join(root, 'people', okId(p.id) + '.json'), v = { id: p.id, name: p.name, color: p.color };
+  if (JSON.stringify(readJson(f)) !== JSON.stringify(v)) writeJson(f, v);
+}
 
 /* все картинки папки (без подпапок), старые первыми */
 function imagesIn(dir) {
