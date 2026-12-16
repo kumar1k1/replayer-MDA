@@ -225,9 +225,10 @@
          box-shadow:0 30px 80px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:10px; }
   .dlg h2 { margin:0; font-size:20px; letter-spacing:-.01em; }
   .dlg .sub { margin:0; color:var(--mute); font-size:13px; line-height:1.55; }
-  .dlg > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; margin-top:8px; }
+  .dlg > label, #sFolderBlock > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; margin-top:8px; }
   .dlg .box input { padding:10px 13px; font-weight:600; }
   #sColors { display:flex; gap:10px; }
+  #sFolderBlock { display:flex; flex-direction:column; gap:10px; }
   .sw { width:34px; height:34px; padding:0; border-radius:50%; background:var(--c); border:3px solid transparent; }
   .sw:hover { background:var(--c); border-color:rgba(255,255,255,.3); }
   .sw.on { border-color:#fff; box-shadow:0 0 0 2px var(--c); }
@@ -311,15 +312,17 @@
 <div id="setup" hidden><div class="dlg">
   <h2 id="sHead">Добро пожаловать</h2>
   <p class="sub" id="sSub">Как вас подписывать? Ваши комментарии и голосовые будут выделены вашим цветом.</p>
-  <label for="sName">Ваше имя</label>
-  <div class="box"><input id="sName" maxlength="24" placeholder="Например: Дима"></div>
+  <label for="sName">Ваш ник</label>
+  <div class="box"><input id="sName" maxlength="24" placeholder="Например: Dimon"></div>
   <label>Ваш цвет</label>
   <div id="sColors"></div>
+  <div id="sFolderBlock">
   <label>Папка с раздачами</label>
   <div class="folder"><span id="sRoot"></span><button id="sPick">Выбрать…</button></div>
   <p class="sub">Чтобы разбирать вместе с другом с разных компьютеров, выберите общую облачную папку
     (Яндекс.Диск, Google Диск, OneDrive), а друг в своей программе — ту же папку. Тогда вы видите его раздачи
     и комментарии, а он — ваши.</p>
+  </div>
   <div class="row"><span id="sErr"></span><button class="btn-ghost" id="sCancel">Отмена</button><button class="btn-acc" id="sOk">Готово</button></div>
 </div></div>
 <div id="toast"><svg class="i"><use href="#i-check"/></svg><span></span></div>
@@ -694,6 +697,7 @@ function setup(first) {
     let color = s.me?.color || COLORS[0], root = s.root || s.defaultRoot;
     $('#sHead').textContent = first ? 'Добро пожаловать' : 'Настройки';
     $('#sCancel').style.display = first ? 'none' : '';
+    $('#sFolderBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет, папка по умолчанию
     $('#sName').value = s.me?.name || '';
     $('#sErr').textContent = '';
     const paint = () => {
@@ -707,7 +711,7 @@ function setup(first) {
     $('#sCancel').onclick = () => { $('#setup').hidden = true; res(false); };
     $('#sOk').onclick = async () => {
       const name = $('#sName').value.trim();
-      if (!name) { $('#sErr').textContent = 'Напишите имя'; $('#sName').focus(); return; }
+      if (!name) { $('#sErr').textContent = 'Напишите ник'; $('#sName').focus(); return; }
       me = { id: s.me?.id || uid(), name, color };
       try { await api.saveSettings({ me, root }); }
       catch { $('#sErr').textContent = 'Эта папка недоступна — выберите другую'; return; }
@@ -715,6 +719,7 @@ function setup(first) {
     };
   });
 }
+$('#sName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#sOk').click(); });
 function showMe() { $('#meName').textContent = me.name; $('#meDot').style.setProperty('--c', me.color); }
 $('#meBtn').onclick = async () => { await flushAll(); if (await setup(false)) { select(null); await reload(); } };
 
