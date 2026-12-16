@@ -6,7 +6,7 @@ const { app, BrowserWindow } = require('electron');
 const path = require('path'), os = require('os'), fs = require('fs');
 const step = process.argv[process.argv.length - 1];
 const T = path.join(os.tmpdir(), 'razbor-share-test');
-const who = step === 'B' ? 'B' : 'A';
+const who = (step === 'B' || step === 'N2') ? 'B' : 'A';
 app.setPath('userData', path.join(T, 'user' + who));
 if (step !== 'old') {
   const sf = path.join(T, 'user' + who, 'settings.json');
@@ -23,6 +23,21 @@ const mk = `const mk = t => new Promise(r => { const c = document.createElement(
     await new Promise(r => setTimeout(r, 800)); mr.stop(); await new Promise(r => mr.onstop = r); return new Blob(ch).arrayBuffer(); };
   const wait = ms => new Promise(r => setTimeout(r, ms));`;
 const JS = {
+  N1: `(async () => { ${mk} await wait(500);
+    await addHands([await mk('a1')]); $('#note').value = 'коммент Димы'; $('#note').dispatchEvent(new Event('input')); await flushAll();
+    await addHands([await mk('a2')]); await addHands([await mk('a3')]); select(null);
+    return { новые: $('#cNew b').textContent, без_коммента: $('#cWait b').textContent }; })()`,
+  N2: `(async () => { ${mk} await wait(500);
+    const r = { новые_до: $('#cNew b').textContent, без_коммента_до: $('#cWait b').textContent,
+      метки: [...document.querySelectorAll('.hand .chip.new, .hand .chip.wait')].map(c => c.textContent.trim()) };
+    $('#cNew').click(); r.показано = [...document.querySelectorAll('.hand')].filter(e => e.style.display !== 'none').length;
+    $('#fNext').click(); await wait(300);
+    $('#note').value = 'ответ Саши'; $('#note').dispatchEvent(new Event('input')); await flushAll(); await wait(300);
+    r.новые_после = $('#cNew b').textContent; r.без_коммента_после = $('#cWait b').textContent; r.открыта = H(cur).notes.map(n => n.text);
+    return r; })()`,
+  N3: `(async () => { await new Promise(r => setTimeout(r, 500));
+    return { новые: $('#cNew b').textContent, без_коммента: $('#cWait b').textContent,
+      метки: [...document.querySelectorAll('.hand .chip.new')].map(c => c.textContent.trim()), x: $('#cWait').click() }; })()`,
   view: `(async () => { await new Promise(r => setTimeout(r, 500)); const h = hands.find(h => h.title === 'Дима: KQs 3-бет'); select(h.id); document.activeElement.blur();
     await new Promise(r => setTimeout(r, 900)); return 'ok'; })()`,
   // прежняя версия: раздача в хранилище программы — проверка переноса
@@ -40,7 +55,7 @@ const JS = {
     $('#title').value = 'Дима: KQs 3-бет'; $('#title').dispatchEvent(new Event('input'));
     $('#note').value = 'мой комментарий'; $('#note').dispatchEvent(new Event('input'));
     await attach([await mk('доп Димы')]);
-    await api.addMedia('voice', id, { buf: await tone(), ext: 'webm', dur: 0.8 }); await reload();
+    await reload();
     return { перенесено: before, раздач: hands.length, старая: hands.find(h => h.title === 'старая раздача')?.notes[0]?.text };
   })()`,
   B: `(async () => { ${mk}
@@ -48,17 +63,17 @@ const JS = {
     const dima = hands.find(h => h.title === 'Дима: KQs 3-бет');
     select(dima.id);
     $('#note').value = 'комментарий Саши'; $('#note').dispatchEvent(new Event('input'));
-    await api.addMedia('voice', dima.id, { buf: await tone(), ext: 'webm', dur: 0.8 }); await reload();
+    await reload();
     const crossOnDima = !!document.querySelector('.hand[data-id="' + dima.id + '"] .hx');
     const delOther = await api.delHand(dima.id);
-    const delOtherVoice = await api.delMedia('voice', dima.id, H(dima.id).voice.find(v => v.author === 'userAAA1').id);
+    const delOtherAtt = await api.delMedia('att', dima.id, H(dima.id).att[0].id);
     await flushAll();
     await addHands([await mk('раздача Саши')]);
     const sasha = cur;
     const crossOnMine = !!document.querySelector('.hand[data-id="' + sasha + '"] .hx');
     return { видит_раздач: hands.length, видит_коммент_Димы: dima.notes.find(n => n.author === 'userAAA1')?.text,
       имя_Димы: nameOf('userAAA1'), цвет_Димы: colorOf('userAAA1'), крестик_на_чужой: crossOnDima, крестик_на_своей: crossOnMine,
-      удалил_чужую: delOther, удалил_чужое_голосовое: delOtherVoice };
+      удалил_чужую: delOther, удалил_чужой_скрин: delOtherAtt };
   })()`,
   A2: `(async () => { await new Promise(r => setTimeout(r, 500));
     const dima = hands.find(h => h.title === 'Дима: KQs 3-бет');
@@ -71,7 +86,7 @@ const JS = {
     const own = hands.find(h => h.title === 'старая раздача');
     await delHand(own.id);
     return { раздач: hands.length, раздача_Саши_видна: !!sasha, коммент_Саши: other?.textContent.replace(/\\s+/g, ' ').trim(),
-      цвет_коммента: other?.style.getPropertyValue('--c'), голосовых: dima.voice.map(v => nameOf(v.author)), подписи: chips,
+      цвет_коммента: other?.style.getPropertyValue('--c'), подписи: chips,
       своя_удалена: !H(own.id) };
   })()`,
 };

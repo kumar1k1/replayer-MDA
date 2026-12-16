@@ -2,7 +2,7 @@
 /* Разбор раздач — окно программы.
    Раздачи хранятся в папке на диске (store.cjs); по умолчанию Документы\Разбор раздач.
    Чтобы вести разбор вдвоём с разных компьютеров, оба выбирают одну общую облачную папку
-   (Яндекс.Диск, Google Диск, OneDrive): каждый видит раздачи, комментарии и голосовые другого.
+   (Яндекс.Диск, Google Диск, OneDrive): каждый видит раздачи и комментарии другого.
    Настройки (имя, цвет, папка) — %APPDATA%\Разбор раздач\settings.json.
    Запуск без установки: npm start; установщик: npm run dist → dist\Razbor-razdach-Setup-*.exe */
 const { app, BrowserWindow, Menu, ipcMain, dialog, session } = require('electron');
@@ -64,6 +64,7 @@ ipcMain.handle('loadAll', () => {
 });
 ipcMain.handle('addHand', (_, o) => store.addHand({ ...o, author: settings.me.id }));
 ipcMain.handle('setTitle', (_, id, t) => store.setTitle(id, t, settings.me.id));
+ipcMain.handle('setSeen', (_, id, ts) => store.setSeen(id, settings.me.id, ts));
 ipcMain.handle('setNote', (_, id, t) => store.setNote(id, settings.me.id, t));
 ipcMain.handle('addMedia', (_, kind, id, o) => store.addMedia(kind === 'voice' ? 'voice' : 'att', id, { ...o, author: settings.me.id }));
 ipcMain.handle('delMedia', (_, kind, id, mid) => store.delMedia(kind === 'voice' ? 'voice' : 'att', id, mid, settings.me.id));
@@ -88,7 +89,7 @@ function createWindow() {
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  // перед закрытием окно дописывает комментарий и незаконченное голосовое (не дольше 3 с)
+  // перед закрытием окно дописывает комментарий (не дольше 3 с)
   let flushed = false;
   win.on('close', e => {
     if (flushed) return;
@@ -101,8 +102,8 @@ function createWindow() {
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'clipboard-read'));
-  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' || perm === 'clipboard-read');
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'clipboard-read'));
+  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'clipboard-read');
   settings = readSettings();
   if (settings.me && settings.root) { try { openRoot(settings.root); } catch {} }
   createWindow();

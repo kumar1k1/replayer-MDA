@@ -236,6 +236,20 @@
   #sRoot { flex:1; font-size:13px; word-break:break-all; }
   .dlg .row { display:flex; align-items:center; gap:10px; margin-top:12px; }
   #sErr { flex:1; color:var(--red); font-size:13px; }
+  .cnt { font-size:13px; padding:6px 11px; color:var(--mute); }
+  .cnt b { font-variant-numeric:tabular-nums; margin-left:2px; }
+  .cnt.has.cnew { color:#fde68a; border-color:rgba(251,191,36,.45); background:rgba(251,191,36,.1); }
+  .cnt.has.cwait { color:#fdba74; border-color:rgba(251,146,60,.4); background:rgba(251,146,60,.08); }
+  .cnt.on { box-shadow:0 0 0 2px currentColor; }
+  #fbar { position:sticky; top:-26px; z-index:4; max-width:1000px; margin:-10px auto 16px; display:flex; align-items:center; gap:10px;
+          padding:10px 12px 10px 16px; border-radius:12px; background:rgba(23,27,33,.92); backdrop-filter:blur(10px);
+          border:1px solid var(--line2); box-shadow:var(--sh); }
+  #fbar[hidden] { display:none; }
+  #fbar .sp { flex:1; }
+  #fTxt { color:var(--text2); }
+  .chip.new { color:#fde68a; background:rgba(251,191,36,.14); }
+  .chip.new .pdot { background:var(--c); }
+  .chip.wait { color:#fdba74; background:transparent; box-shadow:inset 0 0 0 1px rgba(251,146,60,.45); }
 </style>
 </head>
 <body>
@@ -265,12 +279,18 @@
   <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Добавить раздачу</button>
   <button id="impBtn" title="Все скриншоты из папки — каждый станет отдельной раздачей"><svg class="i"><use href="#i-folder"/></svg>Загрузить папку</button>
   <span id="count"></span>
+  <button class="cnt cnew" id="cNew" title="Раздачи и комментарии других, которые вы ещё не открывали">Новые <b>0</b></button>
+  <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария">Без моего комментария <b>0</b></button>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
   <button class="btn-ghost" id="meBtn" title="Имя, цвет и папка с раздачами"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
 
 <div id="wrap">
-  <div id="feed"><div id="feedIn"></div></div>
+  <div id="feed"><div id="fbar" hidden><span id="fTxt"></span><span class="sp"></span>
+    <button class="btn-ghost" id="fAll">Отметить все просмотренными</button>
+    <button class="btn-acc" id="fNext">Следующая <svg class="i"><use href="#i-r"/></svg></button>
+    <button class="btn-ghost" id="fOff" title="Показать все раздачи"><svg class="i"><use href="#i-x"/></svg>Все раздачи</button></div>
+    <div id="feedIn"></div></div>
 
   <aside id="side">
     <div id="sideIn">
@@ -283,12 +303,10 @@
           <div class="box mine" id="noteBox">
             <textarea id="note" placeholder="Что думаю об этой раздаче…"></textarea>
             <div id="att"></div>
-            <div id="voices"></div>
             <div id="noteBar"><button id="attBtn"><svg class="i"><use href="#i-clip"/></svg>Прикрепить скрин</button>
-              <button id="recBtn" title="Записать голосовой комментарий"><svg class="i"><use href="#i-mic"/></svg>Голосовое</button>
               <span class="sp"></span><span id="saved"></span></div>
           </div>
-          <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии. Голосовое: «Голосовое» — запись, ещё раз — стоп.</div>
+          <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии.</div>
         </div>
         <div class="field" id="othersF"><label>Комментарии других</label><div id="others"></div></div>
       </div>
@@ -311,7 +329,7 @@
 
 <div id="setup" hidden><div class="dlg">
   <h2 id="sHead">Добро пожаловать</h2>
-  <p class="sub" id="sSub">Как вас подписывать? Ваши комментарии и голосовые будут выделены вашим цветом.</p>
+  <p class="sub" id="sSub">Как вас подписывать? Ваши комментарии будут выделены вашим цветом.</p>
   <label for="sName">Ваш ник</label>
   <div class="box"><input id="sName" maxlength="24" placeholder="Например: Dimon"></div>
   <label>Ваш цвет</label>
@@ -334,7 +352,7 @@
 'use strict';
 /* Данные — в папке на диске (store.cjs через window.api). Раздача:
    { id, created, author, title, titleBy, imgUrl, notes: [{author, text, updated}],
-     att: [{id, author, created, url}], voice: [{id, author, created, dur, url}] }
+     att: [{id, author, created, url}] }
    У каждого человека (people) — имя и цвет; свои комментарии правит только автор. */
 const $ = (s, el = document) => el.querySelector(s);
 const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
@@ -366,10 +384,18 @@ async function reload() {
   try {
     const d = await api.loadAll();
     people = d.people;
+    const known = new Set(hands.map(h => h.id)), firstLoad = !hands.length && !reload.done;
+    reload.done = true;
     hands = d.hands.sort((a, b) => b.created - a.created);
     for (const h of hands) keepPending(h);
     renderFeed();
-    if (cur) { if (H(cur)) renderSide(); else select(null); }
+    if (cur) { if (H(cur)) { renderSide(); markSeen(H(cur)); } else select(null); }
+    if (!firstLoad) {
+      const by = {};
+      for (const h of hands) if (!known.has(h.id) && h.author !== me.id) by[h.author] = (by[h.author] || 0) + 1;
+      const msg = Object.entries(by).map(([a, n]) => nameOf(a) + ' добавил ' + n + ' ' + plural(n));
+      if (msg.length) toast(msg.join(', '));
+    }
   } catch (e) { toast('Не удалось прочитать папку с раздачами'); }
   finally { loading = false; if (again) { again = false; reload(); } }
 }
@@ -378,13 +404,11 @@ async function reload() {
 function capHtml(h) {
   const chips = [];
   if (h.att.length) chips.push(`<span class="chip">${ico('clip')}Скринов: ${h.att.length}</span>`);
-  const vb = {};
-  for (const v of h.voice) vb[v.author] = (vb[v.author] || 0) + 1;
-  for (const [a, n] of Object.entries(vb))
-    chips.push(`<span class="chip p" style="--c:${colorOf(a)}">${ico('mic')}Оставлено голосовое${n > 1 ? ' ×' + n : ''} · ${esc(nameOf(a))}</span>`);
   for (const n of h.notes)
     chips.push(`<span class="chip p" style="--c:${colorOf(n.author)}">${ico('msg')}Оставлен комментарий · ${esc(nameOf(n.author))}</span>`);
-  if (!h.notes.length) chips.push(`<span class="chip">${ico('msg')}Нет комментария</span>`);
+  if (needsMine(h)) chips.push(`<span class="chip wait">${ico('msg')}Ждёт вашего комментария</span>`);
+  if (isNew(h)) { const lo = lastOther(h), first = !(h.seen || {})[me.id] && h.author !== me.id;
+    chips.unshift(`<span class="chip new" style="--c:${colorOf(lo.by)}"><i class="pdot"></i>${first ? 'Новая раздача' : 'Новое'} · ${esc(nameOf(lo.by))}</span>`); }
   return `<span class="num" style="--c:${colorOf(h.author)}" title="Добавил: ${esc(nameOf(h.author))}"><i></i>#${numOf(h)}</span>
     <span class="t ${h.title ? '' : 'empty'}">${esc(h.title || 'Без названия')}</span><span class="sp"></span>
     <span class="chips">${chips.join('')}</span><span class="date">${fmt(h.created)}</span>`;
@@ -417,17 +441,62 @@ function renderFeed() {
   }
   filter();
 }
+/* ---------- новое и без моего комментария ---------- */
+let mode = null;                       // null | new | wait
+function lastOther(h) {                // последнее, что сделал в раздаче кто-то другой
+  let t = 0, by = null;
+  const up = (ts, a) => { if (a && a !== me.id && ts > t) { t = ts; by = a; } };
+  up(h.created, h.author);
+  h.notes.forEach(n => up(n.updated, n.author));
+  h.att.forEach(a => up(a.created, a.author));
+  return { t, by };
+}
+const isNew = h => { const t = lastOther(h).t; return t > 0 && t > ((h.seen || {})[me.id] || 0); };
+const needsMine = h => !h.notes.some(n => n.author === me.id && (n.text || '').trim());
+const inMode = h => mode === 'new' ? isNew(h) : mode === 'wait' ? needsMine(h) : true;
+async function markSeen(h) {
+  if (!h || !isNew(h)) return;
+  const ts = Math.max(Date.now(), lastOther(h).t + 1);   // часы компьютеров могут не совпадать
+  (h.seen ||= {})[me.id] = ts;
+  setCap(h); filter();
+  await api.setSeen(h.id, ts);
+}
+function setMode(m) { mode = mode === m ? null : m; filter(); $('#feed').scrollTop = 0; }
+function nextHand() {
+  const list = hands.filter(h => h.id !== cur && (mode ? inMode(h) : isNew(h) || needsMine(h)));
+  if (!list.length) return toast(mode === 'wait' ? 'Все раздачи прокомментированы' : 'Новых раздач нет');
+  const ci = hands.findIndex(h => h.id === cur);
+  select((list.find(h => hands.indexOf(h) > ci) || list[0]).id);
+}
+$('#cNew').onclick = () => setMode('new');
+$('#cWait').onclick = () => setMode('wait');
+$('#fOff').onclick = () => { mode = null; filter(); };
+$('#fNext').onclick = nextHand;
+$('#fAll').onclick = async () => {
+  const list = hands.filter(isNew);
+  if (!list.length) return;
+  if (!confirm(`Отметить просмотренными все новые (` + list.length + `)?`)) return;
+  for (const h of list) await markSeen(h);
+  toast('Все новые отмечены просмотренными');
+};
 function filter() {
   const q = $('#q').value.trim().toLowerCase();
   let shown = 0;
   for (const h of hands) {
     const txt = [h.title, ...h.notes.map(n => n.text), ...h.notes.map(n => nameOf(n.author))].join('\n').toLowerCase();
-    const ok = !q || txt.includes(q);
-    const el = document.querySelector(`.hand[data-id="${h.id}"]`);
+    const ok = (!q || txt.includes(q)) && (h.id === cur || inMode(h));
+    const el = document.querySelector(`.hand[data-id="` + h.id + `"]`);
     if (el) el.style.display = ok ? '' : 'none';
     if (ok) shown++;
   }
-  $('#count').textContent = q ? `${shown} из ${hands.length}` : `${hands.length} ${plural(hands.length)}`;
+  const nNew = hands.filter(isNew).length, nWait = hands.filter(needsMine).length;
+  $('#cNew b').textContent = nNew; $('#cWait b').textContent = nWait;
+  $('#cNew').classList.toggle('has', nNew > 0); $('#cWait').classList.toggle('has', nWait > 0);
+  $('#cNew').classList.toggle('on', mode === 'new'); $('#cWait').classList.toggle('on', mode === 'wait');
+  $('#fbar').hidden = !mode;
+  $('#fAll').style.display = mode === 'new' && nNew ? '' : 'none';
+  $('#fTxt').innerHTML = mode === 'new' ? `Показаны новые: <b>` + nNew + `</b>` : mode === 'wait' ? `Показаны раздачи без вашего комментария: <b>` + nWait + `</b>` : '';
+  $('#count').textContent = q ? `` + shown + ` из ` + hands.length : hands.length + ' ' + plural(hands.length);
 }
 
 /* ---------- добавление ---------- */
@@ -460,7 +529,6 @@ $('#impBtn').onclick = async () => {
 function select(id) {
   if (cur && cur !== id) flushAll();
   cur = id;
-  player.pause(); playId = null;
   document.querySelectorAll('.hand.sel').forEach(e => e.classList.remove('sel'));
   if (!id) { $('#side').classList.remove('open'); return; }
   const h = H(id);
@@ -473,6 +541,7 @@ function select(id) {
   setSaved('');
   renderSide();
   $('#note').focus();
+  markSeen(h);
 }
 function renderSide() {
   const h = H(cur);
@@ -483,7 +552,7 @@ function renderSide() {
   $('#noteBox').style.setProperty('--c', me.color);
   $('#created').innerHTML = `Добавил <b style="color:${colorOf(h.author)}">${esc(nameOf(h.author))}</b> · ${fmt(h.created)}`;
   $('#delBtn').style.display = h.author === me.id ? '' : 'none';
-  renderAtt(h); renderVoices(h); renderOthers(h);
+  renderAtt(h); renderOthers(h);
 }
 function showTitle() {
   const h = H(cur), t = ($('#title').value || '').trim();
@@ -551,75 +620,12 @@ $('#att').onclick = async e => {
 };
 async function delHand(id) {
   const h = H(id); if (!h || h.author !== me.id) return;
-  if (!confirm(`Удалить раздачу #${numOf(h)}${h.title ? " «" + h.title + "»" : ""}?\n\nУдалятся и все комментарии, скрины и голосовые к ней — у друга тоже.`)) return;
+  if (!confirm(`Удалить раздачу #${numOf(h)}${h.title ? " «" + h.title + "»" : ""}?\n\nУдалятся и все комментарии и скрины к ней — у друга тоже.`)) return;
   if (cur === id) { delete pend.note; delete pend.title; select(null); }
   const ok = await api.delHand(id);
   await reload(); toast(ok ? 'Раздача удалена' : 'Чужую раздачу удалить нельзя');
 }
 $('#delBtn').onclick = () => cur && delHand(cur);
-
-/* ---------- голосовые ---------- */
-let rec = null;
-async function startRec() {
-  if (!cur) return;
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { alert('Нет доступа к микрофону.\nПроверьте: Параметры Windows → Конфиденциальность → Микрофон — разрешить классическим приложениям.'); return; }
-  const mr = new MediaRecorder(stream);
-  const chunks = [], id = cur, t0 = Date.now();
-  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  mr.onstop = async () => {
-    stream.getTracks().forEach(t => t.stop());
-    clearInterval(rec.tick); rec = null; recUi();
-    const dur = (Date.now() - t0) / 1000;
-    if (dur < 0.7) return toast('Слишком коротко — не сохранено');
-    const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-    await api.addMedia('voice', id, { buf: await blob.arrayBuffer(), ext: 'webm', dur });
-    await reload();
-    toast('Голосовое сохранено');
-  };
-  mr.start(250);
-  rec = { mr, t0, tick: setInterval(recUi, 250) }; recUi();
-}
-function recUi() {
-  const b = $('#recBtn');
-  b.classList.toggle('rec', !!rec);
-  b.innerHTML = rec ? `<span class="dot"></span>${mmss((Date.now() - rec.t0) / 1000)} · Стоп` : ico('mic') + 'Голосовое';
-}
-$('#recBtn').onclick = () => { if (rec) rec.mr.stop(); else startRec(); };
-
-const player = new Audio();
-let playId = null;
-function renderVoices(h) {
-  $('#voices').innerHTML = h.voice.map(v =>
-    `<div class="vc" data-id="${v.id}" style="--c:${colorOf(v.author)}"><button class="play">${ico(playId === v.id && !player.paused ? 'pause' : 'play')}</button>
-      <span class="vn">${esc(nameOf(v.author))}</span>
-      <div class="bar"><div class="fill"></div></div><span class="vt">${mmss(v.dur)}</span>
-      <span class="vd">${fmtS(v.created)}</span>
-      ${v.author === me.id ? `<button class="x" title="Удалить голосовое">${ico('x')}</button>` : '<span class="xs"></span>'}</div>`).join('');
-}
-player.ontimeupdate = () => {
-  const row = playId && document.querySelector(`.vc[data-id="${playId}"]`);
-  const v = cur && H(cur)?.voice.find(x => x.id === playId);
-  if (!row || !v) return;
-  $('.fill', row).style.width = Math.min(100, player.currentTime / v.dur * 100) + '%';
-  $('.vt', row).textContent = mmss(player.currentTime);
-};
-player.onended = () => { playId = null; if (cur) renderVoices(H(cur)); };
-$('#voices').onclick = async e => {
-  const row = e.target.closest('.vc'); if (!row) return;
-  const h = H(cur), v = h.voice.find(x => x.id === row.dataset.id);
-  if (e.target.closest('.x')) {
-    if (!confirm('Удалить это голосовое?')) return;
-    if (playId === v.id) { player.pause(); playId = null; }
-    await api.delMedia('voice', cur, v.id); await reload(); return;
-  }
-  if (e.target.closest('.play')) {
-    if (playId === v.id) { if (player.paused) player.play(); else player.pause(); }
-    else { player.pause(); playId = v.id; player.src = v.url; player.play(); }
-    renderVoices(h);
-  }
-};
 
 /* ---------- нажатия в ленте ---------- */
 $('#feedIn').onclick = e => {
@@ -739,7 +745,6 @@ async function migrate() {
         const id = await api.addHand({ buf: await s.img.blob.arrayBuffer(), ext: ext(s.img.blob), created: s.created, title: s.title || '' });
         if ((s.comment || '').trim()) await api.setNote(id, s.comment);
         for (const a of s.att || []) await api.addMedia('att', id, { buf: await a.blob.arrayBuffer(), ext: ext(a.blob), created: s.created });
-        for (const v of s.voice || []) await api.addMedia('voice', id, { buf: await v.blob.arrayBuffer(), ext: 'webm', dur: v.dur, created: v.created });
       }
       db.close();
       if (old.length) toast(`Перенесено раздач из прежней версии: ${old.length}`);
@@ -751,7 +756,6 @@ async function migrate() {
 /* ---------- перед закрытием программы: дописать всё недописанное ---------- */
 window.flushAll = async () => {
   await flushAll();
-  if (rec) await new Promise(res => { const old = rec.mr.onstop; rec.mr.onstop = async () => { await old(); res(); }; rec.mr.stop(); });
   return true;
 };
 

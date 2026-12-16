@@ -62,7 +62,12 @@ function loadAll() {
       const n = f.endsWith('.json') && readJson(path.join(d, 'notes', f));
       if (n && n.author && (n.text || '').trim()) notes.push(n);
     }
-    hands.push({ ...h, imgPath: path.join(d, h.img), notes,
+    const seen = {};                       // кто когда открывал раздачу: seen/<автор>.json
+    for (const f of ls(path.join(d, 'seen'))) {
+      const n = f.endsWith('.json') && readJson(path.join(d, 'seen', f));
+      if (n && n.author) seen[n.author] = n.seen;
+    }
+    hands.push({ ...h, imgPath: path.join(d, h.img), notes, seen,
       att: metaList(path.join(d, 'att')), voice: metaList(path.join(d, 'voice')) });
   }
   return { root, people, hands };
@@ -101,6 +106,9 @@ function delMedia(kind, id, mid, author) {   // только своё
   if (m && m.file) try { fs.unlinkSync(path.join(d, path.basename(m.file))); } catch {}
   return true;
 }
+function setSeen(id, author, ts) {
+  writeJson(path.join(hdir(id), 'seen', okId(author) + '.json'), { author, seen: ts || Date.now() }); return true;
+}
 function delHand(id, author) {            // удалять можно только свою раздачу
   const h = readJson(path.join(hdir(id), 'hand.json'));
   if (!h || h.author !== author) return false;
@@ -121,5 +129,5 @@ function importFolder(dir, author) {
   return list.length;
 }
 
-module.exports = { setRoot, getRoot, loadAll, addHand, setTitle, setNote, addMedia, delMedia, delHand,
+module.exports = { setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };
