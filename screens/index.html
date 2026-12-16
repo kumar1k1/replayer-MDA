@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Разбор раздач</title>
+<style>
+  :root { --bg:#12161b; --panel:#1a2027; --card:#1d242c; --line:#2b333d; --text:#e6e9ee; --mute:#8a94a1;
+          --acc:#3aa76d; --acc2:#45b97b; --sel:#e0b84a; --red:#d45a5a; --pw:440px; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 "Segoe UI", Arial, sans-serif; overflow:hidden; }
+  button { background:#27303a; color:var(--text); border:1px solid #39444f; border-radius:7px; padding:6px 12px;
+           font:inherit; cursor:pointer; }
+  button:hover { background:#313b46; }
+  input, textarea { background:#11151a; color:var(--text); border:1px solid var(--line); border-radius:7px;
+                    padding:8px 10px; font:inherit; width:100%; }
+  input:focus, textarea:focus { outline:none; border-color:var(--acc); }
+
+  /* шапка */
+  header { height:56px; display:flex; align-items:center; gap:12px; padding:0 18px; background:#0e1115;
+           border-bottom:1px solid var(--line); }
+  h1 { font-size:17px; margin:0; font-weight:600; white-space:nowrap; }
+  #count { color:var(--mute); font-size:13px; white-space:nowrap; }
+  #q { max-width:280px; margin-left:auto; }
+  .ghost { background:transparent; border-color:transparent; color:var(--mute); font-size:13px; }
+  .ghost:hover { color:var(--text); background:#1d242c; }
+
+  /* раскладка: лента + панель */
+  #wrap { position:relative; height:calc(100% - 56px); display:flex; }
+  #feed { flex:1; overflow-y:auto; scroll-behavior:smooth; padding:22px 24px 120px; }
+  #feedIn { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+
+  /* лента */
+  .hand { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer;
+          transition:border-color .15s, box-shadow .15s; }
+  .hand:hover { border-color:#3d4855; }
+  .hand.sel { border-color:var(--sel); box-shadow:0 0 0 2px var(--sel); }
+  .hand.drop { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc); }
+  .hand .pic { background:#000; display:flex; justify-content:center; }
+  .hand .pic img { max-width:100%; max-height:70vh; display:block; }
+  .hand .cap { display:flex; align-items:center; gap:12px; padding:10px 14px; font-size:13px; color:var(--mute); }
+  .hand .cap .t { color:var(--text); font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hand .cap .sp { flex:1; }
+  .badge { background:#26303a; border-radius:10px; padding:1px 8px; white-space:nowrap; }
+  .badge.on { background:#1f3b2c; color:#8fdcae; }
+  .n { color:#5d6875; font-variant-numeric:tabular-nums; }
+
+  /* плюсик / зона сброса */
+  .addZone { border:2px dashed #3a4552; border-radius:12px; padding:34px 20px; text-align:center; color:var(--mute);
+             cursor:pointer; transition:.15s; }
+  .addZone:hover, .addZone.drop { border-color:var(--acc); color:var(--text); background:#17201b; }
+  .addZone .plus { font-size:44px; line-height:1; color:var(--acc); display:block; margin-bottom:6px; }
+  #fab { position:absolute; left:24px; bottom:24px; width:58px; height:58px; border-radius:50%; font-size:32px;
+         line-height:1; padding:0; background:var(--acc); border:none; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.45); z-index:6; }
+  #fab:hover { background:var(--acc2); }
+
+  /* перетаскивание поверх всего окна */
+  #dropAll { position:fixed; inset:0; z-index:40; background:rgba(18,30,24,.75); border:4px dashed var(--acc);
+             display:none; align-items:center; justify-content:center; font-size:24px; pointer-events:none; }
+  body.dragging #dropAll { display:flex; }
+
+  /* панель комментариев */
+  #side { width:0; overflow:hidden; background:var(--panel); border-left:1px solid var(--line);
+          transition:width .22s ease; flex:0 0 auto; }
+  #side.open { width:var(--pw); }
+  #sideIn { width:var(--pw); height:100%; display:flex; flex-direction:column; }
+  #sideHead { display:flex; align-items:center; gap:8px; padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+  #sideHead .ttl { font-weight:600; flex:1; }
+  #sideClose { padding:2px 10px; font-size:18px; }
+  #sideBody { flex:1; overflow-y:auto; padding:14px 16px 20px; display:flex; flex-direction:column; gap:12px; }
+  .mini { border-radius:8px; overflow:hidden; background:#000; cursor:zoom-in; }
+  .mini img { width:100%; display:block; max-height:200px; object-fit:contain; }
+  label.lbl { font-size:12px; color:var(--mute); text-transform:uppercase; letter-spacing:.04em; margin-bottom:-6px; }
+  #note { min-height:180px; resize:vertical; line-height:1.5; }
+  #noteBox { border:1px solid var(--line); border-radius:9px; background:#11151a; transition:.15s; }
+  #noteBox:focus-within { border-color:var(--acc); }
+  #noteBox.drop { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
+  #noteBox textarea { border:none; background:transparent; }
+  #att { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:0 10px 10px; }
+  #att:empty { display:none; }
+  .th { position:relative; aspect-ratio:3/2; border-radius:6px; overflow:hidden; background:#000; cursor:zoom-in;
+        border:1px solid var(--line); }
+  .th img { width:100%; height:100%; object-fit:cover; display:block; }
+  .th .x { position:absolute; top:3px; right:3px; width:22px; height:22px; padding:0; line-height:20px; font-size:15px;
+           border-radius:50%; background:rgba(0,0,0,.75); border:none; color:#fff; display:none; }
+  .th:hover .x { display:block; }
+  .th .x:hover { background:var(--red); }
+  #noteBar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--line);
+             font-size:12px; color:var(--mute); }
+  #noteBar .sp { flex:1; }
+  #attBtn { font-size:13px; padding:4px 10px; }
+  #saved { color:var(--acc); }
+  #sideFoot { padding:12px 16px; border-top:1px solid var(--line); display:flex; justify-content:space-between;
+              font-size:12px; color:var(--mute); align-items:center; }
+  #delBtn { color:#f0a0a0; font-size:13px; }
+
+  /* просмотр скрина */
+  #lb { position:fixed; inset:0; z-index:50; background:rgba(4,6,8,.95); display:flex; flex-direction:column; }
+  #lb[hidden] { display:none; }
+  #lbTop { display:flex; gap:12px; align-items:center; padding:10px 16px; color:var(--mute); font-size:13px; }
+  #lbTop .t { color:var(--text); font-weight:600; font-size:15px; }
+  #lbTop .sp { flex:1; }
+  #lbWrap { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; }
+  #lbImg { max-width:94vw; max-height:calc(100vh - 70px); cursor:zoom-in; transform-origin:0 0; }
+  #lb.full #lbWrap { align-items:flex-start; justify-content:flex-start; }
+  #lb.full #lbImg { max-width:none; max-height:none; cursor:zoom-out; margin:auto; }
+  .nav { position:fixed; top:50%; transform:translateY(-50%); font-size:30px; width:50px; height:80px; padding:0;
+         background:rgba(40,49,59,.7); border:none; }
+  #prev { left:12px; } #next { right:12px; }
+
+  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:#2a3340; padding:9px 18px;
+           border-radius:8px; display:none; z-index:60; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  #warn { background:#3a2a14; color:#f0c987; font-size:13px; padding:6px 18px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>♠ Разбор раздач</h1>
+  <span id="count"></span>
+  <input id="q" placeholder="Поиск по названию и комментариям">
+  <button class="ghost" id="exp" title="Сохранить все раздачи со скринами в один файл">Сохранить копию</button>
+  <button class="ghost" id="imp" title="Загрузить раздачи из сохранённой копии">Загрузить копию</button>
+</header>
+<div id="warn">Хранилище браузера недоступно — раздачи живут до закрытия окна. Откройте файл через ярлык.</div>
+
+<div id="wrap">
+  <div id="feed"><div id="feedIn"></div></div>
+  <button id="fab" title="Добавить раздачу">+</button>
+
+  <aside id="side">
+    <div id="sideIn">
+      <div id="sideHead"><span class="ttl">Комментарий к раздаче</span><button id="sideClose" title="Закрыть (Esc)">×</button></div>
+      <div id="sideBody">
+        <div class="mini" id="mini"><img alt=""></div>
+        <label class="lbl">Название</label>
+        <input id="title" placeholder="Например: AKo, 3-бет с BTN, 25 бб">
+        <label class="lbl">Комментарий и скрины</label>
+        <div id="noteBox">
+          <textarea id="note" placeholder="Что думаю об этой раздаче…&#10;&#10;Скрины сюда: перетащить, «Прикрепить» или Ctrl+V"></textarea>
+          <div id="att"></div>
+          <div id="noteBar"><button id="attBtn">📎 Прикрепить скрин</button><span class="sp"></span><span id="saved"></span></div>
+        </div>
+      </div>
+      <div id="sideFoot"><span id="created"></span><button class="ghost" id="delBtn">Удалить раздачу</button></div>
+    </div>
+  </aside>
+</div>
+
+<div id="dropAll">Отпустите — раздача добавится в ленту</div>
+
+<div id="lb" hidden>
+  <div id="lbTop"><span class="t" id="lbTitle"></span><span id="lbNum"></span><span class="sp"></span>
+    <span>нажмите — полный размер · ← → листать · Esc — закрыть</span><button id="lbClose">Закрыть</button></div>
+  <div id="lbWrap"><img id="lbImg" alt=""></div>
+  <button class="nav" id="prev">‹</button><button class="nav" id="next">›</button>
+</div>
+<div id="toast"></div>
+
+<input type="file" id="fileNew" accept="image/*" multiple hidden>
+<input type="file" id="fileAtt" accept="image/*" multiple hidden>
+<input type="file" id="fileImp" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+/* Раздача: { id, created, title, comment, img: {id, blob}, att: [{id, blob}] }
+   img — скрин раздачи в ленте, att — скрины, прикреплённые к комментарию. */
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const urls = new WeakMap();
+const urlOf = b => { let u = urls.get(b); if (!u) { u = URL.createObjectURL(b); urls.set(b, u); } return u; };
+const imgFiles = list => [...(list || [])].filter(f => f && f.type && f.type.startsWith('image/'));
+const fmt = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block';
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 2200); }
+
+/* ---------- хранилище (IndexedDB; если нет — в памяти) ---------- */
+let db = null, spots = [], cur = null;
+function openDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('razbor-hands', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('spots', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function req(mode, fn) {
+  if (!db) return Promise.resolve(mode === 'readonly' ? [] : null);
+  return new Promise((res, rej) => {
+    const r = fn(db.transaction('spots', mode).objectStore('spots'));
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+const dbPut = s => req('readwrite', st => st.put(s));
+const dbDel = id => req('readwrite', st => st.delete(id));
+const dbAll = () => req('readonly', st => st.getAll());
+
+/* ---------- лента ---------- */
+function handHtml(s, k) {
+  const has = (s.comment || '').trim() || s.att.length;
+  return `<div class="pic"><img src="${urlOf(s.img.blob)}" alt="" loading="lazy"></div>
+    <div class="cap"><span class="n">#${spots.length - k}</span>
+      <span class="t">${esc(s.title || 'Без названия')}</span><span class="sp"></span>
+      ${s.att.length ? `<span class="badge on">📎 ${s.att.length}</span>` : ''}
+      <span class="badge ${has ? 'on' : ''}">${has ? '💬 есть комментарий' : '💬 нет комментария'}</span>
+      <span>${fmt(s.created)}</span></div>`;
+}
+function renderFeed() {
+  const box = $('#feedIn');
+  box.innerHTML = '';
+  const add = document.createElement('div');
+  add.className = 'addZone'; add.id = 'addZone';
+  add.innerHTML = `<span class="plus">+</span>Перетащите сюда скриншот раздачи, нажмите на плюсик или <b>Ctrl+V</b>`;
+  box.appendChild(add);
+  spots.forEach((s, k) => {
+    const el = document.createElement('div');
+    el.className = 'hand' + (cur === s ? ' sel' : ''); el.dataset.id = s.id;
+    el.innerHTML = handHtml(s, k);
+    box.appendChild(el);
+  });
+  filter();
+}
+function refreshHand(s) {
+  const el = document.querySelector(`.hand[data-id="${s.id}"]`);
+  if (el) el.innerHTML = handHtml(s, spots.indexOf(s));
+}
+function filter() {
+  const q = $('#q').value.trim().toLowerCase();
+  let shown = 0;
+  for (const s of spots) {
+    const ok = !q || ((s.title || '') + '\n' + (s.comment || '')).toLowerCase().includes(q);
+    const el = document.querySelector(`.hand[data-id="${s.id}"]`);
+    if (el) el.style.display = ok ? '' : 'none';
+    if (ok) shown++;
+  }
+  $('#count').textContent = q ? `найдено ${shown} из ${spots.length}` : `раздач: ${spots.length}`;
+}
+
+async function addHands(files) {
+  files = imgFiles(files);
+  if (!files.length) return;
+  let first = null;
+  for (const f of files) {           // каждый скрин — отдельная раздача
+    const s = { id: uid(), created: Date.now(), title: '', comment: '', img: { id: uid(), blob: f }, att: [] };
+    spots.unshift(s); await dbPut(s); first = s;
+  }
+  renderFeed();
+  select(first);
+  toast(files.length > 1 ? `Добавлено раздач: ${files.length}` : 'Раздача добавлена');
+}
+async function attach(files) {
+  files = imgFiles(files);
+  if (!cur || !files.length) return;
+  for (const f of files) cur.att.push({ id: uid(), blob: f });
+  await dbPut(cur); renderAtt(); refreshHand(cur);
+  toast(files.length > 1 ? `Прикреплено скринов: ${files.length}` : 'Скрин прикреплён');
+}
+
+/* ---------- панель комментариев ---------- */
+function select(s) {
+  cur = s;
+  document.querySelectorAll('.hand.sel').forEach(e => e.classList.remove('sel'));
+  if (!s) { $('#side').classList.remove('open'); return; }
+  const el = document.querySelector(`.hand[data-id="${s.id}"]`);
+  if (el) { el.classList.add('sel'); setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 240); }
+  $('#side').classList.add('open');
+  $('#mini img').src = urlOf(s.img.blob);
+  $('#title').value = s.title || '';
+  $('#note').value = s.comment || '';
+  $('#saved').textContent = '';
+  $('#created').textContent = 'добавлена ' + fmt(s.created);
+  renderAtt();
+  $('#note').focus();
+}
+function renderAtt() {
+  $('#att').innerHTML = cur.att.map((a, i) =>
+    `<div class="th" data-i="${i}"><img src="${urlOf(a.blob)}" alt=""><button class="x" data-id="${a.id}" title="Открепить">×</button></div>`).join('');
+}
+let saveT = null;
+function changed() {
+  if (!cur) return;
+  cur.title = $('#title').value; cur.comment = $('#note').value;
+  $('#saved').textContent = '…';
+  const s = cur; clearTimeout(saveT);
+  saveT = setTimeout(async () => { await dbPut(s); $('#saved').textContent = 'сохранено'; refreshHand(s); }, 400);
+}
+$('#title').oninput = changed; $('#note').oninput = changed;
+$('#sideClose').onclick = () => select(null);
+$('#attBtn').onclick = () => $('#fileAtt').click();
+$('#att').onclick = async e => {
+  const x = e.target.closest('.x');
+  if (x) { if (!confirm('Открепить этот скрин?')) return;
+    cur.att = cur.att.filter(a => a.id !== x.dataset.id); await dbPut(cur); renderAtt(); refreshHand(cur); return; }
+  const th = e.target.closest('.th');
+  if (th) openLb(cur.att.map(a => a.blob), +th.dataset.i, (cur.title || 'Раздача') + ' — прикреплённые скрины');
+};
+$('#mini').onclick = () => openLb([cur.img.blob, ...cur.att.map(a => a.blob)], 0, cur.title || 'Раздача');
+$('#delBtn').onclick = async () => {
+  if (!cur || !confirm('Удалить раздачу вместе с комментарием и прикреплёнными скринами?')) return;
+  const s = cur; select(null); spots = spots.filter(v => v !== s); await dbDel(s.id); renderFeed(); toast('Раздача удалена');
+};
+
+/* ---------- нажатия в ленте ---------- */
+$('#feedIn').onclick = e => {
+  if (e.target.closest('#addZone')) { $('#fileNew').click(); return; }
+  const h = e.target.closest('.hand'); if (!h) return;
+  const s = spots.find(v => v.id === h.dataset.id);
+  if (cur === s && e.target.closest('.pic')) openLb([s.img.blob, ...s.att.map(a => a.blob)], 0, s.title || 'Раздача');
+  else select(s);
+};
+$('#fab').onclick = () => $('#fileNew').click();
+$('#fileNew').onchange = e => { addHands(e.target.files); e.target.value = ''; };
+$('#fileAtt').onchange = e => { attach(e.target.files); e.target.value = ''; };
+$('#q').oninput = filter;
+
+/* ---------- Ctrl+V ---------- */
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
+  if (!files.length) return;
+  e.preventDefault();
+  if (cur && $('#side').contains(document.activeElement)) attach(files);   // курсор в комментарии — прикрепить
+  else addHands(files);                                                     // иначе — новая раздача
+});
+
+/* ---------- перетаскивание ---------- */
+let dragN = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragN++; });
+document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragN <= 0) { dragN = 0; markDrop(null); } });
+function dropTarget(t) {
+  if (cur && t.closest?.('#side')) return $('#noteBox');
+  return null;
+}
+let dropEl = null;
+function markDrop(el) {
+  document.body.classList.toggle('dragging', dragN > 0 && !el);
+  if (dropEl === el) return; dropEl?.classList.remove('drop'); dropEl = el; el?.classList.add('drop');
+}
+document.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); markDrop(dropTarget(e.target)); });
+document.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  const t = dropTarget(e.target);
+  dragN = 0; markDrop(null);
+  if (t) attach(e.dataTransfer.files); else addHands(e.dataTransfer.files);
+});
+
+/* ---------- просмотр скрина ---------- */
+let lbList = null, lbI = 0;
+function openLb(list, i, title) { lbList = list; lbI = i; $('#lbTitle').textContent = title; $('#lb').hidden = false; showLb(); }
+function showLb() {
+  const n = lbList.length; lbI = (lbI + n) % n;
+  $('#lb').classList.remove('full');
+  $('#lbImg').src = urlOf(lbList[lbI]);
+  $('#lbNum').textContent = n > 1 ? `${lbI + 1} из ${n}` : '';
+  $('#prev').style.display = $('#next').style.display = n > 1 ? '' : 'none';
+}
+function closeLb() { $('#lb').hidden = true; lbList = null; }
+$('#lbImg').onclick = e => { e.stopPropagation(); $('#lb').classList.toggle('full'); };
+$('#lbWrap').onclick = e => { if (e.target.id === 'lbWrap') closeLb(); };
+$('#lbClose').onclick = closeLb;
+$('#prev').onclick = () => { lbI--; showLb(); };
+$('#next').onclick = () => { lbI++; showLb(); };
+document.addEventListener('keydown', e => {
+  if (lbList) {
+    if (e.key === 'Escape') closeLb();
+    else if (e.key === 'ArrowLeft') { lbI--; showLb(); }
+    else if (e.key === 'ArrowRight') { lbI++; showLb(); }
+    return;
+  }
+  if (e.key === 'Escape' && cur) select(null);
+});
+
+/* ---------- копия в файл и обратно ---------- */
+const toData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+const fromData = async d => (await fetch(d)).blob();
+$('#exp').onclick = async () => {
+  if (!spots.length) return toast('Нечего сохранять');
+  toast('Готовлю копию…');
+  const out = [];
+  for (const s of spots) out.push({ ...s, img: { id: s.img.id, data: await toData(s.img.blob) },
+    att: await Promise.all(s.att.map(async a => ({ id: a.id, data: await toData(a.blob) }))) });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'razbor-hands', v: 1, spots: out })], { type: 'application/json' }));
+  a.download = `разбор_раздач_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('#imp').onclick = () => $('#fileImp').click();
+$('#fileImp').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.app !== 'razbor-hands' || !Array.isArray(j.spots)) throw new Error('это не копия разбора раздач');
+    let added = 0;
+    for (const s of j.spots) {
+      if (spots.some(x => x.id === s.id)) continue;
+      const rec = { ...s, img: { id: s.img.id, blob: await fromData(s.img.data) },
+        att: await Promise.all(s.att.map(async a => ({ id: a.id, blob: await fromData(a.data) }))) };
+      spots.push(rec); await dbPut(rec); added++;
+    }
+    spots.sort((a, b) => b.created - a.created); renderFeed();
+    toast(`Загружено раздач: ${added}` + (added < j.spots.length ? `, уже были: ${j.spots.length - added}` : ''));
+  } catch (err) { alert('Не получилось загрузить копию: ' + err.message); }
+};
+
+/* ---------- запуск ---------- */
+(async () => {
+  try { db = await openDb(); try { navigator.storage?.persist?.(); } catch {} }
+  catch { db = null; $('#warn').style.display = 'block'; }
+  spots = (await dbAll()).sort((a, b) => b.created - a.created);
+  renderFeed();
+})();
+</script>
+</body>
+</html>
