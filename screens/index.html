@@ -761,7 +761,8 @@ function setup(first) {
     let color = s.me?.color || COLORS[0], root = s.root || s.defaultRoot;
     $('#sHead').textContent = first ? 'Добро пожаловать' : 'Настройки';
     $('#sCancel').style.display = first ? 'none' : '';
-    $('#sFolderBlock').style.display = $('#sSyncBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет
+    $('#sFolderBlock').style.display = 'none';   // папка хранения не выбирается: связь с другом по IP, раздачи лежат там же, где были
+    $('#sSyncBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет
     const y = (await api.syncGet()).cfg || {};
     link = { ...y };
     $('#lPassH').value = $('#lPassJ').value = '';
