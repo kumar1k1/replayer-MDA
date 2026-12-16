@@ -82,7 +82,7 @@ function addHand({ author, buf, ext, created, title, srcPath }) {
 }
 function setTitle(id, title, author) {
   const p = path.join(hdir(id), 'hand.json'), h = readJson(p);
-  if (!h) return false;
+  if (!h || h.author !== author) return false;   // название меняет только автор раздачи
   h.title = title; h.titleBy = author;
   writeJson(p, h); return true;
 }

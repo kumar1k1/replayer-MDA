@@ -1,7 +1,7 @@
 {
   "name": "razbor-razdach",
   "productName": "Разбор раздач",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Разбор раздач: лента скриншотов, комментарии и прикреплённые скрины",
   "main": "main.cjs",
   "private": true,
@@ -18,6 +18,7 @@
       "main.cjs",
       "preload.cjs",
       "store.cjs",
+      "sync.cjs",
       "index.html",
       "icon.png"
     ],
@@ -41,6 +42,7 @@
   },
   "devDependencies": {
     "electron": "^45.8.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "webdav-server": "^2.6.3"
   }
 }

@@ -18,4 +18,10 @@ contextBridge.exposeInMainWorld('api', {
   importFolder: () => call('importFolder'),
   setMigrated: () => call('setMigrated'),
   onChanged: cb => ipcRenderer.on('changed', () => cb()),
+  syncGet: () => call('syncGet'),
+  syncSave: c => call('syncSave', c),
+  syncCheck: c => call('syncCheck', c),
+  syncNow: () => call('syncNow'),
+  openUrl: u => call('openUrl', u),
+  onSync: cb => ipcRenderer.on('syncStatus', (_, s) => cb(s)),
 });

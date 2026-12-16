@@ -250,6 +250,24 @@
   .chip.new { color:#fde68a; background:rgba(251,191,36,.14); }
   .chip.new .pdot { background:var(--c); }
   .chip.wait { color:#fdba74; background:transparent; box-shadow:inset 0 0 0 1px rgba(251,146,60,.45); }
+  .dlg { max-height:92vh; overflow-y:auto; }
+  .blk { display:flex; flex-direction:column; gap:10px; }
+  .blk > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; margin-top:8px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .yrow { display:flex; align-items:center; gap:10px; }
+  .yrow .sp { flex:1; }
+  #yHelp { font-size:12.5px; color:var(--acc); }
+  #yRes { font-size:13px; }
+  #yRes.ok { color:var(--acc); } #yRes.bad { color:var(--red); }
+  .steps { padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+  .steps a { color:var(--acc); }
+  #syncBtn { font-size:13px; }
+  #syncBtn.sy-ok { color:var(--acc); }
+  #syncBtn.sy-busy { color:var(--text2); }
+  #syncBtn.sy-busy svg { animation:pulse 1s infinite; }
+  #syncBtn.sy-err { color:#fca5a5; }
+  #syncBtn.sy-off { color:var(--mute); }
+  #title[readonly] { color:var(--text2); cursor:default; }
 </style>
 </head>
 <body>
@@ -271,6 +289,7 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.3 3.3 0 0 0 6 19z"/></symbol>
   <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
 </svg>
 
@@ -282,7 +301,8 @@
   <button class="cnt cnew" id="cNew" title="Раздачи и комментарии других, которые вы ещё не открывали">Новые <b>0</b></button>
   <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария">Без моего комментария <b>0</b></button>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
-  <button class="btn-ghost" id="meBtn" title="Имя, цвет и папка с раздачами"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
+  <button class="btn-ghost sy-off" id="syncBtn"><svg class="i"><use href="#i-cloud"/></svg><span id="syncTxt"></span></button>
+  <button class="btn-ghost" id="meBtn" title="Ник, цвет и Яндекс.Диск"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
 
 <div id="wrap">
@@ -334,12 +354,29 @@
   <div class="box"><input id="sName" maxlength="24" placeholder="Например: Dimon"></div>
   <label>Ваш цвет</label>
   <div id="sColors"></div>
-  <div id="sFolderBlock">
-  <label>Папка с раздачами</label>
+  <div id="sSyncBlock" class="blk">
+  <label>Совместный разбор через Яндекс.Диск</label>
+  <p class="sub">Программа сама отправляет ваши раздачи и комментарии в общую папку на Яндекс.Диске и забирает раздачи друга.
+    Ставить Яндекс.Диск на компьютер не нужно.</p>
+  <div class="two">
+    <div class="box"><input id="yLogin" placeholder="Логин Яндекса" autocomplete="off" spellcheck="false"></div>
+    <div class="box"><input id="yPass" type="password" placeholder="Пароль приложения" autocomplete="new-password"></div>
+  </div>
+  <div class="box"><input id="yFolder" placeholder="Общая папка на Диске" spellcheck="false"></div>
+  <div class="yrow"><button id="yCheck">Проверить</button><span id="yRes"></span><span class="sp"></span>
+    <button class="btn-ghost" id="yHelp">Как получить пароль приложения?</button></div>
+  <ol class="sub steps" id="ySteps" hidden>
+    <li>Откройте <a href="#" data-u="https://id.yandex.ru/security/app-passwords">Яндекс ID → Безопасность → Пароли приложений</a>.</li>
+    <li>«Создать пароль» → «Файлы (WebDAV)» → название, например «Разбор раздач» → скопируйте пароль и вставьте сюда.
+      Основной пароль от почты сюда не вводится.</li>
+    <li>Общую папку создайте на <a href="#" data-u="https://disk.yandex.ru/client/disk">disk.yandex.ru</a>,
+      «Настроить доступ» → пригласите друга с полным доступом.</li>
+    <li>Друг принимает приглашение и вводит в своей программе свой логин, свой пароль приложения и то же название папки.</li>
+  </ol>
+  </div>
+  <div id="sFolderBlock" class="blk">
+  <label>Папка на этом компьютере</label>
   <div class="folder"><span id="sRoot"></span><button id="sPick">Выбрать…</button></div>
-  <p class="sub">Чтобы разбирать вместе с другом с разных компьютеров, выберите общую облачную папку
-    (Яндекс.Диск, Google Диск, OneDrive), а друг в своей программе — ту же папку. Тогда вы видите его раздачи
-    и комментарии, а он — ваши.</p>
   </div>
   <div class="row"><span id="sErr"></span><button class="btn-ghost" id="sCancel">Отмена</button><button class="btn-acc" id="sOk">Готово</button></div>
 </div></div>
@@ -546,6 +583,8 @@ function select(id) {
 function renderSide() {
   const h = H(cur);
   if (document.activeElement !== $('#title') && !pend.title) $('#title').value = h.title || '';
+  $('#title').readOnly = h.author !== me.id;
+  $('#title').placeholder = h.author === me.id ? 'Например: AKo, 3-бет с BTN, 25 бб' : 'Название даёт тот, кто добавил раздачу';
   showTitle();
   $('#titleBy').textContent = h.title && h.titleBy && h.titleBy !== me.id ? '· ' + nameOf(h.titleBy) : '';
   $('#myWho').innerHTML = `<i class="pdot" style="--c:${me.color}"></i>${esc(me.name)}`;
@@ -703,7 +742,11 @@ function setup(first) {
     let color = s.me?.color || COLORS[0], root = s.root || s.defaultRoot;
     $('#sHead').textContent = first ? 'Добро пожаловать' : 'Настройки';
     $('#sCancel').style.display = first ? 'none' : '';
-    $('#sFolderBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет, папка по умолчанию
+    $('#sFolderBlock').style.display = $('#sSyncBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет
+    const y = (await api.syncGet()).cfg || {};
+    $('#yLogin').value = y.login || ''; $('#yPass').value = ''; $('#yFolder').value = y.folder || 'Разбор раздач';
+    $('#yPass').placeholder = y.hasPass ? 'Сохранён ✓' : 'Пароль приложения';
+    $('#yRes').textContent = ''; $('#yRes').className = '';
     $('#sName').value = s.me?.name || '';
     $('#sErr').textContent = '';
     const paint = () => {
@@ -725,11 +768,37 @@ function setup(first) {
       let copied = 0;
       try { copied = await api.saveSettings({ me, root, copyFrom }); }
       catch { $('#sErr').textContent = 'Эта папка недоступна — выберите другую'; return; }
+      if (!first) await api.syncSave({ login: $('#yLogin').value, pass: $('#yPass').value, folder: $('#yFolder').value, on: !!$('#yLogin').value.trim() });
       $('#setup').hidden = true; showMe(); res(true);
       if (copied) toast('Скопировано раздач: ' + copied);
     };
   });
 }
+$('#yCheck').onclick = async () => {
+  const el = $('#yRes'); el.className = ''; el.textContent = 'Проверяю…';
+  const f = $('#yFolder').value.trim() || 'Разбор раздач';
+  const r = await api.syncCheck({ login: $('#yLogin').value.trim(), pass: $('#yPass').value, folder: f });
+  el.className = r.ok ? 'ok' : 'bad';
+  el.textContent = !r.ok ? r.msg : r.folder ? 'Вход есть, папка «' + f + '» найдена' : 'Вход есть. Папки «' + f + '» нет — программа создаст её';
+};
+$('#yHelp').onclick = () => { $('#ySteps').hidden = !$('#ySteps').hidden; };
+$('#ySteps').onclick = e => { const a = e.target.closest('a[data-u]'); if (a) { e.preventDefault(); api.openUrl(a.dataset.u); } };
+
+/* состояние синхронизации в шапке */
+let syncState = { state: 'off' };
+function showSync(st) {
+  syncState = st || { state: 'off' };
+  const b = $('#syncBtn'), t = { off: 'Яндекс.Диск не подключён', busy: 'Синхронизация…', err: 'Нет связи с Диском',
+    ok: 'Синхронизировано · ' + new Date(syncState.at || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) }[syncState.state];
+  $('#syncTxt').textContent = t;
+  b.className = 'btn-ghost sy-' + syncState.state;
+  b.title = syncState.state === 'err' ? syncState.msg : syncState.state === 'off' ? 'Подключить Яндекс.Диск для разбора вдвоём' : 'Нажмите, чтобы синхронизировать сейчас';
+}
+$('#syncBtn').onclick = async () => {
+  if (syncState.state === 'off' || (syncState.state === 'err' && syncState.code === 401)) { $('#meBtn').click(); return; }
+  if (syncState.state === 'err') toast(syncState.msg);
+  api.syncNow();
+};
 $('#sName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#sOk').click(); });
 function showMe() { $('#meName').textContent = me.name; $('#meDot').style.setProperty('--c', me.color); }
 $('#meBtn').onclick = async () => { await flushAll(); if (await setup(false)) { select(null); await reload(); } };
@@ -772,6 +841,7 @@ window.flushAll = async () => {
   await migrate();
   await reload();
   api.onChanged(reload);
+  showSync((await api.syncGet()).st); api.onSync(showSync);
 })();
 </script>
 </body>
