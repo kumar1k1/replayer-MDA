@@ -10,7 +10,7 @@
     --text:#f3f5f8; --text2:#c4cad3; --mute:#7f8896;
     --acc:#34d399; --acc-d:#10b981; --acc-bg:rgba(52,211,153,.12);
     --gold:#fbbf24; --red:#f87171;
-    --r:14px; --pw:460px;
+    --r:14px; --pw:clamp(480px, 46vw, 860px);
     --sh:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.28);
   }
   * { box-sizing:border-box; }
@@ -106,25 +106,21 @@
   #side.open { width:var(--pw); }
   #sideIn { width:var(--pw); height:100%; display:flex; flex-direction:column; }
   #sideHead { display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line); }
-  #sideHead .ttl { flex:1; font-weight:650; font-size:15px; letter-spacing:-.01em; }
-  #sideHead .num { color:var(--mute); font-weight:500; margin-left:6px; }
+  #sideHead .ttl { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #sideTitle { font-weight:650; font-size:16px; letter-spacing:-.01em; line-height:1.3;
+               display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  #sideTitle.empty { color:var(--mute); }
+  #sideNum { color:var(--mute); font-size:12px; font-weight:500; }
   #sideClose { width:34px; height:34px; padding:0; justify-content:center; }
   #sideBody { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:16px; }
-  .mini { position:relative; border-radius:12px; overflow:hidden; background:#050607; cursor:zoom-in;
-          border:1px solid var(--line); }
-  .mini img { width:100%; display:block; max-height:220px; object-fit:contain; }
-  .mini .zoom { position:absolute; right:8px; bottom:8px; width:30px; height:30px; border-radius:8px; display:grid;
-                place-items:center; background:rgba(10,12,15,.75); backdrop-filter:blur(6px); color:var(--text);
-                opacity:0; transition:opacity .15s; }
-  .mini:hover .zoom { opacity:1; }
   .field { display:flex; flex-direction:column; gap:7px; }
   .field > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; }
   .box { background:var(--bg); border:1px solid var(--line2); border-radius:12px; transition:border-color .15s, box-shadow .15s; }
   .box:focus-within { border-color:rgba(52,211,153,.6); box-shadow:0 0 0 3px rgba(52,211,153,.12); }
   .box.drop { border-color:var(--acc); box-shadow:0 0 0 3px rgba(52,211,153,.25); }
   #title { padding:10px 13px; font-weight:600; }
-  #note { display:block; min-height:200px; resize:vertical; padding:12px 13px; line-height:1.6; color:var(--text); }
-  #att { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:4px 12px 12px; }
+  #note { display:block; min-height:260px; resize:vertical; padding:12px 13px; line-height:1.6; color:var(--text); }
+  #att { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; padding:4px 12px 12px; }
   #att:empty { display:none; }
   .th { position:relative; aspect-ratio:16/10; border-radius:9px; overflow:hidden; background:#050607; cursor:zoom-in;
         border:1px solid var(--line2); transition:border-color .15s; }
@@ -137,7 +133,27 @@
   .th .x svg { width:13px; height:13px; }
   #noteBar { display:flex; align-items:center; gap:8px; padding:9px 12px; border-top:1px solid var(--line); }
   #noteBar .sp { flex:1; }
-  #attBtn { font-size:13px; padding:6px 11px; }
+  #attBtn, #recBtn { font-size:13px; padding:6px 11px; }
+  #recBtn.rec { background:rgba(248,113,113,.14); border-color:rgba(248,113,113,.45); color:#fecaca;
+                font-variant-numeric:tabular-nums; }
+  #recBtn .dot { width:9px; height:9px; border-radius:50%; background:var(--red); animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.25; } }
+  #voices { display:flex; flex-direction:column; gap:6px; padding:0 12px 12px; }
+  #voices:empty { display:none; }
+  .vc { display:flex; align-items:center; gap:10px; padding:7px 9px 7px 7px; border-radius:10px;
+        background:var(--surface2); border:1px solid var(--line); }
+  .vc .play { width:32px; height:32px; padding:0; justify-content:center; border-radius:50%;
+              background:var(--acc); border:none; color:#04140d; flex:0 0 auto; }
+  .vc .play:hover { background:#4ee0a8; }
+  .vc .play svg { width:14px; height:14px; fill:currentColor; stroke:none; }
+  .vc .bar { flex:1; height:4px; border-radius:4px; background:var(--surface3); overflow:hidden; }
+  .vc .fill { height:100%; width:0; background:var(--acc); border-radius:4px; }
+  .vc .vt { font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text2); min-width:34px; text-align:right; }
+  .vc .vd { font-size:11.5px; color:var(--mute); white-space:nowrap; }
+  .vc .x { width:24px; height:24px; padding:0; justify-content:center; border-radius:7px; background:transparent;
+           border:none; color:var(--mute); }
+  .vc .x:hover { background:rgba(248,113,113,.15); color:#fecaca; }
+  .vc .x svg { width:13px; height:13px; }
   #saved { font-size:12px; color:var(--mute); display:flex; align-items:center; gap:5px; }
   #saved.ok { color:var(--acc); }
   .hintline { font-size:12px; color:var(--mute); line-height:1.9; }
@@ -186,16 +202,17 @@
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
   <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
 </svg>
 
 <header>
   <div class="logo"><div class="mk">♠</div><div><h1>Разбор раздач</h1><small>скрины и заметки</small></div></div>
-  <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Раздача</button>
+  <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Добавить раздачу</button>
   <span id="count"></span>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
-  <button class="btn-ghost" id="exp" title="Сохранить все раздачи со скринами в один файл"><svg class="i"><use href="#i-down"/></svg>Сохранить копию</button>
-  <button class="btn-ghost" id="imp" title="Загрузить раздачи из сохранённой копии"><svg class="i"><use href="#i-up"/></svg>Загрузить</button>
 </header>
 <div id="warn">Хранилище браузера недоступно — раздачи живут до закрытия окна. Откройте программу через ярлык «Разбор раздач».</div>
 
@@ -204,20 +221,21 @@
 
   <aside id="side">
     <div id="sideIn">
-      <div id="sideHead"><span class="ttl">Раздача<span class="num" id="sideNum"></span></span>
+      <div id="sideHead"><span class="ttl"><span id="sideNum"></span><span id="sideTitle"></span></span>
         <button class="btn-ghost" id="sideClose" title="Закрыть (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div id="sideBody">
-        <div class="mini" id="mini"><img alt=""><span class="zoom"><svg class="i"><use href="#i-zoom"/></svg></span></div>
         <div class="field"><label for="title">Название</label>
           <div class="box"><input id="title" placeholder="Например: AKo, 3-бет с BTN, 25 бб"></div></div>
         <div class="field"><label for="note">Комментарий</label>
           <div class="box" id="noteBox">
             <textarea id="note" placeholder="Что думаю об этой раздаче…"></textarea>
             <div id="att"></div>
+            <div id="voices"></div>
             <div id="noteBar"><button id="attBtn"><svg class="i"><use href="#i-clip"/></svg>Прикрепить скрин</button>
+              <button id="recBtn" title="Записать голосовой комментарий"><svg class="i"><use href="#i-mic"/></svg>Голосовое</button>
               <span class="sp"></span><span id="saved"></span></div>
           </div>
-          <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии</div>
+          <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии. Голосовое: «Голосовое» — запись, ещё раз — стоп.</div>
         </div>
       </div>
       <div id="sideFoot"><span id="created"></span>
@@ -240,13 +258,12 @@
 
 <input type="file" id="fileNew" accept="image/*" multiple hidden>
 <input type="file" id="fileAtt" accept="image/*" multiple hidden>
-<input type="file" id="fileImp" accept=".json,application/json" hidden>
 
 <script>
 'use strict';
-/* Раздача: { id, created, title, comment, img: {id, blob}, att: [{id, blob}] }
+/* Раздача: { id, created, title, comment, img: {id, blob}, att: [{id, blob}], voice: [{id, blob, dur, created}] }
    img — скрин раздачи в ленте, att — скрины, прикреплённые к комментарию. */
-const $ = s => document.querySelector(s);
+const $ = (s, el = document) => el.querySelector(s);
 const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const urls = new WeakMap();
@@ -280,12 +297,13 @@ const dbAll = () => req('readonly', st => st.getAll());
 /* ---------- лента ---------- */
 const numOf = s => spots.length - spots.indexOf(s);
 function handHtml(s) {
-  const has = !!(s.comment || '').trim();
+  const has = !!(s.comment || '').trim(), nv = (s.voice || []).length;
   return `<div class="pic"><img src="${urlOf(s.img.blob)}" alt="" loading="lazy" decoding="async"></div>
     <div class="cap"><span class="num">#${numOf(s)}</span>
       <span class="t ${s.title ? '' : 'empty'}">${esc(s.title || 'Без названия')}</span><span class="sp"></span>
-      ${s.att.length ? `<span class="chip on">${ico('clip')}${s.att.length}</span>` : ''}
-      <span class="chip ${has ? 'on' : ''}">${ico('msg')}${has ? 'Комментарий' : 'Нет комментария'}</span>
+      ${s.att.length ? `<span class="chip on">${ico("clip")}Скринов: ${s.att.length}</span>` : ""}
+      ${nv ? `<span class="chip on">${ico("mic")}Оставлено голосовое${nv > 1 ? " · " + nv : ""}</span>` : ""}
+      <span class="chip ${has ? "on" : ""}">${ico("msg")}${has ? "Оставлен комментарий" : "Нет комментария"}</span>
       <span class="date">${fmt(s.created)}</span></div>`;
 }
 function renderFeed() {
@@ -346,18 +364,24 @@ async function attach(files) {
 function select(s) {
   cur = s;
   document.querySelectorAll('.hand.sel').forEach(e => e.classList.remove('sel'));
+  player.pause(); playId = null;
   if (!s) { $('#side').classList.remove('open'); return; }
   const el = document.querySelector(`.hand[data-id="${s.id}"]`);
   if (el) { el.classList.add('sel'); setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260); }
   $('#side').classList.add('open');
-  $('#sideNum').textContent = '#' + numOf(s);
-  $('#mini img').src = urlOf(s.img.blob);
+  showTitle();
   $('#title').value = s.title || '';
   $('#note').value = s.comment || '';
   setSaved('');
   $('#created').textContent = 'Добавлена ' + fmt(s.created);
-  renderAtt();
+  renderAtt(); renderVoices();
   $('#note').focus();
+}
+function showTitle() {
+  const t = (cur.title || '').trim();
+  $('#sideNum').textContent = 'Раздача #' + numOf(cur);
+  $('#sideTitle').textContent = t || 'Без названия';
+  $('#sideTitle').className = t ? '' : 'empty';
 }
 function setSaved(st) {
   const el = $('#saved');
@@ -368,13 +392,13 @@ function renderAtt() {
   $('#att').innerHTML = cur.att.map((a, i) =>
     `<div class="th" data-i="${i}"><img src="${urlOf(a.blob)}" alt=""><button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button></div>`).join('');
 }
-let saveT = null;
+let saveT = null, saveS = null;
 function changed() {
   if (!cur) return;
-  cur.title = $('#title').value; cur.comment = $('#note').value;
+  cur.title = $('#title').value; cur.comment = $('#note').value; showTitle();
   setSaved('wait');
-  const s = cur; clearTimeout(saveT);
-  saveT = setTimeout(async () => { await dbPut(s); if (cur === s) setSaved('ok'); refreshHand(s); }, 400);
+  const s = saveS = cur; clearTimeout(saveT);
+  saveT = setTimeout(async () => { saveT = saveS = null; await dbPut(s); if (cur === s) setSaved('ok'); refreshHand(s); }, 400);
 }
 $('#title').oninput = changed; $('#note').oninput = changed;
 $('#sideClose').onclick = () => select(null);
@@ -386,10 +410,71 @@ $('#att').onclick = async e => {
   const th = e.target.closest('.th');
   if (th) openLb(cur.att.map(a => a.blob), +th.dataset.i, (cur.title || 'Раздача #' + numOf(cur)) + ' · прикреплённые скрины');
 };
-$('#mini').onclick = () => openLb([cur.img.blob, ...cur.att.map(a => a.blob)], 0, cur.title || 'Раздача #' + numOf(cur));
 $('#delBtn').onclick = async () => {
   if (!cur || !confirm('Удалить раздачу вместе с комментарием и прикреплёнными скринами?')) return;
   const s = cur; select(null); spots = spots.filter(v => v !== s); await dbDel(s.id); renderFeed(); toast('Раздача удалена');
+};
+
+/* ---------- голосовые ---------- */
+const mmss = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const fmtS = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+let rec = null;
+async function startRec() {
+  if (!cur) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { alert('Нет доступа к микрофону.\nПроверьте: Параметры Windows → Конфиденциальность → Микрофон — разрешить классическим приложениям.'); return; }
+  const mr = new MediaRecorder(stream);
+  const chunks = [], s = cur, t0 = Date.now();
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearInterval(rec.tick); rec = null; recUi();
+    const dur = (Date.now() - t0) / 1000;
+    if (dur < 0.7) return toast('Слишком коротко — не сохранено');
+    (s.voice ||= []).push({ id: uid(), blob: new Blob(chunks, { type: mr.mimeType || 'audio/webm' }), dur, created: Date.now() });
+    await dbPut(s); if (cur === s) renderVoices(); refreshHand(s);
+    toast('Голосовое сохранено');
+  };
+  mr.start(250);
+  rec = { mr, t0, tick: setInterval(recUi, 250) }; recUi();
+}
+function recUi() {
+  const b = $('#recBtn');
+  b.classList.toggle('rec', !!rec);
+  b.innerHTML = rec ? `<span class="dot"></span>${mmss((Date.now() - rec.t0) / 1000)} · Стоп` : ico('mic') + 'Голосовое';
+}
+$('#recBtn').onclick = () => { if (rec) rec.mr.stop(); else startRec(); };
+
+const player = new Audio();
+let playId = null;
+function renderVoices() {
+  $('#voices').innerHTML = (cur.voice || []).map(v =>
+    `<div class="vc" data-id="${v.id}"><button class="play">${ico(playId === v.id && !player.paused ? 'pause' : 'play')}</button>
+      <div class="bar"><div class="fill"></div></div><span class="vt">${mmss(v.dur)}</span>
+      <span class="vd">${fmtS(v.created)}</span><button class="x" title="Удалить голосовое">${ico('x')}</button></div>`).join('');
+}
+function voiceRow() { return playId && document.querySelector(`.vc[data-id="${playId}"]`); }
+player.ontimeupdate = () => {
+  const row = voiceRow(), v = (cur?.voice || []).find(x => x.id === playId);
+  if (!row || !v) return;
+  $('.fill', row).style.width = Math.min(100, player.currentTime / v.dur * 100) + '%';
+  $('.vt', row).textContent = mmss(player.currentTime);
+};
+player.onended = () => { playId = null; if (cur) renderVoices(); };
+$('#voices').onclick = async e => {
+  const row = e.target.closest('.vc'); if (!row) return;
+  const v = cur.voice.find(x => x.id === row.dataset.id);
+  if (e.target.closest('.x')) {
+    if (!confirm('Удалить это голосовое?')) return;
+    if (playId === v.id) { player.pause(); playId = null; }
+    cur.voice = cur.voice.filter(x => x !== v); await dbPut(cur); renderVoices(); refreshHand(cur); return;
+  }
+  if (e.target.closest('.play')) {
+    if (playId === v.id) { if (player.paused) player.play(); else player.pause(); }
+    else { player.pause(); playId = v.id; player.src = urlOf(v.blob); player.play(); }
+    renderVoices();
+  }
 };
 
 /* ---------- нажатия в ленте ---------- */
@@ -459,36 +544,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && cur) select(null);
 });
 
-/* ---------- копия в файл и обратно ---------- */
-const toData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
-const fromData = async d => (await fetch(d)).blob();
-$('#exp').onclick = async () => {
-  if (!spots.length) return toast('Нечего сохранять');
-  toast('Готовлю копию…');
-  const out = [];
-  for (const s of spots) out.push({ ...s, img: { id: s.img.id, data: await toData(s.img.blob) },
-    att: await Promise.all(s.att.map(async a => ({ id: a.id, data: await toData(a.blob) }))) });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'razbor-hands', v: 1, spots: out })], { type: 'application/json' }));
-  a.download = `разбор_раздач_${new Date().toISOString().slice(0, 10)}.json`;
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-};
-$('#imp').onclick = () => $('#fileImp').click();
-$('#fileImp').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    const j = JSON.parse(await f.text());
-    if (j.app !== 'razbor-hands' || !Array.isArray(j.spots)) throw new Error('это не копия разбора раздач');
-    let added = 0;
-    for (const s of j.spots) {
-      if (spots.some(x => x.id === s.id)) continue;
-      const rec = { ...s, img: { id: s.img.id, blob: await fromData(s.img.data) },
-        att: await Promise.all(s.att.map(async a => ({ id: a.id, blob: await fromData(a.data) }))) };
-      spots.push(rec); await dbPut(rec); added++;
-    }
-    spots.sort((a, b) => b.created - a.created); renderFeed();
-    toast(`Загружено раздач: ${added}` + (added < j.spots.length ? `, уже были: ${j.spots.length - added}` : ''));
-  } catch (err) { alert('Не получилось загрузить копию: ' + err.message); }
+/* ---------- перед закрытием программы: дописать всё недописанное ---------- */
+window.flushAll = async () => {
+  if (saveT) { clearTimeout(saveT); const s = saveS; saveT = saveS = null; if (s) await dbPut(s); }
+  if (rec) await new Promise(res => { const old = rec.mr.onstop; rec.mr.onstop = async () => { await old(); res(); }; rec.mr.stop(); });
+  return true;
 };
 
 /* ---------- запуск ---------- */

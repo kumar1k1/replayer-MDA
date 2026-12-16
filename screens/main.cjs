@@ -22,7 +22,23 @@ function createWindow() {
   // ссылки и попытки открыть новые окна — не открываем внутри программы
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
+  // перед закрытием окно дописывает комментарий и незаконченное голосовое (не дольше 3 с)
+  let flushed = false;
+  win.on('close', e => {
+    if (flushed) return;
+    e.preventDefault();
+    const done = () => { if (flushed) return; flushed = true; win.close(); };
+    win.webContents.executeJavaScript('window.flushAll ? window.flushAll() : true').then(done, done);
+    setTimeout(done, 3000);
+  });
 }
+
+// микрофон для голосовых — разрешён
+app.whenReady().then(() => {
+  const { session } = require('electron');
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' || perm === 'clipboard-read'));
+  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' || perm === 'clipboard-read');
+});
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(createWindow);
