@@ -6,7 +6,7 @@ const { app } = require('electron');
 const path = require('path'), os = require('os'), fs = require('fs');
 const step = process.argv[process.argv.length - 1];
 const T = path.join(os.tmpdir(), 'stakes-test');
-app.setPath('userData', T);
+app.setPath('userData', T); process.env.STAKES_TEST = '1';
 const JS = {
   FILL: `(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));

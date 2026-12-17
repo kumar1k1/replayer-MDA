@@ -1,5 +1,5 @@
 'use strict';
-/* Продажа долей — учёт продажи долей в турнирах.
+/* Результаты игры (раньше «Продажа долей») — учёт продажи долей в турнирах.
    Записи: дата, бай-ин, коэффициент (наценка), процент проданной доли, входов, турнир, заметка.
    Данные — %APPDATA%\Продажа долей\data.json; пишется сразу после каждого изменения (через временный файл),
    раз в день — копия в backups\ (хранится 60 последних). Запуск: npm start; установщик: npm run dist. */
@@ -7,6 +7,8 @@ const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
 const fs = require('fs'), path = require('path');
 
 app.setAppUserModelId('local.prodazha.doley');
+/* программа называется «Результаты игры», а данные — в прежней папке «Продажа долей» (чтобы ничего не потерялось) */
+if (!process.env.STAKES_TEST) app.setPath('userData', path.join(app.getPath('appData'), 'Продажа долей'));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const dir = () => app.getPath('userData');
@@ -59,7 +61,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 1050, minHeight: 680, show: false, backgroundColor: '#0b0d12',
-    title: 'Продажа долей', icon: path.join(__dirname, 'icon.png'),
+    title: 'Результаты игры', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true }
   });
   win.once('ready-to-show', () => { win.maximize(); win.show(); });

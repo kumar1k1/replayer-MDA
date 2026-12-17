@@ -1,7 +1,7 @@
 {
   "name": "prodazha-doley",
-  "productName": "Продажа долей",
-  "version": "1.8.0",
+  "productName": "Результаты игры",
+  "version": "1.8.1",
   "description": "Учёт продажи долей в турнирах: бай-ин, коэффициент, процент, статистика по дням, месяцам и бай-инам",
   "main": "main.cjs",
   "private": true,
@@ -12,8 +12,8 @@
   },
   "build": {
     "appId": "local.prodazha.doley",
-    "productName": "Продажа долей",
-    "executableName": "prodazha-doley",
+    "productName": "Результаты игры",
+    "executableName": "rezultaty-igry",
     "files": [
       "main.cjs",
       "preload.cjs",
@@ -33,9 +33,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Продажа долей",
+      "shortcutName": "Результаты игры",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Prodazha-doley-Setup.${ext}"
+      "artifactName": "Rezultaty-igry-Setup.${ext}"
     }
   },
   "devDependencies": {
