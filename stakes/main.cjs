@@ -45,6 +45,14 @@ ipcMain.handle('exportCsv', async (_, csv, name) => {
   return r.filePath;
 });
 ipcMain.handle('dataDir', () => dir());
+/* курс валют: сколько долларов стоит евро и сколько рублей стоит доллар (бесплатный открытый источник, без ключа) */
+ipcMain.handle('rates', async () => {
+  try {
+    const j = await (await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(8000) })).json();
+    const eur = 1 / j.rates.EUR, rub = j.rates.RUB;
+    return eur > 0.3 && eur < 3 && rub > 10 && rub < 1000 ? { eur, rub } : null;
+  } catch { return null; }
+});
 
 let win;
 app.whenReady().then(() => {

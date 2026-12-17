@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld('api', {
   save: d => ipcRenderer.invoke('save', d),
   exportCsv: (csv, name) => ipcRenderer.invoke('exportCsv', csv, name),
   dataDir: () => ipcRenderer.invoke('dataDir'),
+  rates: () => ipcRenderer.invoke('rates'),
 });

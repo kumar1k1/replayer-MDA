@@ -1,6 +1,7 @@
 'use strict';
 /* Проверка окна на тестовых данных (во временной папке): npx electron test_ui.cjs <шаг>
-   FILL — ввод через форму + проверка расчётов и сохранения; DAY / MONTH / BUY / ALL — снимки вкладок (SHOT=папка). */
+   FILL — ввод через форму (PokerStars $, Winamax €, PokerDom ₽) + история; CHECK — пересчёт после перезапуска;
+   DAY / POP / MONTH / BUY / RES / RESR / RESF / ALL — снимки (SHOT=папка). */
 const { app } = require('electron');
 const path = require('path'), os = require('os'), fs = require('fs');
 const step = process.argv[process.argv.length - 1];
@@ -9,25 +10,30 @@ app.setPath('userData', T);
 const JS = {
   FILL: `(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
+    await sleep(2500);                                   // курс из интернета
     const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
-    put('fBuy', '55'); put('fCoef', '1,2'); put('fPct', '50'); put('fPrize', '200');
-    const calcTxt = document.getElementById('calc').innerText;
-    document.getElementById('fSave').click();
-    put('fBuy', '109'); put('fCoef', '1.15'); put('fPct', '40%'); document.getElementById('fSave').click();
-    put('fBuy', '33'); put('fPct', ''); put('fPrize', '90'); const calcNo = document.getElementById('calc').innerText; document.getElementById('fSave').click();
-    put('fBuy', '0'); document.getElementById('fSave').click(); const err = document.getElementById('fErr').textContent;
-    // тестовая история: 3 месяца
-    const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+    const room = id => { document.getElementById('fRoomBtn').click(); document.querySelector('#fRoomPop [data-r="' + id + '"]').click(); };
+    const rates = { ...data.settings.rates };
+    room('ps'); put('fBuy', '55'); put('fCoef', '1,2'); put('fPct', '50'); put('fPrize', '200'); document.getElementById('fSave').click();
+    room('wmx'); put('fBuy', '50'); put('fPct', ''); put('fPrize', '100'); const calcW = document.getElementById('calc').innerText; document.getElementById('fSave').click();
+    room('pd'); put('fBuy', '1000'); put('fCoef', '1,1'); put('fPct', '30'); put('fPrize', ''); const calcP = document.getElementById('calc').innerText; document.getElementById('fSave').click();
+    room('ps'); const backPS = [F.buy.value, F.coef.value, F.pct.value];
+    const rnd = a => a[Math.floor(Math.random() * a.length)];
     const d0 = new Date(); d0.setDate(d0.getDate() - 85);
     for (let i = 0; i < 85; i++) { const d = new Date(d0); d.setDate(d0.getDate() + i); if (Math.random() < .25) continue;
-      for (let j = 0; j < 2 + Math.floor(Math.random() * 5); j++) data.entries.push({ id: uid(), created: Date.now(), date: iso(d), name: rnd(['Bounty Builder', 'Big $22', 'Mini Main', 'Daily Hyper', 'Sunday Million', '']),
-        buyin: rnd([11, 22, 33, 55, 55, 109, 215]), coef: rnd([1.1, 1.15, 1.2, 1.2, 1.25, 1.3]), pct: rnd([0, 0, 30, 40, 50, 50, 60]), qty: 1, prize: Math.random() < .17 ? Math.round(Math.random() * 900) : 0, note: '' }); }
+      for (let j = 0; j < 2 + Math.floor(Math.random() * 5); j++) {
+        const rm = rnd(ROOMS), cur = rm.cur, rate = rateOf(cur);
+        const ob = cur === 'EUR' ? rnd([10, 20, 50, 100]) : cur === 'RUB' ? rnd([500, 1000, 3000]) : rnd([11, 22, 33, 55, 109, 215]);
+        const op = Math.random() < .17 ? Math.round(ob * (2 + Math.random() * 12)) : 0, pct = rm.id === 'ps' || rm.id === 'gg' ? rnd([0, 30, 50]) : 0;
+        data.entries.push({ id: uid(), created: Date.now(), date: iso(d), room: rm.id, cur, rate, ob, op, buyin: r2(ob * rate), prize: r2(op * rate),
+          coef: pct ? rnd([1.1, 1.2, 1.25]) : 1, pct, qty: 1, note: '' }); } }
     await flushAll();
-    return { расчёт: calcTxt, без_продажи: calcNo, ошибка_пустого: err, записей: data.entries.length };
+    return { курс: rates, расчёт_Winamax: calcW, расчёт_PokerDom: calcP, PS_вернул_свои_значения: backPS, записей: data.entries.length };
   })()`,
-  CHECK: `(async () => { const t = byDate(today()); const s = sum(t.slice(0, 3));
-    return { сегодня: t.slice(0, 3).map(e => [e.buyin, e.coef, e.pct, e.prize, calc(e).my.toFixed(2), calc(e).pure.toFixed(2)]), итог_мой: s.my.toFixed(2), итог_без: s.pure.toFixed(2), получено: s.received.toFixed(2), наценка: s.markup.toFixed(2), номинал: s.nominal.toFixed(2), ср_коэф: s.coef.toFixed(4), всего: data.entries.length }; })()`,
-  DAY: `1`, MONTH: `setTab('month'), 1`, BUY: `(setTab('buyins'), openBuy = 55, renderBuy(), 1)`, ALL: `setTab('all'), 1`, RES: `setTab('res'), 1`, RESY: `(rScope = 'year', setTab('res'), 1)`, RESF: `(rBuy.add(55), rBuy.add(215), rMode = 'split', setTab('res'), 1)`, RESF2: `(rBuy.add(55), setTab('res'), [sum(rf(inMonth(ym.y, ym.m))).my.toFixed(2), sum(inMonth(ym.y, ym.m).filter(e => e.buyin === 55)).my.toFixed(2)])`,
+  CHECK: `(async () => { const t = byDate(today()).slice(0, 3);
+    return t.map(e => ({ рум: e.room, валюта: e.cur, ввёл: e.ob, призовые_ввёл: e.op, курс: e.rate, бай_ин_$: e.buyin, призовые_$: e.prize, мой_результат: calc(e).my.toFixed(2) })); })()`,
+  DAY: `1`, POP: `(document.getElementById('fRoomBtn').click(), 1)`, MONTH: `setTab('month'), 1`, BUY: `(setTab('buyins'), 1)`,
+  RES: `setTab('res'), 1`, ROI: `(gRoom.add('ps'), setTab('res'), (() => { const s = sum(inMonth(ym.y, ym.m)); return [s.avgBuy.toFixed(2), (s.total / s.qty).toFixed(2), s.myRoi.toFixed(2), (s.my / (s.total - s.received) * 100).toFixed(2), new Set(inMonth(ym.y, ym.m).map(roomOf)).size]; })())`, RESR: `(rMode = 'room', setTab('res'), 1)`, RESF: `(gRoom.add('wmx'), gRoom.add('pd'), setTab('res'), 1)`, ALL: `setTab('all'), 1`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
   await new Promise(r => setTimeout(r, 900));
