@@ -337,7 +337,7 @@
   <section id="vMonth" hidden>
     <div class="card" style="margin-bottom:20px"><h3 id="mSumT">Итоги месяца</h3><div class="tiles" id="mTiles"></div><div class="tiles t4" id="mTiles2"></div></div>
     <div class="two">
-      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: итог дня (зелёный — плюс, красный — минус), сколько турниров, «прод.» — заработано на продажах, EV — винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
+      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, в списке бай-инов останется только он</span></h3><p class="hint">В клетке: итог дня (зелёный — плюс, красный — минус), сколько турниров, «прод.» — заработано на продажах, EV — винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
         <div class="card"><h3 id="mChartT">Мой результат</h3><p class="hint" id="mChartH"></p><div id="mChart"></div></div>
         <div class="card"><div class="dhead"><h3 id="mBuyT">Бай-ины месяца</h3><div class="sp"></div><button class="gh" id="mOpen" hidden>Открыть день →</button></div><div id="mBuy"></div></div>
@@ -1004,15 +1004,15 @@ function renderMonth() {
 let mSel = null;
 /* график: мой результат нарастающим итогом по турнирам по порядку — выбранного дня, иначе всего месяца */
 function renderMonthChart() {
-  const seq = (mSel ? byDate(mSel) : inMonth(ym.y, ym.m)).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
+  const seq = inMonth(ym.y, ym.m).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
   const N = seq.length, step = N <= 20 ? 1 : [5, 10, 20, 25, 50, 100].find(x => N / x <= 12) || Math.ceil(N / 12);
-  $('#mChartT').textContent = 'Мой результат' + (mSel ? ' — ' + fmtShort(mSel) : ' — ' + MON[ym.m] + ' ' + ym.y);
+  $('#mChartT').textContent = 'Мой результат — ' + MON[ym.m] + ' ' + ym.y;
   $('#mChartH').textContent = N ? 'Турниров: ' + N : '';
-  if (!N) { $('#mChart').innerHTML = '<div class="empty"><b>' + (mSel ? 'В этот день турниров нет' : 'В этом месяце турниров нет') + '</b></div>'; return; }
+  if (!N) { $('#mChart').innerHTML = '<div class="empty"><b>' + 'В этом месяце турниров нет' + '</b></div>'; return; }
   let c = 0; const pts = [{ key: 'm0', label: 'старт', tip: 'Начало' }], vals = [0];
   seq.forEach((e, k) => { const q = calc(e), n = k + 1; c += q.my;
     pts.push({ key: 'm' + n, label: n === N || (n % step === 0 && N - n >= step / 2) ? String(n) : '',
-      tip: 'Турнир ' + n + (mSel ? '' : ' · ' + fmtShort(e.date)) + '<br>' + roomById(roomOf(e)).name + ' · ' + fmtCur(e.ob ?? e.buyin, e.cur || 'USD') + ' · ' + sgn(q.my) + '<br><b>Нарастающим: ' + sgn(c) + '</b>' }); vals.push(c); });
+      tip: 'Турнир ' + n + ' · ' + fmtShort(e.date) + '<br>' + roomById(roomOf(e)).name + ' · ' + fmtCur(e.ob ?? e.buyin, e.cur || 'USD') + ' · ' + sgn(q.my) + '<br><b>Нарастающим: ' + sgn(c) + '</b>' }); vals.push(c); });
   $('#mChart').innerHTML = multiLine(pts, [{ name: 'Мой результат', color: '#fbbf24', w: 3, vals }], 300, 620);
 }
 function renderMonthList() {
