@@ -211,6 +211,17 @@
   .tile span { color:var(--mute); font-size:12px; }
   .tile.pos b { color:var(--em); } .tile.neg b { color:var(--red); }
   .card.sm #smRooms table { margin-top:10px; }
+  .cell .ch { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  .cell .tq { font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cell .big { margin-top:10px; font-size:17px; font-weight:780; letter-spacing:-.2px; white-space:nowrap; }
+  .cell .big.pos { color:var(--em); } .cell .big.neg { color:var(--red); }
+  .cell .ft { display:flex; flex-wrap:wrap; gap:4px; margin-top:auto; padding-top:6px; }
+  .cell .pill { font-size:11px; font-weight:650; padding:2px 6px; border-radius:6px; background:rgba(255,255,255,.05); color:var(--text2); white-space:nowrap; }
+  .cell .pill small { font-weight:500; color:var(--mute); margin-left:3px; font-size:10px; }
+  .cell .pill.mk { color:var(--em); background:rgba(52,211,153,.10); }
+  .cell .pill.ev.pos { color:var(--em); } .cell .pill.ev.neg { color:var(--red); }
+  .cell.has.up { background:linear-gradient(160deg, rgba(52,211,153,.10), rgba(52,211,153,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(52,211,153,.55); }
+  .cell.has.dn { background:linear-gradient(160deg, rgba(248,113,113,.10), rgba(248,113,113,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(248,113,113,.55); }
   .cell.sel { outline:2px solid var(--gold); outline-offset:-2px; box-shadow:0 0 0 4px rgba(251,191,36,.15); }
   table.dl th { white-space:normal; line-height:1.3; vertical-align:bottom; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
@@ -322,7 +333,7 @@
   <!-- МЕСЯЦ -->
   <section id="vMonth" hidden>
     <div class="two">
-      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: сколько турниров, заработано на продажах (наценка), итог дня и винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
+      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: итог дня (зелёный — плюс, красный — минус), сколько турниров, «прод.» — заработано на продажах, EV — винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
         <div class="card"><h3 id="mChartT">Мой результат</h3><p class="hint" id="mChartH"></p><div id="mChart"></div></div>
         <div class="card"><div class="dhead"><h3 id="mBuyT">Бай-ины месяца</h3><div class="sp"></div><button class="gh" id="mOpen" hidden>Открыть день →</button></div><div id="mBuy"></div></div>
@@ -933,8 +944,11 @@ function renderMonth() {
   const t = today();
   for (let d = 1; d <= dim; d++) {
     const s = sums[d - 1], k = ym.y + '-' + pad(ym.m + 1) + '-' + pad(d), wr = (data.wr || {})[k];
-    h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''} ${k === mSel ? 'sel' : ''}" data-day="${k}" style="--h:${max ? (s.qty / max).toFixed(3) : 0}"><span class="d">${d}</span>
-      ${s.n || wr ? `<div class="v">${s.n ? `<span class="q">${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</span>${s.sQty ? `<span class="mk num" title="заработано на продажах (наценка)">продажи <i>+${moneyS(s.markup)}</i></span>` : ''}<span class="r num ${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">итог <i>${s.my > 0 ? '+' : s.my < 0 ? '−' : ''}${moneyS(Math.abs(s.my))}</i></span>` : ''}${wr ? `<span class="w num ${wr.bb > 0 ? 'pos' : wr.bb < 0 ? 'neg' : ''}"><i>${bbT(wr.bb)} bb/100</i></span>` : ''}</div>` : ''}</div>`;
+    const res = s.my, rc = res > 0 ? 'pos' : res < 0 ? 'neg' : '';
+    h += `<div class="cell ${s.n ? 'has ' + (res > 0 ? 'up' : res < 0 ? 'dn' : '') : ''} ${k === t ? 'today' : ''} ${k === mSel ? 'sel' : ''}" data-day="${k}">
+      <div class="ch"><span class="d">${d}</span>${s.n ? `<span class="tq" title="турниров">${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</span>` : ''}</div>
+      ${s.n ? `<div class="big num ${rc}" title="итог дня с учётом продаж">${res > 0 ? '+' : res < 0 ? '−' : ''}${moneyS(Math.abs(res))}</div>` : ''}
+      ${s.sQty || wr ? `<div class="ft">${s.sQty ? `<span class="pill mk num" title="заработано на продажах (наценка)">+${moneyS(s.markup)}<small>прод.</small></span>` : ''}${wr ? `<span class="pill ev num ${wr.bb > 0 ? 'pos' : wr.bb < 0 ? 'neg' : ''}" title="винрейт EV bb/100">${bbT(wr.bb)}<small>EV</small></span>` : ''}</div>` : ''}</div>`;
   }
   $('#cal').innerHTML = h;
   const pref = ym.y + '-' + pad(ym.m + 1) + '-';
