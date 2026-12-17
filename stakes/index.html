@@ -520,17 +520,22 @@ function renderKpis() {
   const s = sum(list);
   const k = (cls, t, v, sub) => `<div class="kpi ${cls}"><small>${t}</small><b class="num">${v}</b><span>${sub}</span></div>`;
   const sg = v => (v > 0 ? '+' : '') + moneyS(v);
-  $('#kpis').style.gridTemplateColumns = tab === 'res' ? '' : 'repeat(4,1fr)';
+  $('#kpis').style.gridTemplateColumns = tab === 'res' ? 'repeat(7,1fr)' : 'repeat(4,1fr)';
   $('#kpis').hidden = tab === 'day';                     /* на «Дне» эти цифры — в «Сводке» */
   if (tab === 'res') {
     const s = sum(rf(list)); if (rBuy.size) label += ' · бай-ины ' + buyTxt();
+    /* винрейт EV за тот же период: среднее, взвешенное по рукам (если руки внесены за все дни), иначе — среднее по дням */
+    const pa = rScope === 'month' ? ym.y + '-' + pad(ym.m + 1) + '-01' : rScope === 'year' ? ym.y + '-01-01' : rScope === 'range' ? rFrom : '0000';
+    const pb = rScope === 'month' ? ym.y + '-' + pad(ym.m + 1) + '-31' : rScope === 'year' ? ym.y + '-12-31' : rScope === 'range' ? rTo : '9999';
+    const wv = wrOf(pa, pb);
     $('#kpis').innerHTML =
       k(s.my >= 0 ? 'main' : 'neg', 'Мой результат', sg(s.my), label + ', с учётом продаж') +
       k('', 'Мой ROI', isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—', 'к моим деньгам в турнирах ' + moneyS(Math.max(0, s.myIn))) +
       k('em', 'Призовые', moneyS(s.prize), 'из них покупателям ' + moneyS(s.toBuyers)) +
       k('', 'ROI без продаж', isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—', 'без продаж ' + sg(s.pure)) +
       k('', 'Средний бай-ин', isFinite(s.avgBuy) ? money(s.avgBuy) : '—', 'бай-ины всего ' + moneyS(s.total)) +
-      k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : ''));
+      k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : '')) +
+      k(wv ? (wv.bb > 0 ? 'em' : wv.bb < 0 ? 'neg' : '') : '', 'Винрейт EV', wv ? bbT(wv.bb) : '—', wv ? 'bb/100 · ' + (wv.allH ? 'рук ' + f0.format(wv.hands) + ' · дней ' + wv.days : 'среднее за ' + wv.days + ' ' + plural(wv.days, 'день', 'дня', 'дней') + (wv.hands ? ' · рук ' + f0.format(wv.hands) : '')) : 'bb/100 — за период не внесён');
     return;
   }
   $('#kpis').innerHTML =
