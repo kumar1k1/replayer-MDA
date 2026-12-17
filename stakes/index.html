@@ -756,7 +756,7 @@ function entryRows(list, withDate) {
       <td><span class="act"><button data-a="ed" title="Изменить"><svg class="i"><use href="#i-ed"/></svg></button><button data-a="del" class="del" title="Удалить"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>`;
   }).join('');
   const s = sum(list);
-  return `<table class="dl"><colgroup><col style="width:46px"><col style="width:14%"><col style="width:118px"><col><col><col><col><col style="width:12%"><col style="width:12%"><col style="width:84px"></colgroup><thead><tr><th>№</th><th>Рум</th><th class="sl">Продажа</th><th>Бай-ин</th><th>Призовые</th><th>Продал</th><th>На продаже</th><th>Мой результат</th><th>С учётом продаж</th><th></th></tr></thead>
+  return `<table class="dl"><colgroup><col style="width:46px"><col style="width:14%"><col style="width:118px"><col><col><col><col><col style="width:12%"><col style="width:12%"><col style="width:84px"></colgroup><thead><tr><th>№</th><th>Рум</th><th class="sl">Продажа</th><th>Бай-ин</th><th>Призовые</th><th>Продал</th><th>Заработок с продажи</th><th>Мой результат</th><th>С учётом продаж</th><th></th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><td colspan="2">Итого</td><td class="sl">${s.nominal ? `<span class="badge e sold">✓ ×${coefT(s.coef)}</span>` : ''}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="e">${s.nominal ? '+' + money(s.markup) : ''}</td>
     <td class="${s.pure > 0 ? 'pos' : s.pure < 0 ? 'neg' : ''}">${sgn(s.pure)}</td><td class="${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
 }
