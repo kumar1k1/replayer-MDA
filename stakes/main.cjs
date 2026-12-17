@@ -49,8 +49,8 @@ ipcMain.handle('dataDir', () => dir());
 ipcMain.handle('rates', async () => {
   try {
     const j = await (await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(8000) })).json();
-    const eur = 1 / j.rates.EUR, rub = j.rates.RUB;
-    return eur > 0.3 && eur < 3 && rub > 10 && rub < 1000 ? { eur, rub } : null;
+    const eur = 1 / j.rates.EUR, rub = j.rates.RUB, cny = j.rates.CNY;
+    return eur > 0.3 && eur < 3 && rub > 10 && rub < 1000 && cny > 2 && cny < 20 ? { eur, rub, cny } : null;
   } catch { return null; }
 });
 

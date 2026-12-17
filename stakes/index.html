@@ -218,6 +218,7 @@
         <div class="fl"><label>Рум</label><button class="rsel" id="fRoomBtn" type="button"></button>
           <div class="rpop" id="fRoomPop" hidden></div></div>
       </div>
+      <div class="fl" id="curRow" hidden><label>Валюта бай-ина</label><div class="seg" id="curSeg"></div></div>
       <input id="fName" hidden><datalist id="names"></datalist>
       <div class="row3">
         <div class="fl"><label>Бай-ин</label><div class="in big"><em id="curB">$</em><input id="fBuy" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
@@ -233,6 +234,7 @@
           <div class="fl"><label>1 € = $</label><div class="in"><input id="rEur" inputmode="decimal"></div></div>
           <div class="fl"><label>$1 = ₽</label><div class="in"><input id="rRub" inputmode="decimal"></div></div>
         </div>
+        <div class="fl"><label>$1 = ¥ (юани)</label><div class="in"><input id="rCny" inputmode="decimal"></div></div>
         <div class="btns"><button class="gh" id="rSave">Сохранить курс</button><button class="gh" id="rAuto">Взять из интернета</button></div>
       </div>
       <div class="calc" id="calc"></div>
@@ -325,18 +327,20 @@ const ROOMS = [
   { id: 'ps', name: 'PokerStars', cur: 'USD', c: '#e5484d' },
   { id: 'wmx', name: 'Winamax', cur: 'EUR', c: '#f5a524' },
   { id: 'akr', name: 'AKR', cur: 'USD', c: '#30a46c' },
-  { id: 'gg', name: 'GG Poker', cur: 'USD', c: '#3b82f6' },
+  { id: 'gg', name: 'GG Poker', cur: 'USD', curs: ['USD', 'CNY'], c: '#3b82f6' },
   { id: 'pd', name: 'PokerDom', cur: 'RUB', c: '#a855f7' },
   { id: 'coin', name: 'CoinPoker', cur: 'USD', c: '#14b8a6' },
 ];
 const NOROOM = { id: 'none', name: 'Рум не указан', cur: 'USD', c: '#7c8597' };
 const roomById = id => ROOMS.find(x => x.id === id) || NOROOM;
 const roomOf = e => e.room || 'none';
-const SYM = { USD: '$', EUR: '€', RUB: '₽' };
-const R = () => data.settings.rates || { eur: 1.08, rub: 95, at: '', src: 'none' };
-const rateOf = cur => cur === 'EUR' ? R().eur : cur === 'RUB' ? 1 / R().rub : 1;   // долларов за единицу валюты
+const SYM = { USD: '$', EUR: '€', RUB: '₽', CNY: '¥' };
+const CURN = { USD: 'доллары', EUR: 'евро', RUB: 'рубли', CNY: 'юани' };
+const R = () => ({ eur: 1.08, rub: 95, cny: 7.2, at: '', src: 'none', ...(data.settings.rates || {}) });
+const rateOf = cur => cur === 'EUR' ? R().eur : cur === 'RUB' ? 1 / R().rub : cur === 'CNY' ? 1 / R().cny : 1;
+const rateTxt = (cur, rate) => cur === 'EUR' ? '1 € = $' + rate.toFixed(4).replace('.', ',') : '$1 = ' + (1 / rate).toFixed(2).replace('.', ',') + ' ' + SYM[cur];   // долларов за единицу валюты
 const r2 = v => Math.round(v * 100) / 100;
-const fmtCur = (v, cur) => cur === 'RUB' ? f0.format(v) + ' ₽' : (SYM[cur] || '$') + f2.format(v).replace(/,00$/, '');
+const fmtCur = (v, cur) => cur === 'RUB' ? f0.format(v) + ' ₽' : cur === 'CNY' ? '¥' + f0.format(v) : (SYM[cur] || '$') + f2.format(v).replace(/,00$/, '');
 const bk = e => (e.cur || 'USD') + ':' + (e.ob ?? e.buyin);                        // бай-ин в своей валюте — ключ группировки
 const bkLabel = k => { const [c, v] = k.split(':'); return fmtCur(+v, c); };
 const roomDot = id => { const m = roomById(id); return `<span class="dot" style="--c:${m.c}"></span>${m.name}`; };
@@ -392,7 +396,8 @@ $('#roomBar').onclick = e => { const b = e.target.closest('button'); if (b) togg
 
 /* ---------- состояние ---------- */
 let tab = 'day', day = today(), ym = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
-let fRoom = 'ps', editRate = null;
+let fRoom = 'ps', fCur = 'USD', editRate = null;
+const cursOf = id => roomById(id).curs || [roomById(id).cur];
 let editId = null, bScope = 'month', openBuy = null, rScope = 'month', rMode = 'sum';
 const rBuy = new Set();                                         // фильтр бай-инов на «Результатах»; пусто — все
 const rf = l => rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
@@ -456,7 +461,7 @@ function renderKpis() {
 const F = { date: $('#fDate'), name: $('#fName'), buy: $('#fBuy'), coef: $('#fCoef'), pct: $('#fPct'), qty: $('#fQty'), note: $('#fNote'), prize: $('#fPrize') };
 function readForm() {
   const pct = num(F.pct.value) || 0, op = num(F.prize.value), ob = num(F.buy.value);
-  const cur = roomById(fRoom).cur, rate = editRate ?? rateOf(cur);       // при правке — курс дня записи
+  const cur = fCur, rate = editRate ?? rateOf(cur);       // при правке — курс дня записи
   return { date: F.date.value, name: F.name.value.trim(), room: fRoom, cur, rate, ob, op: op > 0 ? op : 0,
     buyin: ob > 0 ? r2(ob * rate) : NaN, coef: pct > 0 ? num(F.coef.value) : 1, pct,
     qty: Math.max(1, Math.round(num(F.qty.value) || 1)), prize: op > 0 ? r2(op * rate) : 0, note: F.note.value.trim() };
@@ -476,7 +481,7 @@ function renderCalc() {
     $('#calc').innerHTML = `<div class="full" style="border:0;padding:0">Введите бай-ин, коэффициент и процент — расчёт появится здесь. Без продажи — оставьте «Продаю» пустым или 0.</div>`; return;
   }
   const c = calc(e);
-  const conv = e.cur !== 'USD' ? `<div class="full" style="border:0;padding:0 0 6px;color:var(--text)">${fmtCur(e.ob, e.cur)} = <b>${money(e.buyin)}</b>${e.op ? ' · призовые ' + fmtCur(e.op, e.cur) + ' = <b>' + money(e.prize) + '</b>' : ''} · курс ${e.cur === 'EUR' ? '1 € = $' + e.rate.toFixed(4).replace('.', ',') : '$1 = ' + (1 / e.rate).toFixed(2).replace('.', ',') + ' ₽'}</div>` : '';
+  const conv = e.cur !== 'USD' ? `<div class="full" style="border:0;padding:0 0 6px;color:var(--text)">${fmtCur(e.ob, e.cur)} = <b>${money(e.buyin)}</b>${e.op ? ' · призовые ' + fmtCur(e.op, e.cur) + ' = <b>' + money(e.prize) + '</b>' : ''} · курс ${rateTxt(e.cur, e.rate)}</div>` : '';
   const res = conv + `<div><small>Призовые</small><b class="num">${money(c.prize)}</b></div>
     <div><small>Мой результат${e.pct > 0 ? ' с учётом продажи' : ''}</small><b class="num ${cl(c.my)}">${sg(c.my)}</b></div>`;
   if (!(e.pct > 0)) {
@@ -514,14 +519,14 @@ $('#fSave').onclick = () => {
   const pl = data.settings.last || {};
   data.settings.last = sold(e) ? { buyin: e.buyin, coef: e.coef, pct: e.pct } : { buyin: e.buyin, coef: pl.coef, pct: pl.pct };
   data.settings.room = e.room;
-  (data.settings.byRoom ||= {})[e.room] = { ob: e.ob, coef: sold(e) ? e.coef : null, pct: e.pct };   // у каждого рума свои последние значения
+  (data.settings.byRoom ||= {})[e.room] = { ob: e.ob, cur: e.cur, coef: sold(e) ? e.coef : null, pct: e.pct };   // у каждого рума свои последние значения
   day = e.date; syncYm();
   save(); render();
 };
 function startEdit(id) {
   const e = data.entries.find(x => x.id === id); if (!e) return;
   editId = id;
-  fRoom = e.room || 'ps'; editRate = e.rate ?? 1; paintRoom();
+  fRoom = e.room || 'ps'; fCur = e.cur || 'USD'; editRate = e.rate ?? 1; paintRoom();
   F.date.value = e.date; F.name.value = e.name || ''; F.buy.value = String(e.ob ?? e.buyin).replace('.', ','); F.coef.value = String(e.coef).replace('.', ',');
   F.pct.value = e.pct > 0 ? String(e.pct).replace('.', ',') : ''; F.qty.value = e.qty; F.note.value = e.note || '';
   F.prize.value = (e.op ?? e.prize) ? String(e.op ?? e.prize).replace('.', ',') : '';
@@ -553,15 +558,18 @@ function copyEntry(id) {
 /* выбор рума — всплывающий список */
 function paintRoom() {
   const m = roomById(fRoom);
-  $('#fRoomBtn').innerHTML = `<span class="dot" style="--c:${m.c}"></span>${m.name}<span class="cur">${SYM[m.cur]}</span>`;
-  $('#curB').textContent = $('#curP').textContent = SYM[m.cur];
-  $('#fRoomPop').innerHTML = ROOMS.map(x => `<button class="${x.id === fRoom ? 'on' : ''}" data-r="${x.id}"><span class="dot" style="--c:${x.c}"></span>${x.name}<span class="cur">${SYM[x.cur]}</span></button>`).join('');
+  $('#fRoomBtn').innerHTML = `<span class="dot" style="--c:${m.c}"></span>${m.name}<span class="cur">${cursOf(fRoom).map(c => SYM[c]).join(' / ')}</span>`;
+  if (!cursOf(fRoom).includes(fCur)) fCur = m.cur;
+  $('#curB').textContent = $('#curP').textContent = SYM[fCur];
+  const cs = cursOf(fRoom); $('#curRow').hidden = cs.length < 2;
+  $('#curSeg').innerHTML = cs.map(c => `<button type="button" class="${c === fCur ? 'on' : ''}" data-c="${c}">${SYM[c]} ${CURN[c]}</button>`).join('');
+  $('#fRoomPop').innerHTML = ROOMS.map(x => `<button class="${x.id === fRoom ? 'on' : ''}" data-r="${x.id}"><span class="dot" style="--c:${x.c}"></span>${x.name}<span class="cur">${cursOf(x.id).map(c => SYM[c]).join(' / ')}</span></button>`).join('');
   paintRate();
 }
 function paintRate() {
-  const cur = roomById(fRoom).cur, x = R();
+  const cur = fCur, x = R();
   if (cur === 'USD') { $('#rateLine').innerHTML = ''; $('#rateBox').hidden = true; return; }
-  const t = cur === 'EUR' ? '1 € = $' + x.eur.toFixed(4).replace('.', ',') : '$1 = ' + x.rub.toFixed(2).replace('.', ',') + ' ₽';
+  const t = rateTxt(cur, editRate ?? rateOf(cur));
   const when = x.src === 'none' ? '<span class="warn">примерный курс — проверьте или нажмите «Изменить»</span>' : x.src === 'manual' ? 'введён вручную ' + (x.at ? fmtShort(x.at) : '') : 'по курсу на ' + fmtShort(x.at);
   $('#rateLine').innerHTML = `Курс: <b>${t}</b> · ${when}${editRate != null ? ' · у этой записи свой курс' : ''} <button id="rEdit" type="button">Изменить</button>`;
 }
@@ -569,32 +577,40 @@ $('#fRoomBtn').onclick = e => { e.stopPropagation(); const p = $('#fRoomPop'); p
 $('#fRoomPop').onclick = e => {
   const b = e.target.closest('button[data-r]'); if (!b) return;
   if (b.dataset.r !== fRoom) {
-    fRoom = b.dataset.r; if (editId) editRate = rateOf(roomById(fRoom).cur);
+    fRoom = b.dataset.r;
     const l = (data.settings.byRoom || {})[fRoom];     // последние значения этого рума
+    fCur = l && l.cur && cursOf(fRoom).includes(l.cur) ? l.cur : roomById(fRoom).cur;
+    if (editId) editRate = rateOf(fCur);
     if (l && !editId) { F.buy.value = String(l.ob).replace('.', ','); F.coef.value = l.pct > 0 && l.coef ? String(l.coef).replace('.', ',') : ''; F.pct.value = l.pct > 0 ? String(l.pct).replace('.', ',') : ''; }
     else if (!editId) { F.buy.value = ''; }
   }
   $('#fRoomPop').hidden = true; $('#fRoomBtn').classList.remove('open'); paintRoom(); renderCalc(); F.buy.focus();
+};
+$('#curSeg').onclick = e => {
+  const b = e.target.closest('button[data-c]'); if (!b || b.dataset.c === fCur) return;
+  fCur = b.dataset.c; if (editId) editRate = rateOf(fCur);
+  paintRoom(); renderCalc(); F.buy.focus();
 };
 document.addEventListener('click', e => { if (!e.target.closest('#fRoomPop') && !$('#fRoomPop').hidden) { $('#fRoomPop').hidden = true; $('#fRoomBtn').classList.remove('open'); } });
 document.addEventListener('click', e => {
   if (e.target.id !== 'rEdit') return;
   const box = $('#rateBox'); box.hidden = !box.hidden;
   $('#rEur').value = R().eur.toFixed(4).replace('.', ','); $('#rRub').value = R().rub.toFixed(2).replace('.', ',');
+  $('#rCny').value = R().cny.toFixed(3).replace('.', ',');
 });
 $('#rSave').onclick = () => {
-  const eur = num($('#rEur').value), rub = num($('#rRub').value);
-  if (!(eur > 0.3 && eur < 3) || !(rub > 10 && rub < 1000)) return toast('Проверьте курс: евро около 1,0–1,2 $, доллар — в рублях');
-  data.settings.rates = { eur, rub, at: today(), src: 'manual' }; save();
+  const eur = num($('#rEur').value), rub = num($('#rRub').value), cny = num($('#rCny').value);
+  if (!(eur > 0.3 && eur < 3) || !(rub > 10 && rub < 1000) || !(cny > 2 && cny < 20)) return toast('Проверьте курс: евро около 1,0–1,2 $, доллар — в рублях и юанях');
+  data.settings.rates = { eur, rub, cny, at: today(), src: 'manual' }; save();
   $('#rateBox').hidden = true; paintRate(); renderCalc(); toast('Курс сохранён — для новых записей');
 };
 $('#rAuto').onclick = async () => { if (await loadRates(true)) { $('#rateBox').hidden = true; toast('Курс обновлён'); } else toast('Нет связи — курс не обновлён'); };
 async function loadRates(force) {
   const x = data.settings.rates;
-  if (!force && x && (x.at === today() || x.src === 'manual')) return true;
+  if (!force && x && x.cny && (x.at === today() || x.src === 'manual')) return true;
   const n = await api.rates();
   if (!n) return false;
-  data.settings.rates = { ...n, at: today(), src: 'auto' }; save(); paintRate(); renderCalc();
+  data.settings.rates = !force && x && x.src === 'manual' ? { ...x, cny: n.cny } : { ...n, at: today(), src: 'auto' };   /* ручной курс не трогаем — только добавляем юань */ save(); paintRate(); renderCalc();
   return true;
 }
 
@@ -941,6 +957,7 @@ document.addEventListener('keydown', e => {
   data.settings ||= {};
   F.date.value = day;
   fRoom = data.settings.room || 'ps';
+  fCur = ((data.settings.byRoom || {})[fRoom] || {}).cur || roomById(fRoom).cur;
   const l = (data.settings.byRoom || {})[fRoom] ? { ...(data.settings.byRoom[fRoom]), buyin: data.settings.byRoom[fRoom].ob } : data.settings.last;
   paintRoom(); loadRates();
   if (l) { F.buy.value = String(l.buyin).replace('.', ','); if (l.pct > 0) { F.coef.value = String(l.coef).replace('.', ','); F.pct.value = String(l.pct).replace('.', ','); } }

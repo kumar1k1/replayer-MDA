@@ -34,6 +34,13 @@ const JS = {
     return t.map(e => ({ рум: e.room, валюта: e.cur, ввёл: e.ob, призовые_ввёл: e.op, курс: e.rate, бай_ин_$: e.buyin, призовые_$: e.prize, мой_результат: calc(e).my.toFixed(2) })); })()`,
   DAY: `1`, POP: `(document.getElementById('fRoomBtn').click(), 1)`, MONTH: `setTab('month'), 1`, BUY: `(setTab('buyins'), 1)`,
   RES: `setTab('res'), 1`, ROI: `(gRoom.add('ps'), setTab('res'), (() => { const s = sum(inMonth(ym.y, ym.m)); return [s.avgBuy.toFixed(2), (s.total / s.qty).toFixed(2), s.myRoi.toFixed(2), (s.my / (s.total - s.received) * 100).toFixed(2), new Set(inMonth(ym.y, ym.m).map(roomOf)).size]; })())`, RESR: `(rMode = 'room', setTab('res'), 1)`, RESF: `(gRoom.add('wmx'), gRoom.add('pd'), setTab('res'), 1)`, ALL: `setTab('all'), 1`,
+  CNY: `(async () => { await new Promise(r => setTimeout(r, 2500)); const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
+    document.getElementById('fRoomBtn').click(); document.querySelector('#fRoomPop [data-r="gg"]').click(); const segUSD = !document.getElementById('curRow').hidden;
+    document.querySelector('#curSeg [data-c="CNY"]').click(); put('fBuy', '220'); put('fPct', ''); put('fPrize', '1500'); const calcT = document.getElementById('calc').innerText.split('\\n')[0]; document.getElementById('fSave').click();
+    put('fBuy', '330'); put('fCoef', '1,2'); put('fPct', '40'); put('fPrize', ''); document.getElementById('fSave').click();
+    document.getElementById('fRoomBtn').click(); document.querySelector('#fRoomPop [data-r="ps"]').click(); const psHidden = document.getElementById('curRow').hidden;
+    document.getElementById('fRoomBtn').click(); document.querySelector('#fRoomPop [data-r="gg"]').click(); const back = fCur;
+    await flushAll(); return { показ_выбора_у_GG: segUSD, у_PS_скрыт: psHidden, GG_вспомнил_юани: back, курс_юаня: data.settings.rates.cny, расчёт: calcT, записи: byDate(today()).map(e => [e.cur, e.ob, e.op, e.buyin, e.prize, calc(e).my.toFixed(2)]) }; })()`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
