@@ -310,7 +310,7 @@
         <div id="dList"></div>
       </div>
       <div class="card">
-        <div class="dhead"><h3 id="dcTitle">Мой результат нарастающим итогом</h3>
+        <div class="dhead"><h3 id="dcTitle">Мой результат</h3>
           <div class="seg" id="dcMode"><button data-m="day" class="on">Этот день</button><button data-m="range">Интервал</button></div>
           <div class="drange" id="dcRange" hidden><div class="in"><input type="date" id="dcFrom"></div><span class="m">—</span><div class="in"><input type="date" id="dcTo"></div></div>
         </div>
@@ -323,7 +323,7 @@
     <div class="two">
       <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: сколько турниров, заработано на продажах (наценка), итог дня и винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
-        <div class="card"><h3 id="mChartT">Мой результат нарастающим итогом</h3><p class="hint" id="mChartH"></p><div id="mChart"></div></div>
+        <div class="card"><h3 id="mChartT">Мой результат</h3><p class="hint" id="mChartH"></p><div id="mChart"></div></div>
         <div class="card"><div class="dhead"><h3 id="mBuyT">Бай-ины месяца</h3><div class="sp"></div><button class="gh" id="mOpen" hidden>Открыть день →</button></div><div id="mBuy"></div></div>
       </div>
     </div>
@@ -343,9 +343,9 @@
   <!-- РЕЗУЛЬТАТЫ -->
   <section id="vRes" hidden style="display:flex;flex-direction:column;gap:20px">
     <div class="card">
-      <div class="dhead"><h3 id="rTitle">Результаты нарастающим итогом</h3><div class="sp"></div>
+      <div class="dhead"><h3 id="rTitle">Результаты</h3><div class="sp"></div>
         <div class="drange" id="rRange" hidden><div class="in"><input type="date" id="rFrom"></div><span class="m">—</span><div class="in"><input type="date" id="rTo"></div></div><div class="seg" id="rScope"><button data-s="month">Месяц</button><button data-s="year">Год</button><button data-s="all">Всё время</button><button data-s="range">Интервал</button></div></div>
-      <p class="hint">Все турниры (или выбранные бай-ины) — с продажей и без. <b class="g" style="font-weight:600">Мой результат</b> — с учётом продаж: получено от покупателей + моя часть призовых − весь бай-ин.
+      <p class="hint" hidden>Все турниры (или выбранные бай-ины) — с продажей и без. <b class="g" style="font-weight:600">Мой результат</b> — с учётом продаж: получено от покупателей + моя часть призовых − весь бай-ин.
         <b style="color:var(--sky);font-weight:600">Без продаж</b> — как если бы играл весь бай-ин сам: призовые − бай-ины.</p>
       <div class="fbar">
         <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div>
@@ -940,7 +940,7 @@ let mSel = null;
 function renderMonthChart() {
   const seq = (mSel ? byDate(mSel) : inMonth(ym.y, ym.m)).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
   const N = seq.length, step = N <= 20 ? 1 : [5, 10, 20, 25, 50, 100].find(x => N / x <= 12) || Math.ceil(N / 12);
-  $('#mChartT').textContent = 'Мой результат нарастающим итогом' + (mSel ? ' — ' + fmtShort(mSel) : '');
+  $('#mChartT').textContent = 'Мой результат' + (mSel ? ' — ' + fmtShort(mSel) : ' — ' + MON[ym.m] + ' ' + ym.y);
   $('#mChartH').textContent = N ? 'Турниров: ' + N : '';
   if (!N) { $('#mChart').innerHTML = '<div class="empty"><b>' + (mSel ? 'В этот день турниров нет' : 'В этом месяце турниров нет') + '</b></div>'; return; }
   let c = 0; const pts = [{ key: 'm0', label: 'старт', tip: 'Начало' }], vals = [0];
@@ -1025,7 +1025,7 @@ function renderRes() {
   if (rScope === 'range') { rRangeList(); $('#rFrom').value = rFrom; $('#rTo').value = rTo; }
   const byDay = rScope === 'month' || (rScope === 'range' && (parseD(rTo) - parseD(rFrom)) / 864e5 <= 62);   /* таблица по дням или по месяцам */
   /* график нарастающим итогом по турнирам по порядку: по горизонтали — номер турнира */
-  $('#rTitle').textContent = 'Результаты нарастающим итогом — ' + (rScope === 'month' ? MON[ym.m] + ' ' + ym.y : rScope === 'year' ? ym.y + ' год' : rScope === 'range' ? rRangeTxt() : 'всё время');
+  $('#rTitle').textContent = 'Результаты — ' + (rScope === 'month' ? MON[ym.m] + ' ' + ym.y : rScope === 'year' ? ym.y + ' год' : rScope === 'range' ? rRangeTxt() : 'всё время');
   renderBuyChips();
   const per = rScope === 'month' ? inMonth(ym.y, ym.m) : rScope === 'year' ? inYear(ym.y) : rScope === 'range' ? rRangeList() : E();
   const seq = rf(per).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
@@ -1045,7 +1045,7 @@ function renderRes() {
     pts.forEach((p, i) => { p.tip = (i ? tTip(seq[i - 1], i) : 'Начало') + series.map(sr => '<br><span class="sw" style="background:' + sr.color + '"></span>' + sr.name + ': ' + sgn(sr.vals[i])).join(''); });
     $('#rChart').innerHTML = series.length ? multiLine(pts, series, 340) : '<div class="empty"><b>Нет турниров с выбранными фильтрами</b></div>';
   } else $('#rChart').innerHTML = N ? lineChart(pts, 340) : `<div class="empty"><b>Нет турниров за этот период</b>Внесите турниры с бай-ином и призовыми на вкладке «День».</div>`;
-  $('#rAxis').textContent = N ? 'По горизонтали — турниры по порядку: всего ' + N : '';
+  $('#rAxis').textContent = N ? 'Турниров: ' + N : '';
   // таблица: месяц — по дням, год и всё время — по месяцам
   const groups = new Map();
   resTbl(per, bk, k => `<b>${bkLabel(k)}</b>`, rBuy, '#rBuyTbl', 'Бай-ин', 'Все бай-ины');
