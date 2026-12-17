@@ -170,7 +170,14 @@
   .rate .warn { color:var(--red); }
   .ratebox { border:1px dashed var(--line2); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px; }
   td small.m { display:block; font-size:11.5px; }
+  table.dl { table-layout:fixed; }
   table.dl th:nth-child(2), table.dl td:nth-child(2) { text-align:left; }
+  table.dl td { vertical-align:middle; height:58px; padding-top:7px; padding-bottom:7px; }
+  table.dl td small.m { margin-top:2px; }
+  table.dl th:last-child, table.dl td:last-child { text-align:right; padding-right:4px; }
+  table.dl tfoot td:nth-child(2) { text-align:right; }
+  table.dl tfoot td { height:auto; padding-top:13px; padding-bottom:13px; }
+  .badge.e.ns { font-size:11.5px; padding:2px 7px; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
   .toast.on { opacity:1; transform:translateX(-50%); }
@@ -641,13 +648,13 @@ function entryRows(list, withDate) {
     return `<tr class="${editId === e.id ? 'edit' : ''}" data-id="${e.id}">
       <td class="m">${i + 1}</td>
       <td>${roomDot(roomOf(e))}</td><td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${(e.cur || 'USD') !== 'USD' ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>${sold(e) ? `<td><span class="badge">×${coefT(e.coef)}</span></td><td>${pctT(e.pct)}</td><td class="g">${money(c.received)}</td><td class="e">${money(c.markup)}</td>`
-        : `<td colspan="4" style="text-align:center"><span class="badge e">без продажи</span></td>`}
+        : `<td><span class="badge e ns">без продажи</span></td><td class="m">—</td><td class="m">—</td><td class="m">—</td>`}
       <td>${c.prize ? ((e.cur || 'USD') !== 'USD' ? fmtCur(e.op, e.cur) + '<small class="m">' + money(c.prize) + '</small>' : money(c.prize)) : '<span class="m">—</span>'}</td><td class="${c.my > 0 ? 'pos' : c.my < 0 ? 'neg' : ''}">${sgn(c.my)}</td>
       <td><span class="act"><button data-a="ed" title="Изменить"><svg class="i"><use href="#i-ed"/></svg></button><button data-a="cp" title="Повторить в этот день"><svg class="i"><use href="#i-cp"/></svg></button><button data-a="del" class="del" title="Удалить"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>`;
   }).join('');
   const s = sum(list);
-  return `<table class="dl"><thead><tr><th>№</th><th>Рум</th><th>Бай-ин</th><th>Коэф.</th><th>Продал</th><th>Получено</th><th>Наценка</th><th>Призовые</th><th>Мой результат</th><th></th></tr></thead>
-    <tbody>${rows}</tbody><tfoot><tr><td>Итого</td><td></td><td>${money(s.total)}</td><td>${s.nominal ? `<span class="badge">×${coefT(s.coef)}</span>` : ''}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="g">${money(s.received)}</td><td class="e">${money(s.markup)}</td>
+  return `<table class="dl"><colgroup><col style="width:46px"><col style="width:15%"><col><col style="width:120px"><col><col><col><col><col style="width:13%"><col style="width:128px"></colgroup><thead><tr><th>№</th><th>Рум</th><th>Бай-ин</th><th>Коэф.</th><th>Продал</th><th>Получено</th><th>Наценка</th><th>Призовые</th><th>Мой результат</th><th></th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="2">Итого</td><td>${money(s.total)}</td><td>${s.nominal ? `<span class="badge">×${coefT(s.coef)}</span>` : ''}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="g">${money(s.received)}</td><td class="e">${money(s.markup)}</td>
     <td>${money(s.prize)}</td><td class="${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
 }
 document.addEventListener('click', e => {
