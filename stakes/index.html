@@ -815,22 +815,24 @@ $('#smMode').onclick = e => { const b = e.target.closest('button'); if (b) { smM
 $('#smFrom').onchange = () => { if ($('#smFrom').value) { smFrom = $('#smFrom').value; renderSum(); } };
 $('#smTo').onchange = () => { if ($('#smTo').value) { smTo = $('#smTo').value; renderSum(); } };
 /* винрейт за день: сохраняется кнопкой; под ней — что сохранено за этот день, или что изменения ещё не сохранены */
-let wrShown = null;
+let wrShown = null, wrFlash = 0, wrTimer = 0;                    /* «Сохранено» — на 2,5 с после нажатия */
 const wrRead = () => ({ bb: num($('#wrBb').value.replace('−', '-')), h: Math.round(num($('#wrHands').value.replace(/\s/g, ''))) });
 const wrTxt = v => '<b>' + bbT(v.bb) + ' bb/100</b>' + (v.hands ? ' · <b>' + f0.format(v.hands) + '</b> рук' : '');
 function wrStatus() {
   const v = (data.wr || {})[day], n = wrRead(), st = $('#wrSt');
   const same = v ? n.bb === v.bb && (n.h > 0 ? n.h : 0) === (v.hands || 0) : !isFinite(n.bb) && !(n.h > 0);
   $('#wrDel').hidden = !v;
-  if (v && same) { st.className = 'wrst ok'; st.innerHTML = '✓ Сохранено за ' + fmtDay(day) + ': ' + wrTxt(v); }
+  st.hidden = false;
+  if (v && same) { if (Date.now() < wrFlash) { st.className = 'wrst ok'; st.innerHTML = '✓ Сохранено за ' + fmtDay(day) + ': ' + wrTxt(v); } else st.hidden = true; }
   else if (v) { st.className = 'wrst wait'; st.innerHTML = 'Изменено, но не сохранено. Сейчас за ' + fmtShort(day) + ' сохранено: ' + wrTxt(v) + '. Нажмите «Сохранить».'; }
   else if (!same) { st.className = 'wrst wait'; st.innerHTML = 'Не сохранено — нажмите «Сохранить за этот день» (или Enter).'; }
-  else { st.className = 'wrst none'; st.innerHTML = 'За ' + fmtDay(day) + ' винрейт не внесён.'; }
+  else st.hidden = true;
 }
 function wrSave() {
   const n = wrRead();
   if (!isFinite(n.bb)) return toast('Введите винрейт EV bb/100, например 12,5 или −3');
   data.wr ||= {}; data.wr[day] = { bb: n.bb, ...(n.h > 0 ? { hands: n.h } : {}) };
+  wrFlash = Date.now() + 2500; clearTimeout(wrTimer); wrTimer = setTimeout(wrStatus, 2600);
   save(); renderSum(); toast('Винрейт сохранён за ' + fmtDay(day) + ': ' + bbT(n.bb) + ' bb/100' + (n.h > 0 ? ' · ' + f0.format(n.h) + ' рук' : ''));
 }
 $('#wrOk').onclick = wrSave;
