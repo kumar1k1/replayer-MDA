@@ -203,7 +203,7 @@
   .dhead h3 { margin:0; margin-right:auto; }
   .drange { display:flex; align-items:center; gap:8px; }
   .drange .in { width:150px; } .drange input { padding:7px 10px; font-size:13.5px; }
-  .tiles { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin:14px 0 4px; }
+  .tiles { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; margin:14px 0 4px; }
   .tile { background:linear-gradient(170deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:14px; padding:16px 12px 14px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; }
   .tiles.t4.c4 { grid-template-columns:repeat(4,1fr); } .tiles.t4 { grid-template-columns:repeat(5,1fr); margin-top:12px; }
   .tile .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(251,191,36,.12); color:var(--gold); margin-bottom:8px; flex:none; }
@@ -225,7 +225,7 @@
   .cell.has.up { background:linear-gradient(160deg, rgba(52,211,153,.10), rgba(52,211,153,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(52,211,153,.55); }
   .cell.has.dn { background:linear-gradient(160deg, rgba(248,113,113,.10), rgba(248,113,113,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(248,113,113,.55); }
   .cell.sel { outline:2px solid var(--gold); outline-offset:-2px; box-shadow:0 0 0 4px rgba(251,191,36,.15); }
-  .tile b .two { display:flex; justify-content:center; gap:16px; font-size:21px; } .tile b .two i { white-space:nowrap; } .tile b .two > span { display:flex; flex-direction:column; font-size:inherit; color:var(--text); } .tile .two i { font-style:normal; font-size:11.5px; font-weight:500; color:var(--mute); margin-top:2px; } .tile b .two > span.pos { color:var(--em); } .tile b .two > span.neg { color:var(--red); }
+  .tile b .two { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 12px; font-size:19px; } .tile b .two i { white-space:nowrap; font-size:10.5px !important; } .tile b .two > span { display:flex; flex-direction:column; font-size:inherit; color:var(--text); } .tile .two i { font-style:normal; font-size:11.5px; font-weight:500; color:var(--mute); margin-top:2px; } .tile b .two > span.pos { color:var(--em); } .tile b .two > span.neg { color:var(--red); }
   table.dl .sl { text-align:left; } .badge.sold { white-space:nowrap; }
   table.dl th { white-space:normal; line-height:1.3; vertical-align:bottom; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
@@ -550,10 +550,10 @@ function renderKpis() {
       k('em', 'Призовые', moneyS(s.prize), 'из них покупателям ' + moneyS(s.toBuyers)) +
       k('', 'Мой ROI', isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—', 'к моим деньгам в турнирах ' + moneyS(Math.max(0, s.myIn))) +
       k('', 'ROI без продаж', isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—', 'без продаж ' + sg(s.pure)) +
-      (() => { const h = hourOf(pa, pb, rf(list)); return k(h ? (h.v > 0 ? 'em' : h.v < 0 ? 'neg' : '') : '', '$ в час', h ? sg(h.v) : '—', h ? 'за ' + minW(h.min) + ' · дней ' + h.days + (h.miss ? ' · без времени ' + h.miss : '') : 'время сессии не внесено'); })() +
-      k('', 'Средний бай-ин', isFinite(s.avgBuy) ? money(s.avgBuy) : '—', 'бай-ины всего ' + moneyS(s.total)) +
-      k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : '')) +
       k(s.markup > 0 ? 'em' : '', 'Заработано на продажах', s.sQty ? '+' + moneyS(s.markup) : '—', 'продано турниров ' + s.sQty + ' из ' + s.qty + (s.sQty ? ' · ср. коэф. ' + coefT(s.coef) + ' · доля ' + pctT(s.pct) : '')) +
+      k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : '')) +
+      k('', 'Средний бай-ин', isFinite(s.avgBuy) ? money(s.avgBuy) : '—', 'бай-ины всего ' + moneyS(s.total)) +
+      (() => { const h = hourOf(pa, pb, rf(list)); return k(h ? (h.v > 0 ? 'em' : h.v < 0 ? 'neg' : '') : '', '$ в час', h ? sg(h.v) : '—', h ? 'за ' + minW(h.min) + ' · дней ' + h.days + (h.miss ? ' · без времени ' + h.miss : '') : 'время сессии не внесено'); })() +
       (() => { const { n, p } = plusDays(rf(list)); return k(n ? (p / n >= .5 ? 'em' : 'neg') : '', 'Плюсовых сессий', n ? pctT(p / n * 100) : '—', n ? 'в плюсе ' + p + ' из ' + n + ' ' + plural(n, 'дня', 'дней', 'дней') : 'нет игровых дней'); })() +
       k((wv ? (wv.bb > 0 ? 'em' : wv.bb < 0 ? 'neg' : '') : ''), 'Винрейт EV', wv ? bbT(wv.bb) : '—', wv ? 'bb/100 · ' + (wv.allH ? 'рук ' + f0.format(wv.hands) + ' · дней ' + wv.days : 'среднее за ' + wv.days + ' ' + plural(wv.days, 'день', 'дня', 'дней') + (wv.hands ? ' · рук ' + f0.format(wv.hands) : '')) : 'bb/100 — за период не внесён');
     return;
@@ -806,21 +806,22 @@ function sumTiles(a, b, list, oneDay) {
   const s0 = sum(list), w = wrOf(a, b);
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
   const t = (ic, name, val, sub, c = '') => `<div class="tile ${c}"><div class="ic">${IC[ic]}</div><small>${name}</small><b>${val}</b><span>${sub}</span></div>`;
-  const row1 =
-    t('abi', 'ABI', list.length ? money(s0.avgBuy) : '—', 'средний бай-ин') +
-    t('trn', 'Турниров', s0.qty, list.length ? 'в призах ' + s0.itm + ' · ITM ' + pctT(s0.itm / s0.qty * 100) : 'нет турниров') +
-    t('prf', 'Профит', list.length ? sgn(s0.my) : '—', list.length ? 'с учётом продаж · без продаж ' + sgn(s0.pure) : 'с учётом продаж', list.length ? cls(s0.my) : '') +
-    t('roi', 'ROI', list.length ? `<span class="two"><span class="${cls(s0.roi)}">${roiT(s0.roi)}<i>без продаж</i></span><span class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}<i>с учётом продаж</i></span></span>` : '—', list.length ? '' : 'нет турниров') +
-    (() => { const hr = hourOf(a, b, list); return t('hr', '$ в час', hr ? sgn(hr.v) : '—', hr ? 'за ' + minW(hr.min) + (hr.days > 1 ? ' · дней ' + hr.days : '') + (hr.miss ? ' · без времени ' + hr.miss + ' ' + plural(hr.miss, 'день', 'дня', 'дней') : '') : 'время сессии не внесено', hr ? cls(hr.v) : ''); })() +
-    t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (oneDay ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '');
-  /* продажи долей за тот же период (раньше — в шапке) */
-  const row2 =
-    t('mk', 'Заработано на коэффициенте', s0.sQty ? moneyS(s0.markup) : '—', 'наценка сверх номинала', s0.markup > 0 ? 'pos' : '') +
-    t('cf', 'Средний коэффициент', s0.sQty ? coefT(s0.coef) : '—', 'взвешенный по проданному') +
-    t('pc', 'Средняя доля продажи', s0.sQty ? pctT(s0.pct) : '—', s0.sQty ? 'остаётся у меня ' + pctT(100 - s0.pct) : 'продаж нет') +
+  /* первый ряд — игра: результат → ROI → объём → время и качество игры */
+  const row1 = [
+    t('prf', 'Профит', list.length ? sgn(s0.my) : '—', list.length ? 'с учётом продаж · без продаж ' + sgn(s0.pure) : 'с учётом продаж', list.length ? cls(s0.my) : ''),
+    t('roi', 'ROI', list.length ? `<span class="two"><span class="${cls(s0.roi)}">${roiT(s0.roi)}<i>без продаж</i></span><span class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}<i>с учётом продаж</i></span></span>` : '—', list.length ? '' : 'нет турниров'),
+    t('trn', 'Турниров', s0.qty, list.length ? 'в призах ' + s0.itm + ' · ITM ' + pctT(s0.itm / s0.qty * 100) : 'нет турниров'),
+    t('abi', 'ABI', list.length ? money(s0.avgBuy) : '—', 'средний бай-ин'),
+    (() => { const hr = hourOf(a, b, list); return t('hr', '$ в час', hr ? sgn(hr.v) : '—', hr ? 'за ' + minW(hr.min) + (hr.days > 1 ? ' · дней ' + hr.days : '') + (hr.miss ? ' · без времени ' + hr.miss + ' ' + plural(hr.miss, 'день', 'дня', 'дней') : '') : 'время сессии не внесено', hr ? cls(hr.v) : ''); })(),
     (oneDay ? '' : (() => { const { n, p } = plusDays(list);
-      return t('up', 'Плюсовых сессий', n ? pctT(p / n * 100) : '—', n ? 'в плюсе ' + p + ' из ' + n + ' ' + plural(n, 'дня', 'дней', 'дней') : 'нет игровых дней', n ? (p / n >= .5 ? 'pos' : 'neg') : ''); })()) +
-    t('sq', 'Турниров с продажей', s0.sQty, s0.qty > s0.sQty ? 'и без продажи ' + (s0.qty - s0.sQty) : s0.qty ? 'все с продажей' : 'нет турниров');
+      return t('up', 'Плюсовых сессий', n ? pctT(p / n * 100) : '—', n ? 'в плюсе ' + p + ' из ' + n + ' ' + plural(n, 'дня', 'дней', 'дней') : 'нет игровых дней', n ? (p / n >= .5 ? 'pos' : 'neg') : ''); })()),
+    t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (oneDay ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '')].join('');
+  /* второй ряд — продажи долей: сколько заработал → сколько продал → какую долю → по какому коэффициенту */
+  const row2 = [
+    t('mk', 'Заработано на коэффициенте', s0.sQty ? moneyS(s0.markup) : '—', 'наценка сверх номинала', s0.markup > 0 ? 'pos' : ''),
+    t('sq', 'Турниров с продажей', s0.sQty, s0.qty > s0.sQty ? 'и без продажи ' + (s0.qty - s0.sQty) : s0.qty ? 'все с продажей' : 'нет турниров'),
+    t('pc', 'Средняя доля продажи', s0.sQty ? pctT(s0.pct) : '—', s0.sQty ? 'остаётся у меня ' + pctT(100 - s0.pct) : 'продаж нет'),
+    t('cf', 'Средний коэффициент', s0.sQty ? coefT(s0.coef) : '—', 'взвешенный по проданному')].join('');
   return [row1, row2];
 }
 /* плюсовые сессии: дни, где мой результат (с учётом продаж) больше нуля */
@@ -863,9 +864,9 @@ function renderSum() {
   if (!list.length) { $('#smRooms').innerHTML = ''; return; }
   const g = new Map(); for (const e of list) { const k = roomOf(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
   const rows = [...g.keys()].sort((x, y) => sum(g.get(y)).qty - sum(g.get(x)).qty).map(k => { const q = sum(g.get(k));
-    return `<tr><td>${roomDot(k)}</td><td>${money(q.avgBuy)}</td><td>${q.qty}</td><td>${q.itm}</td><td>${money(q.total)}</td><td>${money(q.prize)}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td><td class="${cls(q.roi)}">${roiT(q.roi)}</td><td class="${cls(q.myRoi)}">${roiT(q.myRoi)}</td></tr>`; }).join('');
-  $('#smRooms').innerHTML = `<table><thead><tr><th>Рум</th><th>ABI</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>Профит</th><th>ROI общий</th><th>ROI с учётом продаж</th></tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td>Все</td><td>${money(s0.avgBuy)}</td><td>${s0.qty}</td><td>${s0.itm}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.roi)}">${roiT(s0.roi)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td></tr></tfoot></table>`;
+    return `<tr><td>${roomDot(k)}</td><td>${q.qty}</td><td>${money(q.avgBuy)}</td><td>${q.itm}</td><td>${money(q.total)}</td><td>${money(q.prize)}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td><td class="${cls(q.roi)}">${roiT(q.roi)}</td><td class="${cls(q.myRoi)}">${roiT(q.myRoi)}</td></tr>`; }).join('');
+  $('#smRooms').innerHTML = `<table><thead><tr><th>Рум</th><th>Турниров</th><th>ABI</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>Профит</th><th>ROI общий</th><th>ROI с учётом продаж</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Все</td><td>${s0.qty}</td><td>${money(s0.avgBuy)}</td><td>${s0.itm}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.roi)}">${roiT(s0.roi)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td></tr></tfoot></table>`;
 }
 $('#smMode').onclick = e => { const b = e.target.closest('button'); if (b) { smMode = b.dataset.m; renderSum(); } };
 $('#smReset').onclick = () => { smFrom = smTo = null; smMode = 'day'; renderSum(); };
@@ -998,7 +999,7 @@ function renderMonth() {
   }
   $('#cal').innerHTML = h;
   const pref = ym.y + '-' + pad(ym.m + 1) + '-';
-  { const [r1, r2] = sumTiles(pref + '01', pref + pad(dim), inMonth(ym.y, ym.m), false); $('#mTiles').innerHTML = r1; $('#mTiles2').innerHTML = r2;
+  { const [r1, r2] = sumTiles(pref + '01', pref + pad(dim), inMonth(ym.y, ym.m), false); $('#mTiles').innerHTML = r1; $('#mTiles').style.gridTemplateColumns = 'repeat(7,minmax(0,1fr))'; $('#mTiles2').innerHTML = r2; $('#mTiles2').classList.add('c4');
     $('#mSumT').textContent = 'Итоги — ' + MON[ym.m] + ' ' + ym.y + (gRoom.size ? ' · ' + [...gRoom].map(id => roomById(id).name).join(', ') : ''); }
   if (mSel && !mSel.startsWith(pref)) mSel = null;
   renderMonthList();
