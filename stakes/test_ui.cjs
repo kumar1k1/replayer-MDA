@@ -69,12 +69,17 @@ const JS = {
   WR3: `(async () => { const st = () => { const e = document.getElementById('wrSt'); return e.hidden ? 'скрыто' : e.innerText; }; const el = document.getElementById('wrBb'); el.value = '12'; el.dispatchEvent(new Event('input')); const o = [st()]; document.getElementById('wrOk').click(); o.push(st()); await new Promise(r => setTimeout(r, 3000)); o.push(st()); el.value = '15'; el.dispatchEvent(new Event('input')); o.push(st()); return o; })()`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
-app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
+app.on('browser-window-created', (_, win) => {
+  /* окно за краем экрана, без фокуса и без значка на панели задач: проверка не мигает у владельца */
+  const inact = win.showInactive.bind(win); win.setSkipTaskbar(true); win.setFocusable(false);
+  win.setBounds({ x: -6000, y: -6000, width: 1536, height: 908 });
+  win.show = () => inact(); win.maximize = () => {}; win.focus = () => {};
+  win.webContents.once('did-finish-load', async () => {
   await new Promise(r => setTimeout(r, 900));
   let res; try { res = await win.webContents.executeJavaScript(JS[step]); } catch (e) { res = 'ОШИБКА ' + e.message; }
   await new Promise(r => setTimeout(r, 500));
   if (process.env.SHOT) fs.writeFileSync(path.join(process.env.SHOT, step + '.png'), (await win.webContents.capturePage()).toPNG());
   console.log('ШАГ ' + step + ': ' + JSON.stringify(res, null, 1));
   win.close();
-}));
+}); });
 require('./main.cjs');
