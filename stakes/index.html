@@ -161,6 +161,8 @@
   .chips button.nos { border-style:dashed; }
   .cell .v .r { font-size:11.5px; font-weight:650; }
   .fbar { display:flex; align-items:center; gap:10px; margin:-2px 0 14px; flex-wrap:wrap; }
+  .brng { display:flex; align-items:center; gap:8px; }
+  .brng .in { width:96px; } .brng input { padding:6px 8px 6px 4px; font-size:13.5px; } .brng .in em { padding-left:9px; color:var(--mute); font-style:normal; }
   .chips.fb { margin:0; } .chips.fb button { padding:5px 12px; font-size:13px; }
   .chips.fb button.on { background:rgba(251,191,36,.14); color:var(--gold); border-color:rgba(251,191,36,.45); }
   tr.sel td { background:rgba(251,191,36,.06); }
@@ -341,7 +343,8 @@
       <p class="hint">Все турниры (или выбранные бай-ины) — с продажей и без. <b class="g" style="font-weight:600">Мой результат</b> — с учётом продаж: получено от покупателей + моя часть призовых − весь бай-ин.
         <b style="color:var(--sky);font-weight:600">Без продаж</b> — как если бы играл весь бай-ин сам: призовые − бай-ины.</p>
       <div class="fbar">
-        <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div><div class="sp"></div>
+        <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div>
+        <div class="brng"><span class="m">от</span><div class="in"><em>$</em><input id="rLo" inputmode="decimal" placeholder="0"></div><span class="m">до</span><div class="in"><em>$</em><input id="rHi" inputmode="decimal" placeholder="∞"></div><span class="m" id="rRngN"></span></div><div class="sp"></div>
         <div class="seg" id="rMode"><button data-m="sum">Общий график</button><button data-m="split">По бай-инам</button><button data-m="room">По румам</button></div>
       </div>
       <div id="rChart"></div><p class="hint" id="rAxis" style="margin:6px 0 0"></p>
@@ -460,9 +463,19 @@ let fRoom = 'ps', fCur = 'USD', editRate = null;
 const ALLCUR = ['USD', 'EUR', 'CNY', 'RUB'];
 const cursOf = id => ALLCUR;                                   /* любая валюта у любого рума; по умолчанию — валюта рума */
 let editId = null, bScope = 'month', openBuy = null, rScope = 'month', rMode = 'sum';
+let rLo = NaN, rHi = NaN;                                        /* интервал бай-инов в $ */
 const rBuy = new Set();                                         // фильтр бай-инов на «Результатах»; пусто — все
-const rf = l => rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
-const buyTxt = () => [...rBuy].map(bkLabel).join(', ');
+const inRng = e => (!isFinite(rLo) || e.buyin >= rLo - 0.005) && (!isFinite(rHi) || e.buyin <= rHi + 0.005);
+const rf = l => rngOn() ? l.filter(inRng) : rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
+const rngOn = () => isFinite(rLo) || isFinite(rHi);
+const rngTxt = () => isFinite(rLo) && isFinite(rHi) ? 'от ' + moneyS(rLo) + ' до ' + moneyS(rHi) : isFinite(rLo) ? 'от ' + moneyS(rLo) : 'до ' + moneyS(rHi);
+const buyTxt = () => rngOn() ? rngTxt() : [...rBuy].map(bkLabel).join(', ');
+function applyRange() {                                          /* интервал → набор бай-инов, попавших в него */
+  rBuy.clear(); if (!rngOn()) return;
+  const lo = isFinite(rLo) ? rLo : -Infinity, hi = isFinite(rHi) ? rHi : Infinity;
+  for (const e of E()) if (inRng(e)) rBuy.add(bk(e));
+  if (!rBuy.size) rBuy.add('нет');
+}
 const PAL = ['#fbbf24', '#60a5fa', '#34d399', '#f472b6', '#a78bfa', '#fb923c', '#22d3ee', '#f87171', '#a3e635', '#e879f9'];
 const noPer = () => tab === 'all' || (tab === 'buyins' && bScope === 'all') || (tab === 'res' && (rScope === 'all' || rScope === 'range'));
 let rFrom = null, rTo = null;                               /* «Интервал» на «Результатах» */
@@ -994,7 +1007,7 @@ function renderRes() {
   const per = rScope === 'month' ? inMonth(ym.y, ym.m) : rScope === 'year' ? inYear(ym.y) : rScope === 'range' ? rRangeList() : E();
   const seq = rf(per).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
   const N = seq.length, step = N <= 20 ? 1 : [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => N / x <= 16) || Math.ceil(N / 16);
-  const lbl = n => n === 0 ? 'старт' : n % step === 0 || n === N ? String(n) : '';
+  const lbl = n => n === 0 ? 'старт' : n === N || (n % step === 0 && N - n >= step / 2) ? String(n) : '';
   const tTip = (e, n) => 'Турнир ' + n + ' · ' + fmtShort(e.date) + '<br>' + roomById(roomOf(e)).name + ' · ' + fmtCur(e.ob ?? e.buyin, e.cur || 'USD') + ' · ' + sgn(calc(e).my);
   const pts = [{ key: 'r0', label: N ? 'старт' : '', v1: 0, v2: 0, tip: 'Начало' }]; let c1 = 0, c2 = 0;
   seq.forEach((e, k) => { const q = calc(e); c1 += q.my; c2 += q.pure;
@@ -1035,11 +1048,17 @@ function renderRes() {
 function renderBuyChips() {
   const m = new Map(); for (const e of E()) m.set(bk(e), e.buyin);
   const all = [...m.keys()].sort((a, b) => m.get(a) - m.get(b));
-  $('#rBuys').innerHTML = `<button class="all ${rBuy.size ? '' : 'on'}" data-b="">Все</button>` +
-    all.map(b => `<button class="${rBuy.has(b) ? 'on' : ''}" data-b="${b}">${bkLabel(b)}</button>`).join('');
+  $('#rBuys').innerHTML = `<button class="all ${rBuy.size ? '' : 'on'}" data-b="">Все бай-ины</button>` +
+    (rBuy.size && !rngOn() ? [...rBuy].map(b => `<button class="on" data-b="${b}" title="Убрать">${bkLabel(b)} ×</button>`).join('') : '');
+  const n = [...rBuy].filter(k => m.has(k)).length;
+  $('#rRngN').textContent = rngOn() ? (n ? 'бай-инов: ' + n + ' (' + [...rBuy].filter(k => m.has(k)).sort((a, b) => m.get(a) - m.get(b)).map(bkLabel).join(', ') + ')' : 'в этом интервале турниров нет') : '';
   for (const b of $('#rMode').children) b.classList.toggle('on', b.dataset.m === rMode);
 }
-const toggleBuy = b => { if (b === '') rBuy.clear(); else rBuy.has(b) ? rBuy.delete(b) : rBuy.add(b); render(); };
+const clearRange = () => { rLo = rHi = NaN; $('#rLo').value = $('#rHi').value = ''; };
+const toggleBuy = b => { if (rngOn()) { clearRange(); rBuy.clear(); } if (b === '') rBuy.clear(); else rBuy.has(b) ? rBuy.delete(b) : rBuy.add(b); render(); };
+const rngInput = () => { const p = v => { const x = num(v.replace(/[\s$]/g, '')); return v.trim() && isFinite(x) ? x : NaN; };
+  rLo = p($('#rLo').value); rHi = p($('#rHi').value); applyRange(); render(); };
+$('#rLo').addEventListener('input', rngInput); $('#rHi').addEventListener('input', rngInput);
 $('#rBuys').onclick = e => { const b = e.target.closest('button'); if (b) toggleBuy(b.dataset.b); };
 $('#rMode').onclick = e => { const b = e.target.closest('button'); if (b) { rMode = b.dataset.m; render(); } };
 /* таблица результатов по группам (бай-ины / румы) */
