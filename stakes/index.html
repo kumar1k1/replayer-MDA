@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Продажа долей</title>
+<style>
+  :root {
+    --bg:#0b0d12; --bg1:#11141b; --bg2:#161a23; --bg3:#1d222d; --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+    --text:#eef1f6; --text2:#b5bccb; --mute:#7c8597;
+    --gold:#fbbf24; --gold2:#f59e0b; --em:#34d399; --sky:#60a5fa; --red:#f87171; --vio:#a78bfa;
+    --r:16px;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; overflow:hidden;
+    background: radial-gradient(1200px 500px at 85% -10%, rgba(251,191,36,.07), transparent 60%),
+                radial-gradient(900px 500px at -10% 110%, rgba(52,211,153,.06), transparent 60%), var(--bg); }
+  button { font:inherit; color:inherit; cursor:pointer; border:0; background:none; }
+  input, select { font:inherit; color:var(--text); }
+  .num { font-variant-numeric: tabular-nums; }
+  ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-thumb { background:#262c38; border-radius:10px; border:2px solid var(--bg); }
+
+  /* шапка */
+  header { display:flex; align-items:center; gap:18px; padding:14px 26px; border-bottom:1px solid var(--line); background:rgba(11,13,18,.7); backdrop-filter:blur(12px); }
+  .logo { display:flex; align-items:center; gap:11px; font-weight:750; font-size:16.5px; letter-spacing:-.01em; }
+  .logo i { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,var(--gold),#10b981); display:grid; place-items:center;
+    color:#0b1210; font-style:normal; font-weight:900; font-size:17px; box-shadow:0 6px 20px -6px rgba(251,191,36,.55); }
+  .tabs { display:flex; gap:4px; padding:4px; background:var(--bg1); border:1px solid var(--line); border-radius:13px; margin-left:12px; }
+  .tabs button { padding:8px 16px; border-radius:9px; color:var(--text2); font-weight:550; transition:.15s; }
+  .tabs button:hover { color:var(--text); background:var(--bg2); }
+  .tabs button.on { background:linear-gradient(180deg,#2a2412,#221d0f); color:var(--gold); box-shadow:inset 0 0 0 1px rgba(251,191,36,.28); }
+  .sp { flex:1; }
+  .per { display:flex; align-items:center; gap:6px; }
+  .per b { min-width:150px; text-align:center; font-weight:650; font-size:15px; }
+  .ib { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:var(--text2); border:1px solid var(--line); background:var(--bg1); }
+  .ib:hover { color:var(--text); border-color:var(--line2); }
+  .gh { padding:8px 14px; border-radius:10px; border:1px solid var(--line); background:var(--bg1); color:var(--text2); font-weight:550; }
+  .gh:hover { color:var(--text); border-color:var(--line2); }
+  svg.i { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+  main { flex:1; overflow-y:auto; padding:22px 26px 40px; }
+  .wrap { max-width:1500px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
+
+  /* карточки итогов */
+  .kpis { display:grid; grid-template-columns:repeat(6,1fr); gap:14px; }
+  .kpi { background:linear-gradient(180deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:var(--r); padding:15px 17px; position:relative; overflow:hidden; }
+  .kpi small { display:block; color:var(--mute); font-size:11.5px; font-weight:650; text-transform:uppercase; letter-spacing:.07em; }
+  .kpi b { display:block; font-size:25px; font-weight:750; letter-spacing:-.02em; margin-top:6px; }
+  .kpi span { display:block; color:var(--mute); font-size:12.5px; margin-top:2px; }
+  .kpi.main { border-color:rgba(251,191,36,.3); background:linear-gradient(160deg,rgba(251,191,36,.13),rgba(251,191,36,.02) 60%), var(--bg1); }
+  .kpi.main b { color:var(--gold); }
+  .kpi.em b { color:var(--em); }
+  .kpi::after { content:""; position:absolute; right:-30px; top:-30px; width:90px; height:90px; border-radius:50%; background:radial-gradient(rgba(255,255,255,.05),transparent 70%); }
+
+  .card { background:var(--bg1); border:1px solid var(--line); border-radius:var(--r); padding:20px 22px; }
+  .card h3 { margin:0 0 4px; font-size:16px; font-weight:700; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; }
+  .card h3 .sub2 { font-weight:500; color:var(--mute); font-size:13px; }
+  .hint { color:var(--mute); font-size:12.5px; margin:0 0 14px; }
+
+  /* день */
+  .day { display:grid; grid-template-columns:440px 1fr; gap:20px; align-items:start; }
+  .form { display:flex; flex-direction:column; gap:13px; position:sticky; top:0; }
+  .fl label { display:block; font-size:11.5px; color:var(--mute); font-weight:650; text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
+  .in { display:flex; align-items:center; background:var(--bg); border:1px solid var(--line2); border-radius:12px; padding:0 13px; transition:.15s; }
+  .in:focus-within { border-color:rgba(251,191,36,.55); box-shadow:0 0 0 4px rgba(251,191,36,.1); }
+  .in input { flex:1; min-width:0; width:100%; background:none; border:0; outline:none; padding:12px 0; font-size:15px; }
+  .in em { font-style:normal; color:var(--mute); font-weight:600; }
+  .in.big input { font-size:22px; font-weight:700; padding:10px 0; }
+  .row3 { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:11px; }
+  .row3 > *, .row2 > * { min-width:0; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:11px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+  .chips button { padding:4px 10px; border-radius:8px; background:var(--bg2); border:1px solid var(--line); color:var(--text2); font-size:12.5px; }
+  .chips button:hover { color:var(--gold); border-color:rgba(251,191,36,.35); }
+  input[type=date]::-webkit-calendar-picker-indicator { filter:invert(.8); cursor:pointer; }
+
+  .calc { border-radius:14px; padding:15px 16px; background:linear-gradient(160deg,rgba(251,191,36,.1),rgba(16,185,129,.06)); border:1px solid rgba(251,191,36,.22); display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; }
+  .calc div small { display:block; color:var(--text2); font-size:12px; }
+  .calc div b { font-size:19px; font-weight:750; }
+  .calc .g { color:var(--gold); } .calc .e { color:var(--em); }
+  .calc .full { grid-column:1/-1; color:var(--text2); font-size:12.5px; border-top:1px solid var(--line); padding-top:9px; }
+  .btn { padding:13px 18px; border-radius:12px; font-weight:700; font-size:15px; background:linear-gradient(180deg,#fcd34d,#f59e0b); color:#1d1404;
+    box-shadow:0 10px 26px -12px rgba(245,158,11,.8), inset 0 1px 0 rgba(255,255,255,.4); transition:.15s; }
+  .btn:hover { filter:brightness(1.06); transform:translateY(-1px); }
+  .btns { display:flex; gap:10px; } .btns .btn { flex:1; }
+  #fErr { color:var(--red); font-size:13px; min-height:18px; margin-top:-4px; }
+
+  .list { display:flex; flex-direction:column; gap:20px; }
+  .dhead { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .dhead h3 { margin:0; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:right; font-size:11.5px; color:var(--mute); font-weight:650; text-transform:uppercase; letter-spacing:.06em; padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { text-align:right; padding:11px 10px; border-bottom:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th:first-child, td:first-child { text-align:left; }
+  tbody tr { transition:.12s; }
+  tbody tr:hover { background:rgba(255,255,255,.025); }
+  tr.click { cursor:pointer; }
+  tfoot td { font-weight:750; border-bottom:0; border-top:1px solid var(--line2); }
+  td.g, .g { color:var(--gold); } td.e, .e { color:var(--em); } .m { color:var(--mute); }
+  td .tn { font-weight:600; } td .tn small { display:block; color:var(--mute); font-weight:400; font-size:12px; }
+  .act { display:inline-flex; gap:4px; opacity:.35; transition:.15s; } tr:hover .act { opacity:1; }
+  .act button { width:30px; height:30px; border-radius:8px; display:grid; place-items:center; color:var(--text2); }
+  .act button:hover { background:var(--bg3); color:var(--text); } .act button.del:hover { color:var(--red); }
+  .empty { text-align:center; color:var(--mute); padding:44px 10px; }
+  .empty b { display:block; color:var(--text2); font-size:15px; margin-bottom:4px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:7px; font-size:12px; font-weight:650; background:rgba(251,191,36,.12); color:var(--gold); }
+  .badge.e { background:rgba(52,211,153,.12); color:var(--em); }
+  tr.edit td { background:rgba(251,191,36,.06); }
+
+  /* месяц */
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; }
+  .cal .wd { text-align:center; color:var(--mute); font-size:11.5px; font-weight:650; text-transform:uppercase; letter-spacing:.07em; padding-bottom:2px; }
+  .cell { min-height:96px; border-radius:13px; background:var(--bg2); border:1px solid var(--line); padding:9px 11px; cursor:pointer; transition:.15s; position:relative; display:flex; flex-direction:column; }
+  .cell:hover { border-color:rgba(251,191,36,.4); transform:translateY(-1px); }
+  .cell.out { opacity:.25; pointer-events:none; }
+  .cell .d { font-weight:650; color:var(--text2); font-size:13px; }
+  .cell.today .d { color:var(--gold); }
+  .cell.today { box-shadow:inset 0 0 0 1px rgba(251,191,36,.45); }
+  .cell .v { margin-top:auto; }
+  .cell .v b { display:block; font-size:16px; font-weight:750; color:var(--gold); }
+  .cell .v span { font-size:12px; color:var(--em); }
+  .cell .v small { font-size:11.5px; color:var(--mute); display:block; }
+  .cell.has { background:linear-gradient(160deg, rgba(251,191,36,calc(var(--h) * .22)), rgba(251,191,36,.02)), var(--bg2); }
+  .two { display:grid; grid-template-columns:1.25fr 1fr; gap:20px; align-items:start; }
+
+  /* график */
+  .chart { width:100%; height:auto; display:block; }
+  .chart text { fill:var(--mute); font-size:11px; font-family:inherit; }
+  .chart .grid { stroke:rgba(255,255,255,.06); }
+  .chart rect.b1 { fill:url(#gGold); } .chart rect.b2 { fill:url(#gEm); }
+  .chart rect:hover { filter:brightness(1.25); }
+  .legend { display:flex; gap:16px; color:var(--text2); font-size:12.5px; margin-top:6px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .tip { position:fixed; pointer-events:none; background:#0f1218; border:1px solid var(--line2); border-radius:10px; padding:8px 11px; font-size:12.5px; z-index:50; box-shadow:0 12px 30px rgba(0,0,0,.5); }
+
+  .bar { height:6px; border-radius:6px; background:var(--bg3); overflow:hidden; min-width:90px; }
+  .bar i { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,var(--gold2),var(--gold)); }
+  .seg { display:inline-flex; gap:3px; padding:3px; background:var(--bg); border:1px solid var(--line); border-radius:10px; }
+  .seg button { padding:5px 12px; border-radius:7px; color:var(--text2); font-size:13px; }
+  .seg button.on { background:var(--bg3); color:var(--text); }
+
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
+    padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
+  .toast.on { opacity:1; transform:translateX(-50%); }
+  .toast button { color:var(--gold); font-weight:650; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs><linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#b45309" stop-opacity=".75"/></linearGradient>
+    <linearGradient id="gEm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>
+  <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-ed" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+  <symbol id="i-cp" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+</svg>
+
+<header>
+  <div class="logo"><i>%</i>Продажа долей</div>
+  <nav class="tabs" id="tabs">
+    <button data-t="day" class="on">День</button>
+    <button data-t="month">Месяц</button>
+    <button data-t="buyins">Бай-ины и коэффициенты</button>
+    <button data-t="all">Всё время</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="per" id="per"><button class="ib" id="pPrev" title="Раньше"><svg class="i"><use href="#i-l"/></svg></button><b id="pLabel"></b><button class="ib" id="pNext" title="Позже"><svg class="i"><use href="#i-r"/></svg></button></div>
+  <button class="gh" id="csv" title="Сохранить все записи таблицей для Excel"><svg class="i" style="vertical-align:-3px;margin-right:6px"><use href="#i-dl"/></svg>В Excel</button>
+</header>
+
+<main><div class="wrap">
+  <section class="kpis" id="kpis"></section>
+
+  <!-- ДЕНЬ -->
+  <section id="vDay" class="day">
+    <div class="card form" id="form">
+      <h3 id="fTitle">Новая продажа</h3>
+      <div class="fl"><label>Дата</label><div class="in"><input type="date" id="fDate"></div></div>
+      <div class="fl"><label>Турнир <span style="text-transform:none;letter-spacing:0;font-weight:400">— необязательно</span></label>
+        <div class="in"><input id="fName" list="names" placeholder="Например: Bounty Builder $55" spellcheck="false" autocomplete="off"></div><datalist id="names"></datalist></div>
+      <div class="row3">
+        <div class="fl"><label>Бай-ин</label><div class="in big"><em>$</em><input id="fBuy" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
+        <div class="fl"><label>Коэффициент</label><div class="in big"><input id="fCoef" inputmode="decimal" placeholder="1.20" autocomplete="off"></div></div>
+        <div class="fl"><label>Продаю</label><div class="in big"><input id="fPct" inputmode="decimal" placeholder="50" autocomplete="off"><em>%</em></div></div>
+      </div>
+      <div class="chips" id="quick"></div>
+      <div class="row2">
+        <div class="fl"><label>Входов</label><div class="in"><input id="fQty" inputmode="numeric" value="1" autocomplete="off"></div></div>
+        <div class="fl"><label>Заметка</label><div class="in"><input id="fNote" placeholder="рум, покупатель…" autocomplete="off"></div></div>
+      </div>
+      <div class="calc" id="calc"></div>
+      <div id="fErr"></div>
+      <div class="btns"><button class="btn" id="fSave">Добавить</button><button class="gh" id="fCancel" hidden>Отмена</button></div>
+    </div>
+    <div class="list">
+      <div class="card">
+        <div class="dhead"><button class="ib" id="dPrev" title="Предыдущий день"><svg class="i"><use href="#i-l"/></svg></button>
+          <h3 id="dTitle"></h3><button class="ib" id="dNext" title="Следующий день"><svg class="i"><use href="#i-r"/></svg></button><div class="sp"></div><span class="m" id="dCount"></span></div>
+        <div id="dList"></div>
+      </div>
+      <div class="card"><h3>Последние 14 дней</h3><p class="hint">Получено от продаж и наценка по дням. Нажмите на столбец — откроется день.</p><div id="dChart"></div></div>
+    </div>
+  </section>
+
+  <!-- МЕСЯЦ -->
+  <section id="vMonth" hidden>
+    <div class="two">
+      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, чтобы открыть его</span></h3><p class="hint">В клетке: получено от продаж, наценка и сколько турниров.</p><div class="cal" id="cal"></div></div>
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div class="card"><h3>По дням</h3><div id="mChart"></div></div>
+        <div class="card"><h3>Бай-ины месяца</h3><div id="mBuy"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- БАЙ-ИНЫ -->
+  <section id="vBuy" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="card">
+      <div class="dhead"><h3>По бай-инам</h3><div class="sp"></div><div class="seg" id="bScope"><button data-s="month">Месяц</button><button data-s="year">Год</button><button data-s="all">Всё время</button></div></div>
+      <p class="hint">Сколько продано по каждому бай-ину и сколько денег принёс коэффициент. Нажмите на строку — разбивка по коэффициентам этого бай-ина.</p>
+      <div id="bTable"></div>
+    </div>
+    <div class="card"><h3>По коэффициентам</h3><p class="hint">Сколько денег приходит при каждом коэффициенте.</p><div id="cTable"></div></div>
+  </section>
+
+  <!-- ВСЁ ВРЕМЯ -->
+  <section id="vAll" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="card"><h3>По месяцам</h3><div id="aChart"></div></div>
+    <div class="card"><h3>Таблица по месяцам</h3><div id="aTable"></div></div>
+  </section>
+</div></main>
+
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastB" hidden>Вернуть</button></div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const MONg = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const WD = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => iso(new Date());
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return iso(d); };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = s => { const v = parseFloat(String(s ?? '').replace(/\s/g, '').replace(',', '.').replace('%', '')); return isFinite(v) ? v : NaN; };
+const f2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const f0 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+const money = v => (v < 0 ? '−$' : '$') + f2.format(Math.abs(v));
+const moneyS = v => (v < 0 ? '−$' : '$') + (Math.abs(v) >= 1000 ? f0.format(Math.abs(v)) : f2.format(Math.abs(v)).replace(/,00$/, ''));
+const coefT = v => isFinite(v) ? v.toFixed(3).replace(/0$/, '').replace('.', ',') : '—';
+const pctT = v => isFinite(v) ? (Math.round(v * 10) / 10).toString().replace('.', ',') + '%' : '—';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* расчёт одной записи */
+function calc(e) {
+  const total = e.buyin * e.qty;                 // весь бай-ин (с учётом входов)
+  const nominal = total * e.pct / 100;           // проданная доля по номиналу
+  const received = nominal * e.coef;             // получено от покупателей
+  const markup = nominal * (e.coef - 1);         // заработано на коэффициенте
+  return { total, nominal, received, markup, own: total - received };
+}
+function sum(list) {
+  const s = { n: list.length, qty: 0, total: 0, nominal: 0, received: 0, markup: 0, own: 0 };
+  for (const e of list) { const c = calc(e); s.qty += e.qty; for (const k of ['total', 'nominal', 'received', 'markup', 'own']) s[k] += c[k]; }
+  s.coef = s.nominal ? s.received / s.nominal : NaN;   // средний коэффициент — взвешенный по проданному
+  s.pct = s.total ? s.nominal / s.total * 100 : NaN;  // средняя проданная доля
+  return s;
+}
+
+/* ---------- данные ---------- */
+let data = { entries: [], settings: {} }, saveT = null;
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => api.save(data), 250); };
+window.flushAll = async () => { clearTimeout(saveT); await api.save(data); return true; };
+const byDate = s => data.entries.filter(e => e.date === s);
+const inMonth = (y, m) => data.entries.filter(e => e.date.startsWith(y + '-' + pad(m + 1)));
+const inYear = y => data.entries.filter(e => e.date.startsWith(y + '-'));
+
+/* ---------- состояние ---------- */
+let tab = 'day', day = today(), ym = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
+let editId = null, bScope = 'month', openBuy = null;
+
+function setTab(t) {
+  tab = t;
+  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.t === t);
+  $('#vDay').hidden = t !== 'day'; $('#vMonth').hidden = t !== 'month'; $('#vBuy').hidden = t !== 'buyins'; $('#vAll').hidden = t !== 'all';
+  $('#per').style.visibility = t === 'all' || (t === 'buyins' && bScope === 'all') ? 'hidden' : '';
+  render();
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
+function shiftPeriod(n) {
+  if (tab === 'day') { day = addDays(day, n); syncYm(); }
+  else if (tab === 'buyins' && bScope === 'year') ym.y += n;
+  else { ym.m += n; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } }
+  render();
+}
+const syncYm = () => { const d = parseD(day); ym = { y: d.getFullYear(), m: d.getMonth() }; };
+$('#pPrev').onclick = () => shiftPeriod(-1); $('#pNext').onclick = () => shiftPeriod(1);
+$('#dPrev').onclick = () => { day = addDays(day, -1); syncYm(); if (!editId) $('#fDate').value = day; render(); };
+$('#dNext').onclick = () => { day = addDays(day, 1); syncYm(); if (!editId) $('#fDate').value = day; render(); };
+function openDay(s) { day = s; syncYm(); if (!editId) $('#fDate').value = s; setTab('day'); }
+
+/* ---------- итоги вверху ---------- */
+function renderKpis() {
+  let list, label;
+  if (tab === 'day') { list = byDate(day); label = 'за день'; }
+  else if (tab === 'all' || (tab === 'buyins' && bScope === 'all')) { list = data.entries; label = 'за всё время'; }
+  else if (tab === 'buyins' && bScope === 'year') { list = inYear(ym.y); label = 'за ' + ym.y + ' год'; }
+  else { list = inMonth(ym.y, ym.m); label = 'за ' + MON[ym.m]; }
+  const s = sum(list);
+  const k = (cls, t, v, sub) => `<div class="kpi ${cls}"><small>${t}</small><b class="num">${v}</b><span>${sub}</span></div>`;
+  $('#kpis').innerHTML =
+    k('main', 'Получено от продаж', moneyS(s.received), label) +
+    k('em', 'Заработано на коэффициенте', moneyS(s.markup), 'наценка сверх номинала') +
+    k('', 'Продано по номиналу', moneyS(s.nominal), 'из бай-инов на ' + moneyS(s.total)) +
+    k('', 'Средний коэффициент', coefT(s.coef), 'взвешенный по проданному') +
+    k('', 'Средняя доля продажи', pctT(s.pct), 'остаётся у меня ' + (isFinite(s.pct) ? pctT(100 - s.pct) : '—')) +
+    k('', 'Турниров', f0.format(s.qty), s.n === s.qty ? 'записей ' + s.n : 'записей ' + s.n + ', с повторными входами');
+}
+
+/* ---------- форма ---------- */
+const F = { date: $('#fDate'), name: $('#fName'), buy: $('#fBuy'), coef: $('#fCoef'), pct: $('#fPct'), qty: $('#fQty'), note: $('#fNote') };
+function readForm() {
+  return { date: F.date.value, name: F.name.value.trim(), buyin: num(F.buy.value), coef: num(F.coef.value), pct: num(F.pct.value),
+    qty: Math.max(1, Math.round(num(F.qty.value) || 1)), note: F.note.value.trim() };
+}
+function checkForm(e) {
+  if (!e.date) return 'Укажите дату';
+  if (!(e.buyin > 0)) return 'Введите бай-ин';
+  if (!(e.coef > 0)) return 'Введите коэффициент, например 1,2';
+  if (e.coef > 5) return 'Коэффициент больше 5 — проверьте (пишите 1,2, а не 120)';
+  if (!(e.pct > 0) || e.pct > 100) return 'Процент продажи — от 1 до 100';
+  return '';
+}
+function renderCalc() {
+  const e = readForm();
+  if (!(e.buyin > 0) || !(e.coef > 0) || !(e.pct > 0)) {
+    $('#calc').innerHTML = `<div class="full" style="border:0;padding:0">Введите бай-ин, коэффициент и процент — расчёт появится здесь.</div>`; return;
+  }
+  const c = calc(e);
+  $('#calc').innerHTML = `
+    <div><small>Получу от покупателей</small><b class="g num">${money(c.received)}</b></div>
+    <div><small>Заработок на коэффициенте</small><b class="e num">${money(c.markup)}</b></div>
+    <div><small>Продаю по номиналу</small><b class="num">${money(c.nominal)}</b></div>
+    <div><small>${c.own >= 0 ? 'Вкладываю своих' : 'Остаётся сверх бай-ина'}</small><b class="num">${money(Math.abs(c.own))}</b></div>
+    <div class="full">Продаю ${pctT(e.pct)} от ${money(c.total)}${e.qty > 1 ? ' (' + e.qty + ' входа по ' + money(e.buyin) + ')' : ''} по коэффициенту ${coefT(e.coef)} ·
+      1% доли стоит ${money(e.buyin * e.qty / 100 * e.coef)} · у меня остаётся ${pctT(100 - e.pct)}</div>`;
+}
+for (const el of Object.values(F)) el.addEventListener('input', () => { $('#fErr').textContent = ''; renderCalc(); });
+F.date.addEventListener('change', () => { if (!editId && F.date.value) { day = F.date.value; syncYm(); render(); } });
+for (const el of [F.name, F.buy, F.coef, F.pct, F.qty, F.note]) el.addEventListener('keydown', e => { if (e.key === 'Enter') $('#fSave').click(); if (e.key === 'Escape' && editId) cancelEdit(); });
+
+$('#fSave').onclick = () => {
+  const e = readForm(), err = checkForm(e);
+  if (err) { $('#fErr').textContent = err; return; }
+  if (editId) {
+    const i = data.entries.findIndex(x => x.id === editId);
+    if (i >= 0) data.entries[i] = { ...data.entries[i], ...e, updated: Date.now() };
+    toast('Изменения сохранены');
+    cancelEdit(true);
+  } else {
+    data.entries.push({ id: uid(), created: Date.now(), ...e });
+    toast('Добавлено: ' + money(e.buyin) + ' · ' + coefT(e.coef) + ' · ' + pctT(e.pct));
+    F.name.value = ''; F.note.value = ''; F.qty.value = '1';   // бай-ин, коэффициент и процент оставляем — часто те же
+    F.buy.focus(); F.buy.select();
+  }
+  data.settings.last = { buyin: e.buyin, coef: e.coef, pct: e.pct };
+  day = e.date; syncYm();
+  save(); render();
+};
+function startEdit(id) {
+  const e = data.entries.find(x => x.id === id); if (!e) return;
+  editId = id;
+  F.date.value = e.date; F.name.value = e.name || ''; F.buy.value = String(e.buyin).replace('.', ','); F.coef.value = String(e.coef).replace('.', ',');
+  F.pct.value = String(e.pct).replace('.', ','); F.qty.value = e.qty; F.note.value = e.note || '';
+  $('#fTitle').textContent = 'Изменить продажу'; $('#fSave').textContent = 'Сохранить'; $('#fCancel').hidden = false;
+  renderCalc(); render(); F.buy.focus();
+}
+function cancelEdit(keep) {
+  editId = null;
+  $('#fTitle').textContent = 'Новая продажа'; $('#fSave').textContent = 'Добавить'; $('#fCancel').hidden = true;
+  if (!keep) { F.name.value = ''; F.note.value = ''; F.qty.value = '1'; }
+  F.name.value = ''; F.note.value = ''; F.qty.value = '1';
+  F.date.value = day; renderCalc(); render();
+}
+$('#fCancel').onclick = () => cancelEdit();
+let undo = null;
+function delEntry(id) {
+  const i = data.entries.findIndex(x => x.id === id); if (i < 0) return;
+  const [e] = data.entries.splice(i, 1);
+  if (editId === id) cancelEdit();
+  undo = { e, i }; save(); render();
+  toast('Запись удалена', () => { data.entries.splice(undo.i, 0, undo.e); undo = null; save(); render(); });
+}
+function copyEntry(id) {
+  const e = data.entries.find(x => x.id === id); if (!e) return;
+  data.entries.push({ ...e, id: uid(), created: Date.now(), date: day });
+  save(); render(); toast('Повтор добавлен');
+}
+
+/* быстрые значения из прошлых записей */
+function renderQuick() {
+  const top = (key, n) => { const c = {}; for (const e of data.entries.slice(-300)) c[e[key]] = (c[e[key]] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => +x[0]); };
+  const bs = top('buyin', 6), cs = top('coef', 4), ps = top('pct', 4);
+  $('#quick').innerHTML = !data.entries.length ? '' :
+    bs.map(v => `<button data-k="buy" data-v="${v}">$${String(v).replace('.', ',')}</button>`).join('') +
+    cs.map(v => `<button data-k="coef" data-v="${v}">×${coefT(v)}</button>`).join('') +
+    ps.map(v => `<button data-k="pct" data-v="${v}">${pctT(v)}</button>`).join('');
+  const names = [...new Set(data.entries.map(e => e.name).filter(Boolean))].slice(-200);
+  $('#names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+}
+$('#quick').onclick = e => { const b = e.target.closest('button'); if (!b) return; F[b.dataset.k].value = b.dataset.v.replace('.', ','); renderCalc(); };
+F.name.addEventListener('change', () => {   // знакомый турнир — подставить его бай-ин
+  const last = [...data.entries].reverse().find(e => e.name && e.name === F.name.value.trim());
+  if (last && !F.buy.value) { F.buy.value = String(last.buyin).replace('.', ','); renderCalc(); }
+});
+
+/* ---------- таблица записей ---------- */
+function entryRows(list, withDate) {
+  if (!list.length) return '';
+  const rows = list.map(e => {
+    const c = calc(e);
+    return `<tr class="${editId === e.id ? 'edit' : ''}" data-id="${e.id}">
+      <td><div class="tn">${e.name ? esc(e.name) : '<span class="m">Турнир</span>'}${withDate ? '' : ''}<small>${withDate ? fmtShort(e.date) + ' · ' : ''}${e.qty > 1 ? e.qty + ' входа · ' : ''}${esc(e.note || '')}</small></div></td>
+      <td>${money(e.buyin)}</td><td><span class="badge">×${coefT(e.coef)}</span></td><td>${pctT(e.pct)}</td>
+      <td>${money(c.nominal)}</td><td class="g">${money(c.received)}</td><td class="e">${money(c.markup)}</td>
+      <td><span class="act"><button data-a="ed" title="Изменить"><svg class="i"><use href="#i-ed"/></svg></button><button data-a="cp" title="Повторить в этот день"><svg class="i"><use href="#i-cp"/></svg></button><button data-a="del" class="del" title="Удалить"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>`;
+  }).join('');
+  const s = sum(list);
+  return `<table><thead><tr><th>Турнир</th><th>Бай-ин</th><th>Коэф.</th><th>Продал</th><th>Номинал</th><th>Получено</th><th>Наценка</th><th></th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>Итого</td><td>${money(s.total)}</td><td><span class="badge">×${coefT(s.coef)}</span></td><td>${pctT(s.pct)}</td><td>${money(s.nominal)}</td><td class="g">${money(s.received)}</td><td class="e">${money(s.markup)}</td><td></td></tr></tfoot></table>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.act button'); if (!b) return;
+  const id = b.closest('tr').dataset.id;
+  ({ ed: startEdit, cp: copyEntry, del: delEntry })[b.dataset.a](id);
+});
+const fmtDay = s => { const d = parseD(s); return d.getDate() + ' ' + MONg[d.getMonth()] + ' ' + d.getFullYear() + ', ' + WD[d.getDay()]; };
+const fmtShort = s => { const d = parseD(s); return d.getDate() + ' ' + MONg[d.getMonth()]; };
+
+function renderDay() {
+  const list = byDate(day);
+  $('#dTitle').textContent = (day === today() ? 'Сегодня, ' : day === addDays(today(), -1) ? 'Вчера, ' : '') + fmtDay(day);
+  $('#dCount').textContent = list.length ? 'записей: ' + list.length : '';
+  $('#dList').innerHTML = entryRows(list) || `<div class="empty"><b>В этот день продаж нет</b>Заполните форму слева и нажмите «Добавить» (или Enter).</div>`;
+  const days = []; for (let i = 13; i >= 0; i--) days.push(addDays(day, -i));
+  $('#dChart').innerHTML = barChart(days.map(s => { const x = sum(byDate(s)); const d = parseD(s); return { key: s, label: d.getDate() + '', a: x.received, b: x.markup, tip: fmtDay(s) + '<br>Получено ' + money(x.received) + '<br>Наценка ' + money(x.markup) + '<br>Турниров ' + x.qty }; }), 200);
+}
+
+/* ---------- график ---------- */
+function barChart(items, h = 240, W = 1000) {
+  const H = h, pl = 54, pb = 24, pt = 10, max = Math.max(1, ...items.map(i => i.a));
+  const step = niceStep(max), top = Math.ceil(max / step) * step, y = v => pt + (H - pt - pb) * (1 - v / top);
+  const bw = (W - pl) / items.length, w = Math.min(70, bw * .62);
+  let g = '';
+  for (let v = 0; v <= top + 1e-9; v += step) g += `<line class="grid" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end">${moneyS(v)}</text>`;
+  items.forEach((it, i) => {
+    const x = pl + bw * i + (bw - w) / 2;
+    if (it.a > 0) g += `<rect class="b1" x="${x}" y="${y(it.a)}" width="${w}" height="${y(0) - y(it.a)}" rx="4" data-k="${it.key}" data-tip="${esc(it.tip)}"/>`;
+    if (it.b > 0) g += `<rect class="b2" x="${x + w * .2}" y="${y(it.b)}" width="${w * .6}" height="${y(0) - y(it.b)}" rx="3" data-k="${it.key}" data-tip="${esc(it.tip)}"/>`;
+    if (it.a <= 0) g += `<rect x="${x}" y="${y(0) - 2}" width="${w}" height="2" rx="1" fill="rgba(255,255,255,.08)" data-k="${it.key}" data-tip="${esc(it.tip)}"/>`;
+    if (items.length <= 31) g += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${it.label}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg>
+    <div class="legend"><span><i style="background:#fbbf24"></i>Получено от продаж</span><span><i style="background:#34d399"></i>Заработано на коэффициенте</span></div>`;
+}
+function niceStep(max) { const r = max / 4, p = Math.pow(10, Math.floor(Math.log10(r))), n = r / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+document.addEventListener('mousemove', e => {
+  const r = e.target.closest && e.target.closest('[data-tip]'), t = $('#tip');
+  if (!r) { t.hidden = true; return; }
+  t.innerHTML = r.dataset.tip; t.hidden = false;
+  t.style.left = Math.min(innerWidth - t.offsetWidth - 10, e.clientX + 14) + 'px'; t.style.top = (e.clientY + 14) + 'px';
+});
+document.addEventListener('click', e => {
+  const r = e.target.closest('rect[data-k]'); if (!r) return;
+  const k = r.dataset.k;
+  if (/^\d{4}-\d\d-\d\d$/.test(k)) openDay(k);
+  else if (/^\d{4}-\d\d$/.test(k)) { ym = { y: +k.slice(0, 4), m: +k.slice(5) - 1 }; setTab('month'); }
+});
+
+/* ---------- месяц ---------- */
+function renderMonth() {
+  const first = new Date(ym.y, ym.m, 1), dim = new Date(ym.y, ym.m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const sums = []; let max = 0;
+  for (let d = 1; d <= dim; d++) { const s = sum(byDate(ym.y + '-' + pad(ym.m + 1) + '-' + pad(d))); sums.push(s); max = Math.max(max, s.received); }
+  let h = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(w => `<div class="wd">${w}</div>`).join('');
+  for (let i = 0; i < lead; i++) h += '<div class="cell out"></div>';
+  const t = today();
+  for (let d = 1; d <= dim; d++) {
+    const s = sums[d - 1], k = ym.y + '-' + pad(ym.m + 1) + '-' + pad(d);
+    h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''}" data-day="${k}" style="--h:${max ? (s.received / max).toFixed(3) : 0}"><span class="d">${d}</span>
+      ${s.n ? `<div class="v"><b class="num">${moneyS(s.received)}</b><span class="num">+${moneyS(s.markup)}</span><small>${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</small></div>` : ''}</div>`;
+  }
+  $('#cal').innerHTML = h;
+  $('#mChart').innerHTML = barChart(sums.map((s, i) => ({ key: ym.y + '-' + pad(ym.m + 1) + '-' + pad(i + 1), label: (i + 1) % 2 ? i + 1 : '', a: s.received, b: s.markup,
+    tip: (i + 1) + ' ' + MONg[ym.m] + '<br>Получено ' + money(s.received) + '<br>Наценка ' + money(s.markup) + '<br>Турниров ' + s.qty })), 300, 620);
+  $('#mBuy').innerHTML = groupTable(inMonth(ym.y, ym.m), 'buyin', true);
+}
+$('#cal').onclick = e => { const c = e.target.closest('[data-day]'); if (c) openDay(c.dataset.day); };
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
+
+/* ---------- группировки ---------- */
+function groupTable(list, key, compact, openKey) {
+  if (!list.length) return `<div class="empty"><b>Нет записей за этот период</b></div>`;
+  const g = new Map();
+  for (const e of list) { const k = e[key]; if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  const all = sum(list);
+  const rows = [...g.entries()].map(([k, l]) => ({ k, s: sum(l), l })).sort((a, b) => key === 'coef' ? b.k - a.k : a.k - b.k);
+  const maxR = Math.max(...rows.map(r => r.s.received));
+  const head = key === 'buyin' ? 'Бай-ин' : 'Коэффициент';
+  const label = k => key === 'buyin' ? `<b>${money(k)}</b>` : `<span class="badge">×${coefT(k)}</span>`;
+  const body = rows.map(r => {
+    const share = `<div class="bar"><i style="width:${(r.s.received / maxR * 100).toFixed(1)}%"></i></div>`;
+    let tr = compact
+      ? `<tr><td>${label(r.k)}</td><td>${r.s.qty}</td><td><span class="badge">×${coefT(r.s.coef)}</span></td><td class="g">${money(r.s.received)}</td><td class="e">${money(r.s.markup)}</td></tr>`
+      : `<tr class="${key === 'buyin' ? 'click' : ''}" data-b="${r.k}"><td>${label(r.k)}</td><td>${r.s.qty}</td>${key === 'buyin' ? `<td><span class="badge">×${coefT(r.s.coef)}</span></td>` : ''}<td>${pctT(r.s.pct)}</td>
+          <td>${money(r.s.total)}</td><td>${money(r.s.nominal)}</td><td class="g">${money(r.s.received)}</td><td class="e">${money(r.s.markup)}</td>
+          <td>${all.markup > 0 ? pctT(r.s.markup / all.markup * 100) : '—'}</td><td>${share}</td></tr>`;
+    if (!compact && key === 'buyin' && openKey === r.k) tr += `<tr><td colspan="10" style="padding:4px 10px 16px 30px;background:rgba(255,255,255,.015)">${groupTable(r.l, 'coef', false)}</td></tr>`;
+    return tr;
+  }).join('');
+  if (compact) return `<table><thead><tr><th>${head}</th><th>Турниров</th><th>Ср. коэф.</th><th>Получено</th><th>Наценка</th></tr></thead><tbody>${body}</tbody>
+    <tfoot><tr><td>Итого</td><td>${all.qty}</td><td><span class="badge">×${coefT(all.coef)}</span></td><td class="g">${money(all.received)}</td><td class="e">${money(all.markup)}</td></tr></tfoot></table>`;
+  return `<table><thead><tr><th>${head}</th><th>Турниров</th>${key === 'buyin' ? '<th>Ср. коэф.</th>' : ''}<th>Ср. доля</th><th>Бай-ины</th><th>Номинал</th><th>Получено</th><th>Наценка</th><th>Доля наценки</th><th style="text-align:left">Получено</th></tr></thead>
+    <tbody>${body}</tbody><tfoot><tr><td>Итого</td><td>${all.qty}</td>${key === 'buyin' ? `<td><span class="badge">×${coefT(all.coef)}</span></td>` : ''}<td>${pctT(all.pct)}</td><td>${money(all.total)}</td><td>${money(all.nominal)}</td>
+    <td class="g">${money(all.received)}</td><td class="e">${money(all.markup)}</td><td>100%</td><td></td></tr></tfoot></table>`;
+}
+function scopeList() { return bScope === 'all' ? data.entries : bScope === 'year' ? inYear(ym.y) : inMonth(ym.y, ym.m); }
+function renderBuy() {
+  for (const b of $('#bScope').children) b.classList.toggle('on', b.dataset.s === bScope);
+  const l = scopeList();
+  $('#bTable').innerHTML = groupTable(l, 'buyin', false, openBuy);
+  $('#cTable').innerHTML = groupTable(l, 'coef', false);
+}
+$('#bScope').onclick = e => { const b = e.target.closest('button'); if (b) { bScope = b.dataset.s; setTab('buyins'); } };
+$('#bTable').onclick = e => { const r = e.target.closest('tr[data-b]'); if (r) { openBuy = openBuy === +r.dataset.b ? null : +r.dataset.b; renderBuy(); } };
+
+/* ---------- всё время ---------- */
+function renderAll() {
+  const months = new Map();
+  for (const e of data.entries) { const k = e.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(e); }
+  const keys = [...months.keys()].sort();
+  if (!keys.length) { $('#aChart').innerHTML = $('#aTable').innerHTML = `<div class="empty"><b>Пока нет записей</b>Добавьте первую продажу на вкладке «День».</div>`; return; }
+  const lbl = k => MON[+k.slice(5) - 1].slice(0, 3) + ' ' + k.slice(2, 4);
+  $('#aChart').innerHTML = barChart(keys.map(k => { const s = sum(months.get(k)); return { key: k, label: lbl(k), a: s.received, b: s.markup,
+    tip: MON[+k.slice(5) - 1] + ' ' + k.slice(0, 4) + '<br>Получено ' + money(s.received) + '<br>Наценка ' + money(s.markup) + '<br>Турниров ' + s.qty }; }), 240);
+  let rows = '', yearAcc = null, out = [];
+  const flushYear = () => { if (yearAcc) { const s = sum(yearAcc.l); out.push(`<tr style="background:rgba(251,191,36,.05)"><td><b>${yearAcc.y} год</b></td><td><b>${s.qty}</b></td><td><span class="badge">×${coefT(s.coef)}</span></td><td>${pctT(s.pct)}</td><td>${money(s.total)}</td><td>${money(s.nominal)}</td><td class="g"><b>${money(s.received)}</b></td><td class="e"><b>${money(s.markup)}</b></td></tr>`); } };
+  for (const k of [...keys].reverse()) {
+    const y = k.slice(0, 4);
+    if (!yearAcc || yearAcc.y !== y) { flushYear(); yearAcc = { y, l: [] }; }
+    const l = months.get(k); yearAcc.l.push(...l); const s = sum(l);
+    out.push(`<tr class="click" data-m="${k}"><td>${MON[+k.slice(5) - 1][0].toUpperCase() + MON[+k.slice(5) - 1].slice(1)} ${y}</td><td>${s.qty}</td><td><span class="badge">×${coefT(s.coef)}</span></td><td>${pctT(s.pct)}</td><td>${money(s.total)}</td><td>${money(s.nominal)}</td><td class="g">${money(s.received)}</td><td class="e">${money(s.markup)}</td></tr>`);
+  }
+  flushYear();
+  const all = sum(data.entries);
+  $('#aTable').innerHTML = `<p class="hint">Нажмите на месяц — откроется его календарь.</p><table><thead><tr><th>Месяц</th><th>Турниров</th><th>Ср. коэф.</th><th>Ср. доля</th><th>Бай-ины</th><th>Номинал</th><th>Получено</th><th>Наценка</th></tr></thead><tbody>${out.join('')}</tbody>
+    <tfoot><tr><td>Всё время</td><td>${all.qty}</td><td><span class="badge">×${coefT(all.coef)}</span></td><td>${pctT(all.pct)}</td><td>${money(all.total)}</td><td>${money(all.nominal)}</td><td class="g">${money(all.received)}</td><td class="e">${money(all.markup)}</td></tr></tfoot></table>`;
+}
+$('#aTable').onclick = e => { const r = e.target.closest('tr[data-m]'); if (r) { ym = { y: +r.dataset.m.slice(0, 4), m: +r.dataset.m.slice(5) - 1 }; setTab('month'); } };
+
+/* ---------- выгрузка для Excel ---------- */
+$('#csv').onclick = async () => {
+  if (!data.entries.length) return toast('Пока нечего выгружать');
+  const n = v => String(Math.round(v * 100) / 100).replace('.', ',');
+  const lines = [['Дата', 'Турнир', 'Бай-ин', 'Входов', 'Коэффициент', 'Продано %', 'Номинал', 'Получено', 'Наценка', 'Заметка'].join(';')];
+  for (const e of [...data.entries].sort((a, b) => a.date.localeCompare(b.date))) {
+    const c = calc(e);
+    lines.push([e.date, '"' + (e.name || '').replace(/"/g, '""') + '"', n(e.buyin), e.qty, String(e.coef).replace('.', ','), n(e.pct), n(c.nominal), n(c.received), n(c.markup), '"' + (e.note || '').replace(/"/g, '""') + '"'].join(';'));
+  }
+  const p = await api.exportCsv(lines.join('\r\n'), 'Продажа долей ' + today() + '.csv');
+  if (p) toast('Сохранено: ' + p);
+};
+
+/* ---------- общее ---------- */
+let toastT;
+function toast(text, onUndo) {
+  $('#toastT').textContent = text; $('#toastB').hidden = !onUndo; $('#toastB').onclick = () => { onUndo(); $('#toast').classList.remove('on'); };
+  $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), onUndo ? 6000 : 2600);
+}
+function render() {
+  $('#pLabel').textContent = tab === 'day' ? fmtShort(day) + ' ' + parseD(day).getFullYear()
+    : tab === 'buyins' && bScope === 'year' ? ym.y + ' год' : MON[ym.m][0].toUpperCase() + MON[ym.m].slice(1) + ' ' + ym.y;
+  $('#per').style.visibility = tab === 'all' || (tab === 'buyins' && bScope === 'all') ? 'hidden' : '';
+  renderKpis(); renderQuick();
+  if (tab === 'day') renderDay(); else if (tab === 'month') renderMonth(); else if (tab === 'buyins') renderBuy(); else renderAll();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input')) return;
+  if (e.key === 'ArrowLeft') shiftPeriod(-1); if (e.key === 'ArrowRight') shiftPeriod(1);
+});
+
+(async () => {
+  data = await api.load();
+  data.settings ||= {};
+  F.date.value = day;
+  const l = data.settings.last;
+  if (l) { F.buy.value = String(l.buyin).replace('.', ','); F.coef.value = String(l.coef).replace('.', ','); F.pct.value = String(l.pct).replace('.', ','); }
+  renderCalc(); render(); F.buy.focus();
+})();
+</script>
+</body>
+</html>

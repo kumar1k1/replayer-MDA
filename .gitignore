@@ -24,3 +24,5 @@ data/practice_alias.json
 tgbot/data/
 tgbot/whisper/
 screens/dist/
+
+stakes/dist/

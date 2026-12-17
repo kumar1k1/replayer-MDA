@@ -1,0 +1,35 @@
+{
+  "name": "prodazha-doley",
+  "productName": "Продажа долей",
+  "version": "1.0.0",
+  "description": "Учёт продажи долей в турнирах: бай-ин, коэффициент, процент, статистика по дням, месяцам и бай-инам",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron make_icon.cjs",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "local.prodazha.doley",
+    "productName": "Продажа долей",
+    "executableName": "prodazha-doley",
+    "files": ["main.cjs", "preload.cjs", "index.html", "icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Продажа долей",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Prodazha-doley-Setup.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0"
+  }
+}
