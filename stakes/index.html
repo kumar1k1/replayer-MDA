@@ -51,6 +51,7 @@
   .kpi.main { border-color:rgba(251,191,36,.3); background:linear-gradient(160deg,rgba(251,191,36,.13),rgba(251,191,36,.02) 60%), var(--bg1); }
   .kpi.main b { color:var(--gold); }
   .kpi.em b { color:var(--em); }
+  .kpi.neg { border-color:rgba(248,113,113,.3); background:linear-gradient(160deg,rgba(248,113,113,.12),rgba(248,113,113,.02) 60%), var(--bg1); } .kpi.neg b { color:var(--red); }
   .kpi::after { content:""; position:absolute; right:-30px; top:-30px; width:90px; height:90px; border-radius:50%; background:radial-gradient(rgba(255,255,255,.05),transparent 70%); }
 
   .card { background:var(--bg1); border:1px solid var(--line); border-radius:var(--r); padding:20px 22px; }
@@ -140,6 +141,19 @@
   .seg button { padding:5px 12px; border-radius:7px; color:var(--text2); font-size:13px; }
   .seg button.on { background:var(--bg3); color:var(--text); }
 
+  .chart .ln1 { fill:none; stroke:#fbbf24; stroke-width:2.6; stroke-linejoin:round; stroke-linecap:round; }
+  .chart .ln2 { fill:none; stroke:#60a5fa; stroke-width:2; stroke-dasharray:6 5; stroke-linejoin:round; }
+  .chart .zero { stroke:rgba(255,255,255,.25); stroke-dasharray:3 4; }
+  .chart .hov { fill:transparent; } .chart .hov:hover { fill:rgba(255,255,255,.05); }
+  td.pos, .pos { color:var(--em); } td.neg, .neg { color:var(--red); }
+  .chips button.nos { border-style:dashed; }
+  .cell .v .r { font-size:11.5px; font-weight:650; }
+  .fbar { display:flex; align-items:center; gap:10px; margin:-2px 0 14px; flex-wrap:wrap; }
+  .chips.fb { margin:0; } .chips.fb button { padding:5px 12px; font-size:13px; }
+  .chips.fb button.on { background:rgba(251,191,36,.14); color:var(--gold); border-color:rgba(251,191,36,.45); }
+  .chips.fb button.all.on { background:var(--bg3); color:var(--text); border-color:var(--line2); }
+  tr.sel td { background:rgba(251,191,36,.06); }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:8px; vertical-align:-1px; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
   .toast.on { opacity:1; transform:translateX(-50%); }
@@ -150,6 +164,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute">
   <defs><linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#b45309" stop-opacity=".75"/></linearGradient>
+    <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24" stop-opacity=".28"/><stop offset="1" stop-color="#fbbf24" stop-opacity="0"/></linearGradient>
     <linearGradient id="gEm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#047857"/></linearGradient></defs>
   <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
   <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
@@ -166,6 +181,7 @@
     <button data-t="month">Месяц</button>
     <button data-t="buyins">Бай-ины и коэффициенты</button>
     <button data-t="all">Всё время</button>
+    <button data-t="res">Результаты</button>
   </nav>
   <div class="sp"></div>
   <div class="per" id="per"><button class="ib" id="pPrev" title="Раньше"><svg class="i"><use href="#i-l"/></svg></button><b id="pLabel"></b><button class="ib" id="pNext" title="Позже"><svg class="i"><use href="#i-r"/></svg></button></div>
@@ -178,20 +194,17 @@
   <!-- ДЕНЬ -->
   <section id="vDay" class="day">
     <div class="card form" id="form">
-      <h3 id="fTitle">Новая продажа</h3>
+      <h3 id="fTitle">Новый турнир</h3>
       <div class="fl"><label>Дата</label><div class="in"><input type="date" id="fDate"></div></div>
-      <div class="fl"><label>Турнир <span style="text-transform:none;letter-spacing:0;font-weight:400">— необязательно</span></label>
-        <div class="in"><input id="fName" list="names" placeholder="Например: Bounty Builder $55" spellcheck="false" autocomplete="off"></div><datalist id="names"></datalist></div>
+      <input id="fName" hidden><datalist id="names"></datalist>
       <div class="row3">
         <div class="fl"><label>Бай-ин</label><div class="in big"><em>$</em><input id="fBuy" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
         <div class="fl"><label>Коэффициент</label><div class="in big"><input id="fCoef" inputmode="decimal" placeholder="1.20" autocomplete="off"></div></div>
-        <div class="fl"><label>Продаю</label><div class="in big"><input id="fPct" inputmode="decimal" placeholder="50" autocomplete="off"><em>%</em></div></div>
+        <div class="fl"><label>Продаю <span style="text-transform:none;letter-spacing:0;font-weight:400">0 — нет</span></label><div class="in big"><input id="fPct" inputmode="decimal" placeholder="50" autocomplete="off"><em>%</em></div></div>
       </div>
-      <div class="chips" id="quick"></div>
-      <div class="row2">
-        <div class="fl"><label>Входов</label><div class="in"><input id="fQty" inputmode="numeric" value="1" autocomplete="off"></div></div>
-        <div class="fl"><label>Заметка</label><div class="in"><input id="fNote" placeholder="рум, покупатель…" autocomplete="off"></div></div>
-      </div>
+      <div class="chips" id="quick" hidden></div>
+      <div class="fl"><label>Призовые <span style="text-transform:none;letter-spacing:0;font-weight:400">— можно внести позже</span></label><div class="in big"><em>$</em><input id="fPrize" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
+      <input id="fQty" value="1" hidden><input id="fNote" hidden>
       <div class="calc" id="calc"></div>
       <div id="fErr"></div>
       <div class="btns"><button class="btn" id="fSave">Добавить</button><button class="gh" id="fCancel" hidden>Отмена</button></div>
@@ -209,7 +222,7 @@
   <!-- МЕСЯЦ -->
   <section id="vMonth" hidden>
     <div class="two">
-      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, чтобы открыть его</span></h3><p class="hint">В клетке: получено от продаж, наценка и сколько турниров.</p><div class="cal" id="cal"></div></div>
+      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, чтобы открыть его</span></h3><p class="hint">В клетке: получено от продаж, наценка, сколько турниров и мой результат дня.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
         <div class="card"><h3>По дням</h3><div id="mChart"></div></div>
         <div class="card"><h3>Бай-ины месяца</h3><div id="mBuy"></div></div>
@@ -225,6 +238,23 @@
       <div id="bTable"></div>
     </div>
     <div class="card"><h3>По коэффициентам</h3><p class="hint">Сколько денег приходит при каждом коэффициенте.</p><div id="cTable"></div></div>
+  </section>
+
+  <!-- РЕЗУЛЬТАТЫ -->
+  <section id="vRes" hidden style="display:flex;flex-direction:column;gap:20px">
+    <div class="card">
+      <div class="dhead"><h3 id="rTitle">Результаты нарастающим итогом</h3><div class="sp"></div>
+        <div class="seg" id="rScope"><button data-s="month">Месяц по дням</button><button data-s="year">Год</button><button data-s="all">Всё время</button></div></div>
+      <p class="hint">Все турниры (или выбранные бай-ины) — с продажей и без. <b class="g" style="font-weight:600">Мой результат</b> — с учётом продаж: получено от покупателей + моя часть призовых − весь бай-ин.
+        <b style="color:var(--sky);font-weight:600">Без продаж</b> — как если бы играл весь бай-ин сам: призовые − бай-ины.</p>
+      <div class="fbar">
+        <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div><div class="sp"></div>
+        <div class="seg" id="rMode"><button data-m="sum">Общий график</button><button data-m="split">Отдельно по бай-инам</button></div>
+      </div>
+      <div id="rChart"></div>
+    </div>
+    <div class="card"><h3>По бай-инам</h3><p class="hint">Результаты каждого бай-ина за выбранный период. Нажмите на строку — бай-ин добавится в фильтр (или уберётся из него).</p><div id="rBuyTbl"></div></div>
+    <div class="card"><h3 id="rTblTitle">По дням</h3><div id="rTable"></div></div>
   </section>
 
   <!-- ВСЁ ВРЕМЯ -->
@@ -264,13 +294,24 @@ function calc(e) {
   const nominal = total * e.pct / 100;           // проданная доля по номиналу
   const received = nominal * e.coef;             // получено от покупателей
   const markup = nominal * (e.coef - 1);         // заработано на коэффициенте
-  return { total, nominal, received, markup, own: total - received };
+  const prize = e.prize || 0;                    // призовые за турнир (все входы)
+  const mine = prize * (100 - e.pct) / 100;      // моя часть призовых; остальное — покупателям
+  return { total, nominal, received, markup, own: total - received, prize, mine, toBuyers: prize - mine,
+    my: received + mine - total,                 // мой результат с учётом продаж
+    pure: prize - total };                       // результат без продаж (весь бай-ин сам)
 }
+const sold = e => e.pct > 0;
 function sum(list) {
-  const s = { n: list.length, qty: 0, total: 0, nominal: 0, received: 0, markup: 0, own: 0 };
-  for (const e of list) { const c = calc(e); s.qty += e.qty; for (const k of ['total', 'nominal', 'received', 'markup', 'own']) s[k] += c[k]; }
+  const K = ['total', 'nominal', 'received', 'markup', 'own', 'prize', 'mine', 'toBuyers', 'my', 'pure'];
+  const s = { n: list.length, qty: 0, sQty: 0, sTotal: 0, itm: 0 }; for (const k of K) s[k] = 0;
+  for (const e of list) {
+    const c = calc(e); s.qty += e.qty; for (const k of K) s[k] += c[k];
+    if (sold(e)) { s.sQty += e.qty; s.sTotal += c.total; }
+    if (c.prize > 0) s.itm++;
+  }
   s.coef = s.nominal ? s.received / s.nominal : NaN;   // средний коэффициент — взвешенный по проданному
-  s.pct = s.total ? s.nominal / s.total * 100 : NaN;  // средняя проданная доля
+  s.pct = s.sTotal ? s.nominal / s.sTotal * 100 : NaN; // средняя проданная доля — среди турниров с продажей
+  s.roi = s.total ? s.pure / s.total * 100 : NaN;      // ROI турниров (без продаж)
   return s;
 }
 
@@ -284,19 +325,25 @@ const inYear = y => data.entries.filter(e => e.date.startsWith(y + '-'));
 
 /* ---------- состояние ---------- */
 let tab = 'day', day = today(), ym = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
-let editId = null, bScope = 'month', openBuy = null;
+let editId = null, bScope = 'month', openBuy = null, rScope = 'month', rMode = 'sum';
+const rBuy = new Set();                                         // фильтр бай-инов на «Результатах»; пусто — все
+const rf = l => rBuy.size ? l.filter(e => rBuy.has(e.buyin)) : l;
+const buyTxt = () => [...rBuy].sort((a, b) => a - b).map(v => '$' + String(v).replace('.', ',')).join(', ');
+const PAL = ['#fbbf24', '#60a5fa', '#34d399', '#f472b6', '#a78bfa', '#fb923c', '#22d3ee', '#f87171', '#a3e635', '#e879f9'];
+const noPer = () => tab === 'all' || (tab === 'buyins' && bScope === 'all') || (tab === 'res' && rScope === 'all');
+const yearMode = () => (tab === 'buyins' && bScope === 'year') || (tab === 'res' && rScope === 'year');
 
 function setTab(t) {
   tab = t;
   for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.t === t);
-  $('#vDay').hidden = t !== 'day'; $('#vMonth').hidden = t !== 'month'; $('#vBuy').hidden = t !== 'buyins'; $('#vAll').hidden = t !== 'all';
-  $('#per').style.visibility = t === 'all' || (t === 'buyins' && bScope === 'all') ? 'hidden' : '';
+  $('#vDay').hidden = t !== 'day'; $('#vMonth').hidden = t !== 'month'; $('#vBuy').hidden = t !== 'buyins'; $('#vAll').hidden = t !== 'all'; $('#vRes').hidden = t !== 'res';
+  $('#per').style.visibility = noPer() ? 'hidden' : '';
   render();
 }
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
 function shiftPeriod(n) {
   if (tab === 'day') { day = addDays(day, n); syncYm(); }
-  else if (tab === 'buyins' && bScope === 'year') ym.y += n;
+  else if (yearMode()) ym.y += n;
   else { ym.m += n; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } }
   render();
 }
@@ -310,51 +357,72 @@ function openDay(s) { day = s; syncYm(); if (!editId) $('#fDate').value = s; set
 function renderKpis() {
   let list, label;
   if (tab === 'day') { list = byDate(day); label = 'за день'; }
-  else if (tab === 'all' || (tab === 'buyins' && bScope === 'all')) { list = data.entries; label = 'за всё время'; }
-  else if (tab === 'buyins' && bScope === 'year') { list = inYear(ym.y); label = 'за ' + ym.y + ' год'; }
+  else if (noPer()) { list = data.entries; label = 'за всё время'; }
+  else if (yearMode()) { list = inYear(ym.y); label = 'за ' + ym.y + ' год'; }
   else { list = inMonth(ym.y, ym.m); label = 'за ' + MON[ym.m]; }
   const s = sum(list);
   const k = (cls, t, v, sub) => `<div class="kpi ${cls}"><small>${t}</small><b class="num">${v}</b><span>${sub}</span></div>`;
+  const sg = v => (v > 0 ? '+' : '') + moneyS(v);
+  if (tab === 'res') {
+    const s = sum(rf(list)); if (rBuy.size) label += ' · бай-ины ' + buyTxt();
+    $('#kpis').innerHTML =
+      k(s.my >= 0 ? 'main' : 'neg', 'Мой результат', sg(s.my), label + ', с учётом продаж') +
+      k('', 'Без продаж', sg(s.pure), 'призовые − бай-ины') +
+      k('em', 'Призовые', moneyS(s.prize), 'из них покупателям ' + moneyS(s.toBuyers)) +
+      k('', 'Бай-ины', moneyS(s.total), 'получено от продаж ' + moneyS(s.received)) +
+      k('', 'ROI', isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—', 'турниров, без продаж') +
+      k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : ''));
+    return;
+  }
   $('#kpis').innerHTML =
     k('main', 'Получено от продаж', moneyS(s.received), label) +
     k('em', 'Заработано на коэффициенте', moneyS(s.markup), 'наценка сверх номинала') +
-    k('', 'Продано по номиналу', moneyS(s.nominal), 'из бай-инов на ' + moneyS(s.total)) +
+    k('', 'Продано по номиналу', moneyS(s.nominal), 'из бай-инов на ' + moneyS(s.sTotal)) +
     k('', 'Средний коэффициент', coefT(s.coef), 'взвешенный по проданному') +
     k('', 'Средняя доля продажи', pctT(s.pct), 'остаётся у меня ' + (isFinite(s.pct) ? pctT(100 - s.pct) : '—')) +
-    k('', 'Турниров', f0.format(s.qty), s.n === s.qty ? 'записей ' + s.n : 'записей ' + s.n + ', с повторными входами');
+    k('', 'Турниров с продажей', f0.format(s.sQty), s.qty > s.sQty ? 'и без продажи ' + (s.qty - s.sQty) : 'все с продажей');
 }
 
 /* ---------- форма ---------- */
-const F = { date: $('#fDate'), name: $('#fName'), buy: $('#fBuy'), coef: $('#fCoef'), pct: $('#fPct'), qty: $('#fQty'), note: $('#fNote') };
+const F = { date: $('#fDate'), name: $('#fName'), buy: $('#fBuy'), coef: $('#fCoef'), pct: $('#fPct'), qty: $('#fQty'), note: $('#fNote'), prize: $('#fPrize') };
 function readForm() {
-  return { date: F.date.value, name: F.name.value.trim(), buyin: num(F.buy.value), coef: num(F.coef.value), pct: num(F.pct.value),
-    qty: Math.max(1, Math.round(num(F.qty.value) || 1)), note: F.note.value.trim() };
+  const pct = num(F.pct.value) || 0, prize = num(F.prize.value);
+  return { date: F.date.value, name: F.name.value.trim(), buyin: num(F.buy.value), coef: pct > 0 ? num(F.coef.value) : 1, pct,
+    qty: Math.max(1, Math.round(num(F.qty.value) || 1)), prize: prize > 0 ? prize : 0, note: F.note.value.trim() };
 }
 function checkForm(e) {
   if (!e.date) return 'Укажите дату';
   if (!(e.buyin > 0)) return 'Введите бай-ин';
-  if (!(e.coef > 0)) return 'Введите коэффициент, например 1,2';
+  if (e.pct < 0 || e.pct > 100) return 'Процент продажи — от 0 до 100 (0 — без продажи)';
+  if (e.pct > 0 && !(e.coef > 0)) return 'Введите коэффициент, например 1,2';
   if (e.coef > 5) return 'Коэффициент больше 5 — проверьте (пишите 1,2, а не 120)';
-  if (!(e.pct > 0) || e.pct > 100) return 'Процент продажи — от 1 до 100';
   return '';
 }
 function renderCalc() {
   const e = readForm();
-  if (!(e.buyin > 0) || !(e.coef > 0) || !(e.pct > 0)) {
-    $('#calc').innerHTML = `<div class="full" style="border:0;padding:0">Введите бай-ин, коэффициент и процент — расчёт появится здесь.</div>`; return;
+  const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v)), cl = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  if (!(e.buyin > 0) || (e.pct > 0 && !(e.coef > 0))) {
+    $('#calc').innerHTML = `<div class="full" style="border:0;padding:0">Введите бай-ин, коэффициент и процент — расчёт появится здесь. Без продажи — оставьте «Продаю» пустым или 0.</div>`; return;
   }
   const c = calc(e);
-  $('#calc').innerHTML = `
+  const res = `<div><small>Призовые</small><b class="num">${money(c.prize)}</b></div>
+    <div><small>Мой результат${e.pct > 0 ? ' с учётом продажи' : ''}</small><b class="num ${cl(c.my)}">${sg(c.my)}</b></div>`;
+  if (!(e.pct > 0)) {
+    $('#calc').innerHTML = `<div><small>Без продажи — играю сам</small><b class="num">${money(c.total)}</b></div><div></div>${res}
+      <div class="full">Весь бай-ин мой${e.qty > 1 ? ' (' + e.qty + ' входа по ' + money(e.buyin) + ')' : ''}, все призовые — мои.</div>`;
+    return;
+  }
+  $('#calc').innerHTML = res + `
     <div><small>Получу от покупателей</small><b class="g num">${money(c.received)}</b></div>
     <div><small>Заработок на коэффициенте</small><b class="e num">${money(c.markup)}</b></div>
     <div><small>Продаю по номиналу</small><b class="num">${money(c.nominal)}</b></div>
     <div><small>${c.own >= 0 ? 'Вкладываю своих' : 'Остаётся сверх бай-ина'}</small><b class="num">${money(Math.abs(c.own))}</b></div>
     <div class="full">Продаю ${pctT(e.pct)} от ${money(c.total)}${e.qty > 1 ? ' (' + e.qty + ' входа по ' + money(e.buyin) + ')' : ''} по коэффициенту ${coefT(e.coef)} ·
-      1% доли стоит ${money(e.buyin * e.qty / 100 * e.coef)} · у меня остаётся ${pctT(100 - e.pct)}</div>`;
+      1% доли стоит ${money(e.buyin * e.qty / 100 * e.coef)} · у меня остаётся ${pctT(100 - e.pct)}${c.prize > 0 ? ' · покупателям из призовых ' + money(c.toBuyers) : ''}</div>`;
 }
 for (const el of Object.values(F)) el.addEventListener('input', () => { $('#fErr').textContent = ''; renderCalc(); });
 F.date.addEventListener('change', () => { if (!editId && F.date.value) { day = F.date.value; syncYm(); render(); } });
-for (const el of [F.name, F.buy, F.coef, F.pct, F.qty, F.note]) el.addEventListener('keydown', e => { if (e.key === 'Enter') $('#fSave').click(); if (e.key === 'Escape' && editId) cancelEdit(); });
+for (const el of [F.name, F.buy, F.coef, F.pct, F.qty, F.note, F.prize]) el.addEventListener('keydown', e => { if (e.key === 'Enter') $('#fSave').click(); if (e.key === 'Escape' && editId) cancelEdit(); });
 
 $('#fSave').onclick = () => {
   const e = readForm(), err = checkForm(e);
@@ -366,11 +434,12 @@ $('#fSave').onclick = () => {
     cancelEdit(true);
   } else {
     data.entries.push({ id: uid(), created: Date.now(), ...e });
-    toast('Добавлено: ' + money(e.buyin) + ' · ' + coefT(e.coef) + ' · ' + pctT(e.pct));
-    F.name.value = ''; F.note.value = ''; F.qty.value = '1';   // бай-ин, коэффициент и процент оставляем — часто те же
+    toast('Добавлено: ' + money(e.buyin) + (e.pct > 0 ? ' · ' + coefT(e.coef) + ' · ' + pctT(e.pct) : ' · без продажи'));
+    F.name.value = ''; F.note.value = ''; F.qty.value = '1'; F.prize.value = '';   // бай-ин, коэффициент и процент оставляем — часто те же
     F.buy.focus(); F.buy.select();
   }
-  data.settings.last = { buyin: e.buyin, coef: e.coef, pct: e.pct };
+  const pl = data.settings.last || {};
+  data.settings.last = sold(e) ? { buyin: e.buyin, coef: e.coef, pct: e.pct } : { buyin: e.buyin, coef: pl.coef, pct: pl.pct };
   day = e.date; syncYm();
   save(); render();
 };
@@ -378,15 +447,16 @@ function startEdit(id) {
   const e = data.entries.find(x => x.id === id); if (!e) return;
   editId = id;
   F.date.value = e.date; F.name.value = e.name || ''; F.buy.value = String(e.buyin).replace('.', ','); F.coef.value = String(e.coef).replace('.', ',');
-  F.pct.value = String(e.pct).replace('.', ','); F.qty.value = e.qty; F.note.value = e.note || '';
-  $('#fTitle').textContent = 'Изменить продажу'; $('#fSave').textContent = 'Сохранить'; $('#fCancel').hidden = false;
+  F.pct.value = e.pct > 0 ? String(e.pct).replace('.', ',') : ''; F.qty.value = e.qty; F.note.value = e.note || '';
+  F.prize.value = e.prize ? String(e.prize).replace('.', ',') : '';
+  if (!(e.pct > 0)) F.coef.value = '';
+  $('#fTitle').textContent = 'Изменить турнир'; $('#fSave').textContent = 'Сохранить'; $('#fCancel').hidden = false;
   renderCalc(); render(); F.buy.focus();
 }
 function cancelEdit(keep) {
   editId = null;
-  $('#fTitle').textContent = 'Новая продажа'; $('#fSave').textContent = 'Добавить'; $('#fCancel').hidden = true;
-  if (!keep) { F.name.value = ''; F.note.value = ''; F.qty.value = '1'; }
-  F.name.value = ''; F.note.value = ''; F.qty.value = '1';
+  $('#fTitle').textContent = 'Новый турнир'; $('#fSave').textContent = 'Добавить'; $('#fCancel').hidden = true;
+  F.name.value = ''; F.note.value = ''; F.qty.value = '1'; F.prize.value = '';
   F.date.value = day; renderCalc(); render();
 }
 $('#fCancel').onclick = () => cancelEdit();
@@ -406,35 +476,38 @@ function copyEntry(id) {
 
 /* быстрые значения из прошлых записей */
 function renderQuick() {
-  const top = (key, n) => { const c = {}; for (const e of data.entries.slice(-300)) c[e[key]] = (c[e[key]] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => +x[0]); };
+  const top = (key, n) => { const c = {}; for (const e of data.entries.slice(-300)) if (key === 'buyin' || sold(e)) c[e[key]] = (c[e[key]] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => +x[0]); };
   const bs = top('buyin', 6), cs = top('coef', 4), ps = top('pct', 4);
   $('#quick').innerHTML = !data.entries.length ? '' :
     bs.map(v => `<button data-k="buy" data-v="${v}">$${String(v).replace('.', ',')}</button>`).join('') +
     cs.map(v => `<button data-k="coef" data-v="${v}">×${coefT(v)}</button>`).join('') +
-    ps.map(v => `<button data-k="pct" data-v="${v}">${pctT(v)}</button>`).join('');
+    ps.map(v => `<button data-k="pct" data-v="${v}">${pctT(v)}</button>`).join('') + `<button class="nos" data-k="pct" data-v="">Без продажи</button>`;
   const names = [...new Set(data.entries.map(e => e.name).filter(Boolean))].slice(-200);
   $('#names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
 }
-$('#quick').onclick = e => { const b = e.target.closest('button'); if (!b) return; F[b.dataset.k].value = b.dataset.v.replace('.', ','); renderCalc(); };
+$('#quick').onclick = e => { const b = e.target.closest('button'); if (!b) return; F[b.dataset.k].value = b.dataset.v.replace('.', ','); if (b.classList.contains('nos')) F.coef.value = ''; renderCalc(); };
 F.name.addEventListener('change', () => {   // знакомый турнир — подставить его бай-ин
   const last = [...data.entries].reverse().find(e => e.name && e.name === F.name.value.trim());
   if (last && !F.buy.value) { F.buy.value = String(last.buyin).replace('.', ','); renderCalc(); }
 });
 
 /* ---------- таблица записей ---------- */
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v));
 function entryRows(list, withDate) {
   if (!list.length) return '';
-  const rows = list.map(e => {
+  const rows = list.map((e, i) => {
     const c = calc(e);
     return `<tr class="${editId === e.id ? 'edit' : ''}" data-id="${e.id}">
-      <td><div class="tn">${e.name ? esc(e.name) : '<span class="m">Турнир</span>'}${withDate ? '' : ''}<small>${withDate ? fmtShort(e.date) + ' · ' : ''}${e.qty > 1 ? e.qty + ' входа · ' : ''}${esc(e.note || '')}</small></div></td>
-      <td>${money(e.buyin)}</td><td><span class="badge">×${coefT(e.coef)}</span></td><td>${pctT(e.pct)}</td>
-      <td>${money(c.nominal)}</td><td class="g">${money(c.received)}</td><td class="e">${money(c.markup)}</td>
+      <td class="m">${i + 1}</td>
+      <td>${money(e.buyin)}</td>${sold(e) ? `<td><span class="badge">×${coefT(e.coef)}</span></td><td>${pctT(e.pct)}</td><td class="g">${money(c.received)}</td><td class="e">${money(c.markup)}</td>`
+        : `<td colspan="4" style="text-align:center"><span class="badge e">без продажи</span></td>`}
+      <td>${c.prize ? money(c.prize) : '<span class="m">—</span>'}</td><td class="${c.my > 0 ? 'pos' : c.my < 0 ? 'neg' : ''}">${sgn(c.my)}</td>
       <td><span class="act"><button data-a="ed" title="Изменить"><svg class="i"><use href="#i-ed"/></svg></button><button data-a="cp" title="Повторить в этот день"><svg class="i"><use href="#i-cp"/></svg></button><button data-a="del" class="del" title="Удалить"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>`;
   }).join('');
   const s = sum(list);
-  return `<table><thead><tr><th>Турнир</th><th>Бай-ин</th><th>Коэф.</th><th>Продал</th><th>Номинал</th><th>Получено</th><th>Наценка</th><th></th></tr></thead>
-    <tbody>${rows}</tbody><tfoot><tr><td>Итого</td><td>${money(s.total)}</td><td><span class="badge">×${coefT(s.coef)}</span></td><td>${pctT(s.pct)}</td><td>${money(s.nominal)}</td><td class="g">${money(s.received)}</td><td class="e">${money(s.markup)}</td><td></td></tr></tfoot></table>`;
+  return `<table><thead><tr><th>№</th><th>Бай-ин</th><th>Коэф.</th><th>Продал</th><th>Получено</th><th>Наценка</th><th>Призовые</th><th>Мой результат</th><th></th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>Итого</td><td>${money(s.total)}</td><td>${s.nominal ? `<span class="badge">×${coefT(s.coef)}</span>` : ''}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="g">${money(s.received)}</td><td class="e">${money(s.markup)}</td>
+    <td>${money(s.prize)}</td><td class="${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.act button'); if (!b) return;
@@ -448,7 +521,7 @@ function renderDay() {
   const list = byDate(day);
   $('#dTitle').textContent = (day === today() ? 'Сегодня, ' : day === addDays(today(), -1) ? 'Вчера, ' : '') + fmtDay(day);
   $('#dCount').textContent = list.length ? 'записей: ' + list.length : '';
-  $('#dList').innerHTML = entryRows(list) || `<div class="empty"><b>В этот день продаж нет</b>Заполните форму слева и нажмите «Добавить» (или Enter).</div>`;
+  $('#dList').innerHTML = entryRows(list) || `<div class="empty"><b>В этот день турниров нет</b>Заполните форму слева и нажмите «Добавить» (или Enter).</div>`;
   const days = []; for (let i = 13; i >= 0; i--) days.push(addDays(day, -i));
   $('#dChart').innerHTML = barChart(days.map(s => { const x = sum(byDate(s)); const d = parseD(s); return { key: s, label: d.getDate() + '', a: x.received, b: x.markup, tip: fmtDay(s) + '<br>Получено ' + money(x.received) + '<br>Наценка ' + money(x.markup) + '<br>Турниров ' + x.qty }; }), 200);
 }
@@ -495,12 +568,12 @@ function renderMonth() {
   for (let d = 1; d <= dim; d++) {
     const s = sums[d - 1], k = ym.y + '-' + pad(ym.m + 1) + '-' + pad(d);
     h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''}" data-day="${k}" style="--h:${max ? (s.received / max).toFixed(3) : 0}"><span class="d">${d}</span>
-      ${s.n ? `<div class="v"><b class="num">${moneyS(s.received)}</b><span class="num">+${moneyS(s.markup)}</span><small>${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</small></div>` : ''}</div>`;
+      ${s.n ? `<div class="v"><b class="num">${moneyS(s.received)}</b><span class="num">+${moneyS(s.markup)}</span><small>${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</small>${s.prize || s.my ? `<span class="r ${s.my >= 0 ? 'pos' : 'neg'}">итог ${s.my >= 0 ? '+' : '−'}${moneyS(Math.abs(s.my))}</span>` : ''}</div>` : ''}</div>`;
   }
   $('#cal').innerHTML = h;
   $('#mChart').innerHTML = barChart(sums.map((s, i) => ({ key: ym.y + '-' + pad(ym.m + 1) + '-' + pad(i + 1), label: (i + 1) % 2 ? i + 1 : '', a: s.received, b: s.markup,
     tip: (i + 1) + ' ' + MONg[ym.m] + '<br>Получено ' + money(s.received) + '<br>Наценка ' + money(s.markup) + '<br>Турниров ' + s.qty })), 300, 620);
-  $('#mBuy').innerHTML = groupTable(inMonth(ym.y, ym.m), 'buyin', true);
+  $('#mBuy').innerHTML = groupTable(inMonth(ym.y, ym.m).filter(sold), 'buyin', true);
 }
 $('#cal').onclick = e => { const c = e.target.closest('[data-day]'); if (c) openDay(c.dataset.day); };
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
@@ -531,7 +604,7 @@ function groupTable(list, key, compact, openKey) {
     <tbody>${body}</tbody><tfoot><tr><td>Итого</td><td>${all.qty}</td>${key === 'buyin' ? `<td><span class="badge">×${coefT(all.coef)}</span></td>` : ''}<td>${pctT(all.pct)}</td><td>${money(all.total)}</td><td>${money(all.nominal)}</td>
     <td class="g">${money(all.received)}</td><td class="e">${money(all.markup)}</td><td>100%</td><td></td></tr></tfoot></table>`;
 }
-function scopeList() { return bScope === 'all' ? data.entries : bScope === 'year' ? inYear(ym.y) : inMonth(ym.y, ym.m); }
+function scopeList() { return (bScope === 'all' ? data.entries : bScope === 'year' ? inYear(ym.y) : inMonth(ym.y, ym.m)).filter(sold); }
 function renderBuy() {
   for (const b of $('#bScope').children) b.classList.toggle('on', b.dataset.s === bScope);
   const l = scopeList();
@@ -540,6 +613,137 @@ function renderBuy() {
 }
 $('#bScope').onclick = e => { const b = e.target.closest('button'); if (b) { bScope = b.dataset.s; setTab('buyins'); } };
 $('#bTable').onclick = e => { const r = e.target.closest('tr[data-b]'); if (r) { openBuy = openBuy === +r.dataset.b ? null : +r.dataset.b; renderBuy(); } };
+
+/* ---------- результаты нарастающим итогом ---------- */
+function renderRes() {
+  for (const b of $('#rScope').children) b.classList.toggle('on', b.dataset.s === rScope);
+  const t = today();
+  let days = [];                                  // дни графика по порядку
+  if (rScope === 'month') {
+    const dim = new Date(ym.y, ym.m + 1, 0).getDate();
+    for (let d = 1; d <= dim; d++) days.push(ym.y + '-' + pad(ym.m + 1) + '-' + pad(d));
+  } else {
+    const list = rf(rScope === 'year' ? inYear(ym.y) : data.entries);
+    let a, b;
+    if (rScope === 'year') { a = ym.y + '-01-01'; b = ym.y + '-12-31'; }
+    else { const ds = list.map(e => e.date).sort(); a = ds[0]; b = ds[ds.length - 1]; }
+    if (a) for (let s = a; s <= b; s = addDays(s, 1)) days.push(s);
+  }
+  const last = rScope === 'all' ? days[days.length - 1] : (days.length && days[0] <= t && t <= days[days.length - 1] ? t : days[days.length - 1]);
+  const pts = []; let c1 = 0, c2 = 0;
+  for (const d of days) {
+    if (d > last) break;
+    const s = sum(rf(byDate(d))); c1 += s.my; c2 += s.pure;
+    const dt = parseD(d);
+    const label = rScope === 'month' ? ((dt.getDate() % 2) ? String(dt.getDate()) : '') : dt.getDate() === 1 ? MON[dt.getMonth()].slice(0, 3) + (rScope === 'all' && dt.getMonth() === 0 ? ' ' + dt.getFullYear() : '') : '';
+    pts.push({ key: d, label, v1: c1, v2: c2, tip: fmtDay(d) + (s.n ? '<br>Турниров ' + s.qty + ' · за день ' + sgn(s.my) : '') + '<br><b>Мой результат: ' + sgn(c1) + '</b><br>Без продаж: ' + sgn(c2) });
+  }
+  $('#rTitle').textContent = 'Результаты нарастающим итогом — ' + (rScope === 'month' ? MON[ym.m] + ' ' + ym.y : rScope === 'year' ? ym.y + ' год' : 'всё время');
+  renderBuyChips();
+  const per = rScope === 'month' ? inMonth(ym.y, ym.m) : rScope === 'year' ? inYear(ym.y) : data.entries;
+  if (rMode === 'split' && pts.length) {      // отдельная линия на каждый бай-ин (выбранные, иначе — 8 самых частых)
+    const cnt = new Map(); for (const e of per) cnt.set(e.buyin, (cnt.get(e.buyin) || 0) + e.qty);
+    const bs = (rBuy.size ? [...rBuy].filter(b => cnt.has(b)) : [...cnt.keys()].sort((a, b) => cnt.get(b) - cnt.get(a)).slice(0, 8)).sort((a, b) => a - b);
+    const series = bs.map((b, i) => { let c = 0; return { name: '$' + String(b).replace('.', ','), color: PAL[i % PAL.length],
+      vals: pts.map(p => (c += sum(byDate(p.key).filter(e => e.buyin === b)).my)) }; });
+    pts.forEach((p, i) => { p.tip = fmtDay(p.key) + series.map(sr => '<br><span class="sw" style="background:' + sr.color + '"></span>' + sr.name + ': ' + sgn(sr.vals[i])).join(''); });
+    $('#rChart').innerHTML = series.length ? multiLine(pts, series, 340) : '<div class="empty"><b>Нет турниров с выбранными бай-инами</b></div>';
+  } else $('#rChart').innerHTML = data.entries.length && pts.length ? lineChart(pts, 340) : `<div class="empty"><b>Нет турниров за этот период</b>Внесите турниры с бай-ином и призовыми на вкладке «День».</div>`;
+  // таблица: месяц — по дням, год и всё время — по месяцам
+  const groups = new Map();
+  renderBuyTbl(per);
+  const src = rf(per);
+  for (const e of src) { const k = rScope === 'month' ? e.date : e.date.slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const keys = [...groups.keys()].sort();
+  $('#rTblTitle').textContent = rScope === 'month' ? 'По дням' : 'По месяцам';
+  if (!keys.length) { $('#rTable').innerHTML = `<div class="empty"><b>Пока пусто</b></div>`; return; }
+  let acc = 0;
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  const rows = keys.map(k => {
+    const s = sum(groups.get(k)); acc += s.my;
+    const name = rScope === 'month' ? fmtShort(k) + ', ' + WD[parseD(k).getDay()] : MON[+k.slice(5) - 1][0].toUpperCase() + MON[+k.slice(5) - 1].slice(1) + ' ' + k.slice(0, 4);
+    return `<tr class="click" data-k="${k}"><td>${name}</td><td>${s.qty}</td><td>${s.itm}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td class="g">${money(s.received)}</td><td>${money(s.toBuyers)}</td>
+      <td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="${cls(s.my)}"><b>${sgn(s.my)}</b></td><td class="${cls(acc)}">${sgn(acc)}</td></tr>`;
+  }).join('');
+  const s = sum(src);
+  $('#rTable').innerHTML = `<p class="hint">Нажмите на строку — откроется ${rScope === 'month' ? 'этот день' : 'календарь месяца'}.</p><table><thead><tr><th>${rScope === 'month' ? 'День' : 'Месяц'}</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>От продаж</th><th>Покупателям</th><th>Без продаж</th><th>Мой результат</th><th>Нарастающим</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>Итого</td><td>${s.qty}</td><td>${s.itm}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td class="g">${money(s.received)}</td><td>${money(s.toBuyers)}</td><td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="${cls(s.my)}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
+}
+/* фильтр бай-инов */
+function renderBuyChips() {
+  const all = [...new Set(data.entries.map(e => e.buyin))].sort((a, b) => a - b);
+  $('#rBuys').innerHTML = `<button class="all ${rBuy.size ? '' : 'on'}" data-b="">Все</button>` +
+    all.map(b => `<button class="${rBuy.has(b) ? 'on' : ''}" data-b="${b}">$${String(b).replace('.', ',')}</button>`).join('');
+  for (const b of $('#rMode').children) b.classList.toggle('on', b.dataset.m === rMode);
+}
+const toggleBuy = b => { if (b === '') rBuy.clear(); else { b = +b; rBuy.has(b) ? rBuy.delete(b) : rBuy.add(b); } render(); };
+$('#rBuys').onclick = e => { const b = e.target.closest('button'); if (b) toggleBuy(b.dataset.b); };
+$('#rMode').onclick = e => { const b = e.target.closest('button'); if (b) { rMode = b.dataset.m; render(); } };
+function renderBuyTbl(list) {
+  if (!list.length) { $('#rBuyTbl').innerHTML = '<div class="empty"><b>Нет турниров за этот период</b></div>'; return; }
+  const g = new Map(); for (const e of list) { if (!g.has(e.buyin)) g.set(e.buyin, []); g.get(e.buyin).push(e); }
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  const rows = [...g.keys()].sort((a, b) => a - b).map(b => {
+    const s = sum(g.get(b));
+    return `<tr class="click ${rBuy.has(b) ? 'sel' : ''}" data-b="${b}"><td><b>${money(b)}</b></td><td>${s.qty}</td><td>${s.itm}</td><td>${s.qty ? pctT(s.itm / s.qty * 100) : '—'}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td>
+      <td class="${cls(s.roi)}">${isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—'}</td><td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="g">${money(s.received)}</td><td class="${cls(s.my)}"><b>${sgn(s.my)}</b></td></tr>`;
+  }).join('');
+  const s = sum(list);
+  $('#rBuyTbl').innerHTML = `<table><thead><tr><th>Бай-ин</th><th>Турниров</th><th>В призах</th><th>ITM</th><th>Бай-ины</th><th>Призовые</th><th>ROI</th><th>Без продаж</th><th>От продаж</th><th>Мой результат</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Все бай-ины</td><td>${s.qty}</td><td>${s.itm}</td><td>${s.qty ? pctT(s.itm / s.qty * 100) : '—'}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td class="${cls(s.roi)}">${isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—'}</td>
+    <td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="g">${money(s.received)}</td><td class="${cls(s.my)}">${sgn(s.my)}</td></tr></tfoot></table>`;
+}
+$('#rBuyTbl').onclick = e => { const tr = e.target.closest('tr[data-b]'); if (tr) toggleBuy(tr.dataset.b); };
+
+/* несколько линий нарастающим итогом (по бай-инам) */
+function multiLine(pts, series, H = 320, W = 1000) {
+  const pl = 64, pr = 12, pb = 26, pt = 14, all = series.flatMap(sr => sr.vals);
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all); if (hi - lo < 1) hi = lo + 1;
+  const step = niceStep(hi - lo); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const y = v => pt + (H - pt - pb) * (hi - v) / (hi - lo), n = pts.length, x = i => pl + (n === 1 ? (W - pl - pr) / 2 : (W - pl - pr) * i / (n - 1));
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end">${(v > 0 ? '+' : '') + moneyS(v)}</text>`;
+  g += `<line class="zero" x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}"/>`;
+  for (const sr of series) {
+    g += `<path d="${sr.vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ')}" fill="none" stroke="${sr.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    g += `<circle cx="${x(n - 1)}" cy="${y(sr.vals[n - 1])}" r="3.8" fill="${sr.color}"/>`;
+  }
+  const cw = (W - pl - pr) / Math.max(1, n - 1);
+  pts.forEach((p, i) => {
+    if (p.label) g += `<text x="${x(i)}" y="${H - 7}" text-anchor="middle">${p.label}</text>`;
+    g += `<rect class="hov" x="${x(i) - cw / 2}" y="${pt}" width="${cw}" height="${H - pt - pb}" data-k="${p.key}" data-tip="${esc(p.tip)}"/>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend" style="flex-wrap:wrap">${series.map(sr => `<span><i style="background:${sr.color}"></i>${sr.name}: <b class="${sr.vals[n - 1] >= 0 ? 'pos' : 'neg'}">${sgn(sr.vals[n - 1])}</b></span>`).join('')}</div>`;
+}
+
+$('#rScope').onclick = e => { const b = e.target.closest('button'); if (b) { rScope = b.dataset.s; setTab('res'); } };
+$('#rTable').onclick = e => { const r = e.target.closest('tr[data-k]'); if (!r) return; const k = r.dataset.k;
+  if (k.length === 10) openDay(k); else { ym = { y: +k.slice(0, 4), m: +k.slice(5) - 1 }; rScope = 'month'; setTab('res'); } };
+
+/* линейный график нарастающим итогом: v1 — мой результат, v2 — без продаж */
+function lineChart(pts, H = 320, W = 1000) {
+  const pl = 64, pr = 12, pb = 26, pt = 14;
+  let lo = Math.min(0, ...pts.map(p => Math.min(p.v1, p.v2))), hi = Math.max(0, ...pts.map(p => Math.max(p.v1, p.v2)));
+  if (hi - lo < 1) hi = lo + 1;
+  const step = niceStep(hi - lo); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const y = v => pt + (H - pt - pb) * (hi - v) / (hi - lo);
+  const n = pts.length, x = i => pl + (n === 1 ? (W - pl - pr) / 2 : (W - pl - pr) * i / (n - 1));
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end">${(v > 0 ? '+' : '') + moneyS(v)}</text>`;
+  g += `<line class="zero" x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}"/>`;
+  const path = k => pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[k]).toFixed(1)).join(' ');
+  g += `<path d="${path('v1')} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z" fill="url(#gArea)"/>`;
+  g += `<path class="ln2" d="${path('v2')}"/><path class="ln1" d="${path('v1')}"/>`;
+  const lp = pts[n - 1];
+  g += `<circle cx="${x(n - 1)}" cy="${y(lp.v1)}" r="4.5" fill="#fbbf24"/><circle cx="${x(n - 1)}" cy="${y(lp.v2)}" r="3.5" fill="#60a5fa"/>`;
+  const cw = (W - pl - pr) / Math.max(1, n - 1);
+  pts.forEach((p, i) => {
+    if (p.label) g += `<text x="${x(i)}" y="${H - 7}" text-anchor="middle">${p.label}</text>`;
+    g += `<rect class="hov" x="${x(i) - cw / 2}" y="${pt}" width="${cw}" height="${H - pt - pb}" data-k="${p.key}" data-tip="${esc(p.tip)}"/>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg>
+    <div class="legend"><span><i style="background:#fbbf24"></i>Мой результат (с учётом продаж): <b class="${lp.v1 >= 0 ? 'pos' : 'neg'}">${sgn(lp.v1)}</b></span><span><i style="background:#60a5fa"></i>Без продаж: <b class="${lp.v2 >= 0 ? 'pos' : 'neg'}">${sgn(lp.v2)}</b></span></div>`;
+}
 
 /* ---------- всё время ---------- */
 function renderAll() {
@@ -569,10 +773,10 @@ $('#aTable').onclick = e => { const r = e.target.closest('tr[data-m]'); if (r) {
 $('#csv').onclick = async () => {
   if (!data.entries.length) return toast('Пока нечего выгружать');
   const n = v => String(Math.round(v * 100) / 100).replace('.', ',');
-  const lines = [['Дата', 'Турнир', 'Бай-ин', 'Входов', 'Коэффициент', 'Продано %', 'Номинал', 'Получено', 'Наценка', 'Заметка'].join(';')];
+  const lines = [['Дата', 'Турнир', 'Бай-ин', 'Входов', 'Коэффициент', 'Продано %', 'Номинал', 'Получено', 'Наценка', 'Призовые', 'Мой результат', 'Без продаж', 'Заметка'].join(';')];
   for (const e of [...data.entries].sort((a, b) => a.date.localeCompare(b.date))) {
     const c = calc(e);
-    lines.push([e.date, '"' + (e.name || '').replace(/"/g, '""') + '"', n(e.buyin), e.qty, String(e.coef).replace('.', ','), n(e.pct), n(c.nominal), n(c.received), n(c.markup), '"' + (e.note || '').replace(/"/g, '""') + '"'].join(';'));
+    lines.push([e.date, '"' + (e.name || '').replace(/"/g, '""') + '"', n(e.buyin), e.qty, sold(e) ? String(e.coef).replace('.', ',') : '', n(e.pct), n(c.nominal), n(c.received), n(c.markup), n(c.prize), n(c.my), n(c.pure), '"' + (e.note || '').replace(/"/g, '""') + '"'].join(';'));
   }
   const p = await api.exportCsv(lines.join('\r\n'), 'Продажа долей ' + today() + '.csv');
   if (p) toast('Сохранено: ' + p);
@@ -586,10 +790,10 @@ function toast(text, onUndo) {
 }
 function render() {
   $('#pLabel').textContent = tab === 'day' ? fmtShort(day) + ' ' + parseD(day).getFullYear()
-    : tab === 'buyins' && bScope === 'year' ? ym.y + ' год' : MON[ym.m][0].toUpperCase() + MON[ym.m].slice(1) + ' ' + ym.y;
-  $('#per').style.visibility = tab === 'all' || (tab === 'buyins' && bScope === 'all') ? 'hidden' : '';
+    : yearMode() ? ym.y + ' год' : MON[ym.m][0].toUpperCase() + MON[ym.m].slice(1) + ' ' + ym.y;
+  $('#per').style.visibility = noPer() ? 'hidden' : '';
   renderKpis(); renderQuick();
-  if (tab === 'day') renderDay(); else if (tab === 'month') renderMonth(); else if (tab === 'buyins') renderBuy(); else renderAll();
+  if (tab === 'day') renderDay(); else if (tab === 'month') renderMonth(); else if (tab === 'buyins') renderBuy(); else if (tab === 'res') renderRes(); else renderAll();
 }
 document.addEventListener('keydown', e => {
   if (e.target.closest('input')) return;
@@ -601,7 +805,7 @@ document.addEventListener('keydown', e => {
   data.settings ||= {};
   F.date.value = day;
   const l = data.settings.last;
-  if (l) { F.buy.value = String(l.buyin).replace('.', ','); F.coef.value = String(l.coef).replace('.', ','); F.pct.value = String(l.pct).replace('.', ','); }
+  if (l) { F.buy.value = String(l.buyin).replace('.', ','); if (l.pct > 0) { F.coef.value = String(l.coef).replace('.', ','); F.pct.value = String(l.pct).replace('.', ','); } }
   renderCalc(); render(); F.buy.focus();
 })();
 </script>
