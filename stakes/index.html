@@ -182,6 +182,17 @@
   .dhead h3 { margin:0; margin-right:auto; }
   .drange { display:flex; align-items:center; gap:8px; }
   .drange .in { width:150px; } .drange input { padding:7px 10px; font-size:13.5px; }
+  .tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin:14px 0 4px; }
+  .tile { background:linear-gradient(170deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:3px; }
+  .tile .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(251,191,36,.12); color:var(--gold); margin-bottom:6px; }
+  .tile .ic svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .tile small { color:var(--mute); font-size:11.5px; font-weight:650; text-transform:uppercase; letter-spacing:.07em; }
+  .tile b { font-size:24px; font-weight:750; letter-spacing:-.02em; }
+  .tile span { color:var(--mute); font-size:12px; }
+  .tile.pos b { color:var(--em); } .tile.neg b { color:var(--red); }
+  .wrin { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 4px; }
+  .wrin .in { width:200px; } .wrin input { padding:8px 11px; font-size:14px; } .wrin .in em { right:11px; left:auto; font-size:12px; }
+  .card.sm #smRooms table { margin-top:10px; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
   .toast.on { opacity:1; transform:translateX(-50%); }
@@ -253,6 +264,20 @@
       <div class="btns"><button class="btn" id="fSave">Добавить</button><button class="gh" id="fCancel" hidden>Отмена</button></div>
     </div>
     <div class="list">
+      <div class="card sm">
+        <div class="dhead"><h3>Сводка</h3><span class="m" id="smLabel"></span><div class="sp"></div>
+          <div class="seg" id="smMode"><button data-m="day" class="on">День</button><button data-m="month">Месяц</button><button data-m="year">Год</button><button data-m="range">Интервал</button></div>
+          <div class="drange" id="smRange" hidden><div class="in"><input type="date" id="smFrom"></div><span class="m">—</span><div class="in"><input type="date" id="smTo"></div></div>
+        </div>
+        <div class="tiles" id="smTiles"></div>
+        <div class="wrin" id="smWr">
+          <span class="m">Винрейт за этот день, вношу сам:</span>
+          <div class="in"><input id="wrBb" inputmode="decimal" placeholder="EV bb/100"><em>bb/100</em></div>
+          <div class="in"><input id="wrHands" inputmode="numeric" placeholder="рук — можно не вводить"><em>рук</em></div>
+          <span class="m" id="wrNote"></span>
+        </div>
+        <div id="smRooms"></div>
+      </div>
       <div class="card">
         <div class="dhead"><button class="ib" id="dPrev" title="Предыдущий день"><svg class="i"><use href="#i-l"/></svg></button>
           <h3 id="dTitle"></h3><button class="ib" id="dNext" title="Следующий день"><svg class="i"><use href="#i-r"/></svg></button><div class="sp"></div><span class="m" id="dCount"></span></div>
@@ -679,8 +704,77 @@ function renderDay() {
   $('#dTitle').textContent = (day === today() ? 'Сегодня, ' : day === addDays(today(), -1) ? 'Вчера, ' : '') + fmtDay(day);
   $('#dCount').textContent = list.length ? 'записей: ' + list.length : '';
   $('#dList').innerHTML = entryRows(list) || `<div class="empty"><b>В этот день турниров нет</b>Заполните форму слева и нажмите «Добавить» (или Enter).</div>`;
-  renderDayChart();
+  renderDayChart(); renderSum();
 }
+/* сводка: ABI, турниров, профит, ROI, винрейт (EV bb/100 вношу сам) — за день, месяц, год или интервал */
+let smMode = 'day', smFrom = null, smTo = null;
+const IC = {
+  abi: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2M3 9h15"/></svg>',
+  trn: '<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/></svg>',
+  prf: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M12 9.5v8M14.3 11.2c-.4-.8-1.2-1.2-2.3-1.2-1.4 0-2.3.7-2.3 1.7 0 2.4 4.7 1.3 4.7 3.6 0 1-1 1.7-2.4 1.7-1.2 0-2.1-.5-2.5-1.3"/></svg>',
+  roi: '<svg viewBox="0 0 24 24"><path d="M12 2.8l2.2 1.6 2.7-.1.8 2.6 2.2 1.6-.9 2.5.9 2.5-2.2 1.6-.8 2.6-2.7-.1L12 21.2l-2.2-1.6-2.7.1-.8-2.6-2.2-1.6.9-2.5-.9-2.5 2.2-1.6.8-2.6 2.7.1z"/><path d="M9.3 14.7l5.4-5.4"/><circle cx="9.6" cy="9.6" r=".9"/><circle cx="14.4" cy="14.4" r=".9"/></svg>',
+  wr: '<svg viewBox="0 0 24 24"><path d="M4 3v17h17"/><path d="M7 16c2.5 0 3.5-1 4.5-4S14 6 19 6"/></svg>',
+};
+function smPeriod() {
+  if (smMode === 'day') return [day, day, fmtDay(day)];
+  const d = parseD(day), y = d.getFullYear(), m = d.getMonth();
+  if (smMode === 'month') return [y + '-' + pad(m + 1) + '-01', y + '-' + pad(m + 1) + '-' + pad(new Date(y, m + 1, 0).getDate()), MON[m] + ' ' + y];
+  if (smMode === 'year') return [y + '-01-01', y + '-12-31', y + ' год'];
+  if (!smFrom) { smTo = day; smFrom = y + '-' + pad(m + 1) + '-01'; }
+  if (smFrom > smTo) [smFrom, smTo] = [smTo, smFrom];
+  return [smFrom, smTo, fmtShort(smFrom) + ' ' + parseD(smFrom).getFullYear() + ' — ' + fmtShort(smTo) + ' ' + parseD(smTo).getFullYear()];
+}
+/* винрейт за период: если у всех дней есть число рук — средний по рукам, иначе — средний по дням */
+function wrOf(a, b) {
+  const w = Object.entries(data.wr || {}).filter(([d, v]) => d >= a && d <= b && isFinite(v.bb)).map(([, v]) => v);
+  if (!w.length) return null;
+  const allH = w.every(v => v.hands > 0), hands = w.reduce((t, v) => t + (v.hands || 0), 0);
+  const bb = allH ? w.reduce((t, v) => t + v.bb * v.hands, 0) / hands : w.reduce((t, v) => t + v.bb, 0) / w.length;
+  return { bb, days: w.length, hands, allH };
+}
+const bbT = v => (v > 0 ? '+' : v < 0 ? '−' : '') + f2.format(Math.abs(v)).replace(/,00$/, '');
+const roiT = v => isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + pctT(Math.abs(v)) : '—';
+function renderSum() {
+  for (const b of $('#smMode').children) b.classList.toggle('on', b.dataset.m === smMode);
+  const [a, b, label] = smPeriod();
+  $('#smRange').hidden = smMode !== 'range';
+  if (smMode === 'range') { $('#smFrom').value = a; $('#smTo').value = b; }
+  $('#smLabel').textContent = label + (gRoom.size ? ' · ' + [...gRoom].map(id => roomById(id).name).join(', ') : '');
+  const list = E().filter(e => e.date >= a && e.date <= b), s0 = sum(list), w = wrOf(a, b);
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  const t = (ic, name, val, sub, c = '') => `<div class="tile ${c}"><div class="ic">${IC[ic]}</div><small>${name}</small><b>${val}</b><span>${sub}</span></div>`;
+  $('#smTiles').innerHTML =
+    t('abi', 'ABI', list.length ? money(s0.avgBuy) : '—', 'средний бай-ин') +
+    t('trn', 'Турниров', s0.qty, list.length ? 'в призах ' + s0.itm + ' · ITM ' + pctT(s0.itm / s0.qty * 100) : 'нет турниров') +
+    t('prf', 'Профит', list.length ? sgn(s0.my) : '—', list.length ? 'с учётом продаж · без продаж ' + sgn(s0.pure) : 'с учётом продаж', list.length ? cls(s0.my) : '') +
+    t('roi', 'ROI', list.length ? roiT(s0.myRoi) : '—', list.length ? 'мой · без продаж ' + roiT(s0.roi) : 'мой ROI', list.length ? cls(s0.myRoi) : '') +
+    t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (smMode === 'day' ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '');
+  /* ввод винрейта — только в режиме «День» */
+  $('#smWr').hidden = smMode !== 'day';
+  if (smMode === 'day' && document.activeElement !== $('#wrBb') && document.activeElement !== $('#wrHands')) {
+    const v = (data.wr || {})[day];
+    $('#wrBb').value = v && isFinite(v.bb) ? String(v.bb).replace('.', ',') : ''; $('#wrHands').value = v && v.hands ? String(v.hands) : '';
+  }
+  $('#wrNote').textContent = smMode === 'day' ? 'общий за день, по всем румам' : '';
+  /* по румам */
+  if (!list.length) { $('#smRooms').innerHTML = ''; return; }
+  const g = new Map(); for (const e of list) { const k = roomOf(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  const rows = [...g.keys()].sort((x, y) => sum(g.get(y)).qty - sum(g.get(x)).qty).map(k => { const q = sum(g.get(k));
+    return `<tr><td>${roomDot(k)}</td><td>${money(q.avgBuy)}</td><td>${q.qty}</td><td>${q.itm}</td><td>${money(q.total)}</td><td>${money(q.prize)}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td><td class="${cls(q.myRoi)}">${roiT(q.myRoi)}</td><td class="${cls(q.pure)}">${sgn(q.pure)}</td><td class="${cls(q.roi)}">${roiT(q.roi)}</td></tr>`; }).join('');
+  $('#smRooms').innerHTML = `<table><thead><tr><th>Рум</th><th>ABI</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>Профит</th><th>ROI</th><th>Профит без продаж</th><th>ROI без продаж</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Все</td><td>${money(s0.avgBuy)}</td><td>${s0.qty}</td><td>${s0.itm}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td><td class="${cls(s0.pure)}">${sgn(s0.pure)}</td><td class="${cls(s0.roi)}">${roiT(s0.roi)}</td></tr></tfoot></table>`;
+}
+$('#smMode').onclick = e => { const b = e.target.closest('button'); if (b) { smMode = b.dataset.m; renderSum(); } };
+$('#smFrom').onchange = () => { if ($('#smFrom').value) { smFrom = $('#smFrom').value; renderSum(); } };
+$('#smTo').onchange = () => { if ($('#smTo').value) { smTo = $('#smTo').value; renderSum(); } };
+const wrSave = () => {
+  const bb = num($('#wrBb').value.replace('−', '-')), h = Math.round(num($('#wrHands').value.replace(/\s/g, '')));
+  data.wr ||= {};
+  if (isFinite(bb)) data.wr[day] = { bb, ...(h > 0 ? { hands: h } : {}) }; else delete data.wr[day];
+  save(); renderSum();
+};
+$('#wrBb').addEventListener('input', wrSave); $('#wrHands').addEventListener('input', wrSave);
+
 /* график под списком дня: мой результат нарастающим итогом — всего и по каждому руму; за день (по турнирам) или за интервал (по дням) */
 let dcMode = 'day', dcFrom = null, dcTo = null;
 function renderDayChart() {
@@ -1003,7 +1097,7 @@ document.addEventListener('keydown', e => {
 
 (async () => {
   data = await api.load();
-  data.settings ||= {};
+  data.settings ||= {}; data.wr ||= {};
   F.date.value = day;
   fRoom = data.settings.room || 'ps';
   fCur = ((data.settings.byRoom || {})[fRoom] || {}).cur || roomById(fRoom).cur;

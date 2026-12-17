@@ -49,6 +49,13 @@ const JS = {
   DRANGE: `(dcMode = 'range', renderDayChart(), 1)`,
   DCH: `(document.getElementById('dChart').scrollIntoView({ block: 'end' }), 1)`,
   DCHR: `(dcMode = 'range', renderDayChart(), document.getElementById('dChart').scrollIntoView({ block: 'end' }), 1)`,
+  WR: `(async () => { const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
+    put('wrBb', '−12,5'); put('wrHands', '2000'); day = addDays(today(), -1); render(); put('wrBb', '30'); put('wrHands', '6000'); day = addDays(today(), -2); render(); put('wrBb', '5');
+    day = today(); render(); const dayT = document.getElementById('smTiles').innerText.replace(/\\n/g, ' | ');
+    smMode = 'month'; renderSum(); const monT = document.getElementById('smTiles').innerText.replace(/\\n/g, ' | ');
+    const s = sum(inMonth(ym.y, ym.m)); await flushAll();
+    return { день: dayT, месяц: monT, сверка_ABI: (s.total / s.qty).toFixed(2), сверка_профит: s.my.toFixed(2), wr: data.wr }; })()`,
+  SM: `(smMode = 'month', render(), 1)`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
