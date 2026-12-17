@@ -299,7 +299,7 @@
       <div class="card sm">
         <div class="dhead"><h3>Сводка</h3><span class="m" id="smLabel"></span><div class="sp"></div>
           <div class="seg" id="smMode"><button data-m="day" class="on">День</button><button data-m="month">Месяц</button><button data-m="year">Год</button><button data-m="range">Интервал</button></div>
-          <div class="drange" id="smRange" hidden><div class="in"><input type="date" id="smFrom"></div><span class="m">—</span><div class="in"><input type="date" id="smTo"></div></div>
+          <div class="drange" id="smRange" hidden><div class="in"><input type="date" id="smFrom"></div><span class="m">—</span><div class="in"><input type="date" id="smTo"></div><button class="gh" id="smReset" type="button" title="Убрать интервал — снова этот день">Сбросить</button></div>
         </div>
         <div class="tiles" id="smTiles"></div><div class="tiles t4" id="smTiles2"></div>
         <div id="smRooms"></div>
@@ -344,7 +344,7 @@
   <section id="vRes" hidden style="display:flex;flex-direction:column;gap:20px">
     <div class="card">
       <div class="dhead"><h3 id="rTitle">Результаты</h3><div class="sp"></div>
-        <div class="drange" id="rRange" hidden><div class="in"><input type="date" id="rFrom"></div><span class="m">—</span><div class="in"><input type="date" id="rTo"></div></div><div class="seg" id="rScope"><button data-s="month">Месяц</button><button data-s="year">Год</button><button data-s="all">Всё время</button><button data-s="range">Интервал</button></div></div>
+        <div class="drange" id="rRange" hidden><div class="in"><input type="date" id="rFrom"></div><span class="m">—</span><div class="in"><input type="date" id="rTo"></div><button class="gh" id="rReset" type="button" title="Убрать интервал — снова текущий месяц">Сбросить</button></div><div class="seg" id="rScope"><button data-s="month">Месяц</button><button data-s="year">Год</button><button data-s="all">Всё время</button><button data-s="range">Интервал</button></div></div>
       <p class="hint" hidden>Все турниры (или выбранные бай-ины) — с продажей и без. <b class="g" style="font-weight:600">Мой результат</b> — с учётом продаж: получено от покупателей + моя часть призовых − весь бай-ин.
         <b style="color:var(--sky);font-weight:600">Без продаж</b> — как если бы играл весь бай-ин сам: призовые − бай-ины.</p>
       <div class="fbar">
@@ -821,6 +821,7 @@ function renderSum() {
     <tfoot><tr><td>Все</td><td>${money(s0.avgBuy)}</td><td>${s0.qty}</td><td>${s0.itm}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td><td class="${cls(s0.pure)}">${sgn(s0.pure)}</td><td class="${cls(s0.roi)}">${roiT(s0.roi)}</td></tr></tfoot></table>`;
 }
 $('#smMode').onclick = e => { const b = e.target.closest('button'); if (b) { smMode = b.dataset.m; renderSum(); } };
+$('#smReset').onclick = () => { smFrom = smTo = null; smMode = 'day'; renderSum(); };
 $('#smFrom').onchange = () => { if ($('#smFrom').value) { smFrom = $('#smFrom').value; renderSum(); } };
 $('#smTo').onchange = () => { if ($('#smTo').value) { smTo = $('#smTo').value; renderSum(); } };
 /* винрейт за день: сохраняется кнопкой; под ней — что сохранено за этот день, или что изменения ещё не сохранены */
@@ -1095,16 +1096,14 @@ function resTbl(list0, kf, label, sel, el, head, allName) {
   if (!list.length) { $(el).innerHTML = '<div class="empty"><b>Нет турниров за этот период</b></div>'; return; }
   const g = new Map(); for (const e of list) { const k = kf(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
-  const keys = [...g.keys()].sort((a, b) => kf === bk ? g.get(a)[0].buyin - g.get(b)[0].buyin : sum(g.get(b)).my - sum(g.get(a)).my);
-  const rows = keys.map(b => {
-    const s = sum(g.get(b));
-    return `<tr class="click ${sel.has(b) ? 'sel' : ''}" data-b="${b}"><td>${label(b)}</td><td>${s.qty}</td><td>${money(s.avgBuy)}</td><td>${s.itm}</td><td>${s.qty ? pctT(s.itm / s.qty * 100) : '—'}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td>
-      <td class="${cls(s.roi)}">${isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—'}</td><td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="g">${money(s.received)}</td><td class="${cls(s.my)}"><b>${sgn(s.my)}</b></td><td class="${cls(s.myRoi)}"><b>${isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—'}</b></td></tr>`;
-  }).join('');
-  const s = sum(list);
-  $(el).innerHTML = `<table><thead><tr><th>${head}</th><th>Турниров</th><th>Ср. бай-ин</th><th>В призах</th><th>ITM</th><th>Бай-ины, $</th><th>Призовые, $</th><th>ROI без продаж</th><th>Без продаж</th><th>От продаж</th><th>Мой результат</th><th>Мой ROI</th></tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td>${allName}</td><td>${s.qty}</td><td>${money(s.avgBuy)}</td><td>${s.itm}</td><td>${s.qty ? pctT(s.itm / s.qty * 100) : '—'}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td class="${cls(s.roi)}">${isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—'}</td>
-    <td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="g">${money(s.received)}</td><td class="${cls(s.my)}">${sgn(s.my)}</td><td class="${cls(s.myRoi)}">${isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—'}</td></tr></tfoot></table>`;
+  const keys = [...g.keys()].sort((a, b) => kf === bk ? g.get(a)[0].buyin - g.get(b)[0].buyin : sum(g.get(b)).pure - sum(g.get(a)).pure);
+  const mk = kf === bk;                                   /* по бай-инам — в конце «заработано на продажах» */
+  const roiC = v => isFinite(v) ? (v > 0 ? '+' : '') + pctT(v) : '—';
+  const cells = (s, b) => `<td>${s.qty}</td><td>${money(s.avgBuy)}</td><td>${s.itm}</td><td>${s.qty ? pctT(s.itm / s.qty * 100) : '—'}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td>
+      <td class="${cls(s.pure)}">${b ? '<b>' : ''}${sgn(s.pure)}${b ? '</b>' : ''}</td><td class="${cls(s.roi)}">${roiC(s.roi)}</td>${mk ? `<td class="${s.markup > 0 ? 'pos' : ''}">${s.sQty ? '+' + money(s.markup) : '<span class="m">—</span>'}</td>` : ''}`;
+  const rows = keys.map(b => `<tr class="click ${sel.has(b) ? 'sel' : ''}" data-b="${b}"><td>${label(b)}</td>${cells(sum(g.get(b)), 1)}</tr>`).join('');
+  $(el).innerHTML = `<table><thead><tr><th>${head}</th><th>Турниров</th><th>Ср. бай-ин</th><th>В призах</th><th>ITM</th><th>Бай-ины, $</th><th>Призовые, $</th><th>Мой результат</th><th>Мой ROI</th>${mk ? '<th>Заработано на продажах</th>' : ''}</tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>${allName}</td>${cells(sum(list), 0)}</tr></tfoot></table>`;
 }
 $('#rRoomTbl').onclick = e => { const tr = e.target.closest('tr[data-b]'); if (tr) toggleRoom(tr.dataset.b); };
 $('#rBuyTbl').onclick = e => { const tr = e.target.closest('tr[data-b]'); if (tr) toggleBuy(tr.dataset.b); };
@@ -1130,6 +1129,7 @@ function multiLine(pts, series, H = 320, W = 1000) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend" style="flex-wrap:wrap">${series.map(sr => `<span><i style="background:${sr.color}"></i>${sr.name}: <b class="${sr.vals[n - 1] >= 0 ? 'pos' : 'neg'}">${sgn(sr.vals[n - 1])}</b></span>`).join('')}</div>`;
 }
 
+$('#rReset').onclick = () => { rFrom = rTo = null; rScope = 'month'; ym = { y: +today().slice(0, 4), m: +today().slice(5, 7) - 1 }; render(); };
 $('#rFrom').onchange = () => { if ($('#rFrom').value) { rFrom = $('#rFrom').value; render(); } };
 $('#rTo').onchange = () => { if ($('#rTo').value) { rTo = $('#rTo').value; render(); } };
 $('#rScope').onclick = e => { const b = e.target.closest('button'); if (b) { rScope = b.dataset.s; setTab('res'); } };
