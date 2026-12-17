@@ -218,7 +218,7 @@
         <div class="fl"><label>Рум</label><button class="rsel" id="fRoomBtn" type="button"></button>
           <div class="rpop" id="fRoomPop" hidden></div></div>
       </div>
-      <div class="fl" id="curRow" hidden><label>Валюта бай-ина</label><div class="seg" id="curSeg"></div></div>
+      <div class="fl" id="curRow" hidden><label>Валюта бай-ина и призовых</label><div class="seg" id="curSeg"></div></div>
       <input id="fName" hidden><datalist id="names"></datalist>
       <div class="row3">
         <div class="fl"><label>Бай-ин</label><div class="in big"><em id="curB">$</em><input id="fBuy" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
@@ -397,7 +397,8 @@ $('#roomBar').onclick = e => { const b = e.target.closest('button'); if (b) togg
 /* ---------- состояние ---------- */
 let tab = 'day', day = today(), ym = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
 let fRoom = 'ps', fCur = 'USD', editRate = null;
-const cursOf = id => roomById(id).curs || [roomById(id).cur];
+const ALLCUR = ['USD', 'EUR', 'CNY', 'RUB'];
+const cursOf = id => ALLCUR;                                   /* любая валюта у любого рума; по умолчанию — валюта рума */
 let editId = null, bScope = 'month', openBuy = null, rScope = 'month', rMode = 'sum';
 const rBuy = new Set();                                         // фильтр бай-инов на «Результатах»; пусто — все
 const rf = l => rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
@@ -558,12 +559,12 @@ function copyEntry(id) {
 /* выбор рума — всплывающий список */
 function paintRoom() {
   const m = roomById(fRoom);
-  $('#fRoomBtn').innerHTML = `<span class="dot" style="--c:${m.c}"></span>${m.name}<span class="cur">${cursOf(fRoom).map(c => SYM[c]).join(' / ')}</span>`;
+  $('#fRoomBtn').innerHTML = `<span class="dot" style="--c:${m.c}"></span>${m.name}`;
   if (!cursOf(fRoom).includes(fCur)) fCur = m.cur;
   $('#curB').textContent = $('#curP').textContent = SYM[fCur];
   const cs = cursOf(fRoom); $('#curRow').hidden = cs.length < 2;
   $('#curSeg').innerHTML = cs.map(c => `<button type="button" class="${c === fCur ? 'on' : ''}" data-c="${c}">${SYM[c]} ${CURN[c]}</button>`).join('');
-  $('#fRoomPop').innerHTML = ROOMS.map(x => `<button class="${x.id === fRoom ? 'on' : ''}" data-r="${x.id}"><span class="dot" style="--c:${x.c}"></span>${x.name}<span class="cur">${cursOf(x.id).map(c => SYM[c]).join(' / ')}</span></button>`).join('');
+  $('#fRoomPop').innerHTML = ROOMS.map(x => `<button class="${x.id === fRoom ? 'on' : ''}" data-r="${x.id}"><span class="dot" style="--c:${x.c}"></span>${x.name}<span class="cur">${SYM[x.cur]}</span></button>`).join('');
   paintRate();
 }
 function paintRate() {
