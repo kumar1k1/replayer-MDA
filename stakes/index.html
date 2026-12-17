@@ -272,7 +272,7 @@
         <div class="wrin" id="smWr">
           <span class="m">Винрейт за этот день, вношу сам:</span>
           <div class="in"><input id="wrBb" inputmode="decimal" placeholder="EV bb/100"><em>bb/100</em></div>
-          <div class="in"><input id="wrHands" inputmode="numeric" placeholder="рук — можно не вводить"><em>рук</em></div>
+          <div class="in"><input id="wrHands" inputmode="numeric" placeholder="не обязательно"><em>рук</em></div>
           <span class="m" id="wrNote"></span>
         </div>
         <div id="smRooms"></div>
@@ -478,6 +478,7 @@ function renderKpis() {
   const s = sum(list);
   const k = (cls, t, v, sub) => `<div class="kpi ${cls}"><small>${t}</small><b class="num">${v}</b><span>${sub}</span></div>`;
   const sg = v => (v > 0 ? '+' : '') + moneyS(v);
+  $('#kpis').style.gridTemplateColumns = tab === 'res' ? '' : 'repeat(4,1fr)';
   if (tab === 'res') {
     const s = sum(rf(list)); if (rBuy.size) label += ' · бай-ины ' + buyTxt();
     $('#kpis').innerHTML =
@@ -490,9 +491,7 @@ function renderKpis() {
     return;
   }
   $('#kpis').innerHTML =
-    k('main', 'Получено от продаж', moneyS(s.received), label) +
-    k('em', 'Заработано на коэффициенте', moneyS(s.markup), 'наценка сверх номинала') +
-    k('', 'Продано по номиналу', moneyS(s.nominal), 'из бай-инов на ' + moneyS(s.sTotal)) +
+    k('em', 'Заработано на коэффициенте', moneyS(s.markup), 'наценка сверх номинала ' + label) +
     k('', 'Средний коэффициент', coefT(s.coef), 'взвешенный по проданному') +
     k('', 'Средняя доля продажи', pctT(s.pct), 'остаётся у меня ' + (isFinite(s.pct) ? pctT(100 - s.pct) : '—')) +
     k('', 'Турниров с продажей', f0.format(s.sQty), s.qty > s.sQty ? 'и без продажи ' + (s.qty - s.sQty) : 'все с продажей');
