@@ -71,6 +71,11 @@ const JS = {
   RTBL: `(async () => { setTab('res'); document.getElementById('rRoomTbl').scrollIntoView(); await flushAll(); return document.querySelector('#rBuyTbl thead').innerText; })()`,
   RRST: `(() => { setTab('res'); document.querySelector('#rScope [data-s=range]').click(); document.getElementById('rFrom').value = '2026-12-10'; document.getElementById('rFrom').dispatchEvent(new Event('change')); const a = document.getElementById('rTitle').textContent; document.getElementById('rReset').click(); return [a, document.getElementById('rTitle').textContent, document.getElementById('rRange').hidden, rFrom]; })()`,
   DTBL: `(async () => { document.querySelector('table.dl').scrollIntoView(); await flushAll(); return document.querySelector('table.dl thead').innerText; })()`,
+  HR: `(async () => { const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); }; const tile = () => [...document.querySelectorAll('#smTiles .tile')].find(x => x.innerText.includes('В ЧАС') || x.innerText.includes('в час')).innerText.replace(/\\n/g, ' | ');
+    const o = []; put('wrTime', '5:30'); document.getElementById('wrOk').click(); o.push(JSON.stringify(data.wr[day]), tile(), (sum(byDate(day)).my / 5.5).toFixed(2));
+    shiftPeriod(-1); put('wrTime', '4,5'); put('wrBb', '10'); document.getElementById('wrOk').click(); const d2 = day; o.push(JSON.stringify(data.wr[day]));
+    smMode = 'month'; renderSum(); o.push(tile(), ((sum(byDate(d2)).my + sum(byDate(addDays(d2, 1))).my) / 10).toFixed(2));
+    document.getElementById('wrTime').scrollIntoView({ block: 'center' }); await flushAll(); return o; })()`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => {

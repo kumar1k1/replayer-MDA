@@ -201,7 +201,7 @@
   .dhead h3 { margin:0; margin-right:auto; }
   .drange { display:flex; align-items:center; gap:8px; }
   .drange .in { width:150px; } .drange input { padding:7px 10px; font-size:13.5px; }
-  .tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin:14px 0 4px; }
+  .tiles { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin:14px 0 4px; }
   .tile { background:linear-gradient(170deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:3px; }
   .tiles.t4 { grid-template-columns:repeat(4,1fr); margin-top:12px; }
   .tile .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(251,191,36,.12); color:var(--gold); margin-bottom:6px; }
@@ -296,15 +296,16 @@
       <div class="btns"><button class="btn" id="fSave">Добавить</button><button class="gh" id="fCancel" hidden>Отмена</button></div>
     </div>
     <div class="card wrcard" id="smWr">
-      <h3>Винрейт за день</h3>
+      <h3>Винрейт и время за день</h3>
       <div class="wrday" id="wrDay"></div>
       <div class="row2">
         <div class="fl"><label>EV bb/100</label><div class="in big"><input id="wrBb" inputmode="decimal" placeholder="0"><em class="r">bb/100</em></div></div>
         <div class="fl"><label>Рук <span class="m">— не обязательно</span></label><div class="in big"><input id="wrHands" inputmode="numeric" placeholder="0"></div></div>
       </div>
+      <div class="fl"><label>Время сессии <span class="m">— часы:минуты, например 5:30</span></label><div class="in big"><input id="wrTime" inputmode="numeric" placeholder="0:00"><em class="r">ч</em></div></div>
       <div class="wrbtns"><button class="btn" id="wrOk" type="button">Сохранить за этот день</button><button class="gh" id="wrDel" type="button" hidden>Удалить</button></div>
       <div class="wrst" id="wrSt"></div>
-      <p class="hint">Общий за день по всем румам. За месяц, год и интервал — в «Сводке».</p>
+      <p class="hint">Общий за день по всем румам. Можно внести только винрейт, только время или всё сразу. За месяц, год и интервал — в «Сводке» (там же «$ в час»).</p>
     </div>
     </div>
     <div class="list">
@@ -332,6 +333,7 @@
 
   <!-- МЕСЯЦ -->
   <section id="vMonth" hidden>
+    <div class="card" style="margin-bottom:20px"><h3 id="mSumT">Итоги месяца</h3><div class="tiles" id="mTiles"></div><div class="tiles t4" id="mTiles2"></div></div>
     <div class="two">
       <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: итог дня (зелёный — плюс, красный — минус), сколько турниров, «прод.» — заработано на продажах, EV — винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
@@ -362,7 +364,7 @@
       <div class="fbar">
         <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div>
         <div class="brng"><span class="m">от</span><div class="in"><em>$</em><input id="rLo" inputmode="decimal" placeholder="0"></div><span class="m">до</span><div class="in"><em>$</em><input id="rHi" inputmode="decimal" placeholder="∞"></div><span class="m" id="rRngN"></span></div><div class="sp"></div>
-        <div class="seg" id="rMode"><button data-m="sum">Общий график</button><button data-m="split">По бай-инам</button><button data-m="room">По румам</button></div>
+        <div class="seg" id="rMode"><button data-m="sum">Общий график</button><button data-m="room">По румам</button></div>
       </div>
       <div id="rChart"></div><p class="hint" id="rAxis" style="margin:6px 0 0"></p>
     </div>
@@ -532,8 +534,8 @@ function renderKpis() {
   const s = sum(list);
   const k = (cls, t, v, sub) => `<div class="kpi ${cls}"><small>${t}</small><b class="num">${v}</b><span>${sub}</span></div>`;
   const sg = v => (v > 0 ? '+' : '') + moneyS(v);
-  $('#kpis').style.gridTemplateColumns = tab === 'res' ? 'repeat(7,1fr)' : 'repeat(4,1fr)';
-  $('#kpis').hidden = tab === 'day';                     /* на «Дне» эти цифры — в «Сводке» */
+  $('#kpis').style.gridTemplateColumns = 'repeat(4,1fr)';
+  $('#kpis').hidden = tab === 'day' || tab === 'month';                     /* на «Дне» эти цифры — в «Сводке» */
   if (tab === 'res') {
     const s = sum(rf(list)); if (rBuy.size) label += ' · бай-ины ' + buyTxt();
     /* винрейт EV за тот же период: среднее, взвешенное по рукам (если руки внесены за все дни), иначе — среднее по дням */
@@ -547,6 +549,7 @@ function renderKpis() {
       k('', 'ROI без продаж', isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—', 'без продаж ' + sg(s.pure)) +
       k('', 'Средний бай-ин', isFinite(s.avgBuy) ? money(s.avgBuy) : '—', 'бай-ины всего ' + moneyS(s.total)) +
       k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : '')) +
+      k(s.markup > 0 ? 'em' : '', 'Заработано на продажах', s.sQty ? '+' + moneyS(s.markup) : '—', 'продано турниров ' + s.sQty + ' из ' + s.qty + (s.sQty ? ' · ср. коэф. ' + coefT(s.coef) + ' · доля ' + pctT(s.pct) : '')) +
       k(wv ? (wv.bb > 0 ? 'em' : wv.bb < 0 ? 'neg' : '') : '', 'Винрейт EV', wv ? bbT(wv.bb) : '—', wv ? 'bb/100 · ' + (wv.allH ? 'рук ' + f0.format(wv.hands) + ' · дней ' + wv.days : 'среднее за ' + wv.days + ' ' + plural(wv.days, 'день', 'дня', 'дней') + (wv.hands ? ' · рук ' + f0.format(wv.hands) : '')) : 'bb/100 — за период не внесён');
     return;
   }
@@ -775,6 +778,7 @@ const IC = {
   cf: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   pc: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/></svg>',
   sq: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  hr: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   wr: '<svg viewBox="0 0 24 24"><path d="M4 3v17h17"/><path d="M7 16c2.5 0 3.5-1 4.5-4S14 6 19 6"/></svg>',
 };
 function smPeriod() {
@@ -787,6 +791,35 @@ function smPeriod() {
   return [smFrom, smTo, fmtShort(smFrom) + ' ' + parseD(smFrom).getFullYear() + ' — ' + fmtShort(smTo) + ' ' + parseD(smTo).getFullYear()];
 }
 /* винрейт за период: если у всех дней есть число рук — средний по рукам, иначе — средний по дням */
+/* $ в час за период: мой результат (с учётом продаж) в дни, где внесено время, делить на все часы этих дней */
+/* плитки итогов за период [a..b]: два ряда — игра и продажи (на «Дне» в «Сводке» и на «Месяце») */
+function sumTiles(a, b, list, oneDay) {
+  const s0 = sum(list), w = wrOf(a, b);
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  const t = (ic, name, val, sub, c = '') => `<div class="tile ${c}"><div class="ic">${IC[ic]}</div><small>${name}</small><b>${val}</b><span>${sub}</span></div>`;
+  const row1 =
+    t('abi', 'ABI', list.length ? money(s0.avgBuy) : '—', 'средний бай-ин') +
+    t('trn', 'Турниров', s0.qty, list.length ? 'в призах ' + s0.itm + ' · ITM ' + pctT(s0.itm / s0.qty * 100) : 'нет турниров') +
+    t('prf', 'Профит', list.length ? sgn(s0.my) : '—', list.length ? 'с учётом продаж · без продаж ' + sgn(s0.pure) : 'с учётом продаж', list.length ? cls(s0.my) : '') +
+    t('roi', 'ROI', list.length ? roiT(s0.myRoi) : '—', list.length ? 'мой · без продаж ' + roiT(s0.roi) : 'мой ROI', list.length ? cls(s0.myRoi) : '') +
+    (() => { const hr = hourOf(a, b, list); return t('hr', '$ в час', hr ? sgn(hr.v) : '—', hr ? 'за ' + minW(hr.min) + (hr.days > 1 ? ' · дней ' + hr.days : '') + (hr.miss ? ' · без времени ' + hr.miss + ' ' + plural(hr.miss, 'день', 'дня', 'дней') : '') : 'время сессии не внесено', hr ? cls(hr.v) : ''); })() +
+    t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (oneDay ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '');
+  /* продажи долей за тот же период (раньше — в шапке) */
+  const row2 =
+    t('mk', 'Заработано на коэффициенте', s0.sQty ? moneyS(s0.markup) : '—', 'наценка сверх номинала', s0.markup > 0 ? 'pos' : '') +
+    t('cf', 'Средний коэффициент', s0.sQty ? coefT(s0.coef) : '—', 'взвешенный по проданному') +
+    t('pc', 'Средняя доля продажи', s0.sQty ? pctT(s0.pct) : '—', s0.sQty ? 'остаётся у меня ' + pctT(100 - s0.pct) : 'продаж нет') +
+    t('sq', 'Турниров с продажей', s0.sQty, s0.qty > s0.sQty ? 'и без продажи ' + (s0.qty - s0.sQty) : s0.qty ? 'все с продажей' : 'нет турниров');
+  return [row1, row2];
+}
+function hourOf(a, b, list) {
+  const days = Object.entries(data.wr || {}).filter(([d, v]) => d >= a && d <= b && v.min > 0);
+  if (!days.length) return null;
+  const set = new Set(days.map(([d]) => d)), min = days.reduce((t, [, v]) => t + v.min, 0);
+  const my = sum(list.filter(e => set.has(e.date))).my || 0;
+  const played = new Set(list.map(e => e.date)), miss = [...played].filter(d => !set.has(d)).length;
+  return { v: my / (min / 60), min, days: days.length, miss };
+}
 function wrOf(a, b) {
   const w = Object.entries(data.wr || {}).filter(([d, v]) => d >= a && d <= b && isFinite(v.bb)).map(([, v]) => v);
   if (!w.length) return null;
@@ -804,24 +837,13 @@ function renderSum() {
   $('#smLabel').textContent = label + (gRoom.size ? ' · ' + [...gRoom].map(id => roomById(id).name).join(', ') : '');
   const list = E().filter(e => e.date >= a && e.date <= b), s0 = sum(list), w = wrOf(a, b);
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
-  const t = (ic, name, val, sub, c = '') => `<div class="tile ${c}"><div class="ic">${IC[ic]}</div><small>${name}</small><b>${val}</b><span>${sub}</span></div>`;
-  $('#smTiles').innerHTML =
-    t('abi', 'ABI', list.length ? money(s0.avgBuy) : '—', 'средний бай-ин') +
-    t('trn', 'Турниров', s0.qty, list.length ? 'в призах ' + s0.itm + ' · ITM ' + pctT(s0.itm / s0.qty * 100) : 'нет турниров') +
-    t('prf', 'Профит', list.length ? sgn(s0.my) : '—', list.length ? 'с учётом продаж · без продаж ' + sgn(s0.pure) : 'с учётом продаж', list.length ? cls(s0.my) : '') +
-    t('roi', 'ROI', list.length ? roiT(s0.myRoi) : '—', list.length ? 'мой · без продаж ' + roiT(s0.roi) : 'мой ROI', list.length ? cls(s0.myRoi) : '') +
-    t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (smMode === 'day' ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '');
-  /* продажи долей за тот же период (раньше — в шапке) */
-  $('#smTiles2').innerHTML =
-    t('mk', 'Заработано на коэффициенте', s0.sQty ? moneyS(s0.markup) : '—', 'наценка сверх номинала', s0.markup > 0 ? 'pos' : '') +
-    t('cf', 'Средний коэффициент', s0.sQty ? coefT(s0.coef) : '—', 'взвешенный по проданному') +
-    t('pc', 'Средняя доля продажи', s0.sQty ? pctT(s0.pct) : '—', s0.sQty ? 'остаётся у меня ' + pctT(100 - s0.pct) : 'продаж нет') +
-    t('sq', 'Турниров с продажей', s0.sQty, s0.qty > s0.sQty ? 'и без продажи ' + (s0.qty - s0.sQty) : s0.qty ? 'все с продажей' : 'нет турниров');
+  const [r1, r2] = sumTiles(a, b, list, smMode === 'day'); $('#smTiles').innerHTML = r1; $('#smTiles2').innerHTML = r2;
   /* ввод винрейта — только в режиме «День» */
   $('#wrDay').textContent = fmtDay(day);
   if (wrShown !== day) {                                   /* другой день — показываем то, что сохранено за него */
     wrShown = day; const v = (data.wr || {})[day];
     $('#wrBb').value = v && isFinite(v.bb) ? String(v.bb).replace('.', ',') : ''; $('#wrHands').value = v && v.hands ? String(v.hands) : '';
+    $('#wrTime').value = v && v.min ? minT(v.min) : '';
   }
   wrStatus();
   /* по румам */
@@ -838,11 +860,21 @@ $('#smFrom').onchange = () => { if ($('#smFrom').value) { smFrom = $('#smFrom').
 $('#smTo').onchange = () => { if ($('#smTo').value) { smTo = $('#smTo').value; renderSum(); } };
 /* винрейт за день: сохраняется кнопкой; под ней — что сохранено за этот день, или что изменения ещё не сохранены */
 let wrShown = null, wrFlash = 0, wrTimer = 0;                    /* «Сохранено» — на 2,5 с после нажатия */
-const wrRead = () => ({ bb: num($('#wrBb').value.replace('−', '-')), h: Math.round(num($('#wrHands').value.replace(/\s/g, ''))) });
-const wrTxt = v => '<b>' + bbT(v.bb) + ' bb/100</b>' + (v.hands ? ' · <b>' + f0.format(v.hands) + '</b> рук' : '');
+/* время сессии: «5:30», «5.30», «5,5» (часы), «330м» → минуты */
+function parseMin(t) {
+  t = String(t || '').trim().replace(/\s/g, ''); if (!t) return NaN;
+  let m = t.match(/^(\d+)[:.ч](\d{1,2})м?$/i); if (m) return +m[1] * 60 + +m[2];
+  m = t.match(/^(\d+)м$/i); if (m) return +m[1];
+  const h = num(t.replace(/ч$/i, '')); return isFinite(h) ? Math.round(h * 60) : NaN;
+}
+const minT = m => Math.floor(m / 60) + ':' + pad(m % 60);
+const minW = m => (m >= 60 ? Math.floor(m / 60) + ' ч' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + ' мин' : '');
+const wrRead = () => ({ bb: num($('#wrBb').value.replace('−', '-')), h: Math.round(num($('#wrHands').value.replace(/\s/g, ''))), min: parseMin($('#wrTime').value) });
+const wrTxt = v => [isFinite(v.bb) ? '<b>' + bbT(v.bb) + ' bb/100</b>' : '', v.hands ? '<b>' + f0.format(v.hands) + '</b> рук' : '', v.min ? 'время <b>' + minW(v.min) + '</b>' : ''].filter(Boolean).join(' · ');
 function wrStatus() {
   const v = (data.wr || {})[day], n = wrRead(), st = $('#wrSt');
-  const same = v ? n.bb === v.bb && (n.h > 0 ? n.h : 0) === (v.hands || 0) : !isFinite(n.bb) && !(n.h > 0);
+  const nb = isFinite(n.bb) ? n.bb : undefined, nm = n.min > 0 ? n.min : 0;
+  const same = v ? nb === v.bb && (n.h > 0 ? n.h : 0) === (v.hands || 0) && nm === (v.min || 0) : nb === undefined && !(n.h > 0) && !nm;
   $('#wrDel').hidden = !v;
   st.hidden = false;
   if (v && same) { if (Date.now() < wrFlash) { st.className = 'wrst ok'; st.innerHTML = '✓ Сохранено за ' + fmtDay(day) + ': ' + wrTxt(v); } else st.hidden = true; }
@@ -852,17 +884,18 @@ function wrStatus() {
 }
 function wrSave() {
   const n = wrRead();
-  if (!isFinite(n.bb)) return toast('Введите винрейт EV bb/100, например 12,5 или −3');
-  data.wr ||= {}; data.wr[day] = { bb: n.bb, ...(n.h > 0 ? { hands: n.h } : {}) };
+  if ($('#wrTime').value.trim() && !(n.min >= 0)) return toast('Время сессии — например 5:30 или 4,5');
+  if (!isFinite(n.bb) && !(n.min > 0)) return toast('Введите винрейт EV bb/100 (например 12,5) или время сессии (например 5:30)');
+  data.wr ||= {}; data.wr[day] = { ...(isFinite(n.bb) ? { bb: n.bb } : {}), ...(n.h > 0 ? { hands: n.h } : {}), ...(n.min > 0 ? { min: n.min } : {}) };
   wrFlash = Date.now() + 2500; clearTimeout(wrTimer); wrTimer = setTimeout(wrStatus, 2600);
-  save(); renderSum(); toast('Винрейт сохранён за ' + fmtDay(day) + ': ' + bbT(n.bb) + ' bb/100' + (n.h > 0 ? ' · ' + f0.format(n.h) + ' рук' : ''));
+  save(); renderSum(); toast('Сохранено за ' + fmtDay(day) + ': ' + wrTxt(data.wr[day]).replace(/<\/?b>/g, ''));
 }
 $('#wrOk').onclick = wrSave;
 $('#wrDel').onclick = () => {
   const old = data.wr[day], d = day; delete data.wr[day]; wrShown = null; save(); renderSum();
-  toast('Винрейт за ' + fmtShort(d) + ' удалён', () => { data.wr[d] = old; wrShown = null; save(); renderSum(); });
+  toast('Винрейт и время за ' + fmtShort(d) + ' удалены', () => { data.wr[d] = old; wrShown = null; save(); renderSum(); });
 };
-for (const id of ['#wrBb', '#wrHands']) { $(id).addEventListener('input', wrStatus); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); wrSave(); } }); }
+for (const id of ['#wrBb', '#wrHands', '#wrTime']) { $(id).addEventListener('input', wrStatus); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); wrSave(); } }); }
 
 /* график под списком дня: мой результат нарастающим итогом — всего и по каждому руму; за день (по турнирам) или за интервал (по дням) */
 let dcMode = 'day', dcFrom = null, dcTo = null;
@@ -948,10 +981,12 @@ function renderMonth() {
     h += `<div class="cell ${s.n ? 'has ' + (res > 0 ? 'up' : res < 0 ? 'dn' : '') : ''} ${k === t ? 'today' : ''} ${k === mSel ? 'sel' : ''}" data-day="${k}">
       <div class="ch"><span class="d">${d}</span>${s.n ? `<span class="tq" title="турниров">${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</span>` : ''}</div>
       ${s.n ? `<div class="big num ${rc}" title="итог дня с учётом продаж">${res > 0 ? '+' : res < 0 ? '−' : ''}${moneyS(Math.abs(res))}</div>` : ''}
-      ${s.sQty || wr ? `<div class="ft">${s.sQty ? `<span class="pill mk num" title="заработано на продажах (наценка)">+${moneyS(s.markup)}<small>прод.</small></span>` : ''}${wr ? `<span class="pill ev num ${wr.bb > 0 ? 'pos' : wr.bb < 0 ? 'neg' : ''}" title="винрейт EV bb/100">${bbT(wr.bb)}<small>EV</small></span>` : ''}</div>` : ''}</div>`;
+      ${s.sQty || (wr && isFinite(wr.bb)) ? `<div class="ft">${s.sQty ? `<span class="pill mk num" title="заработано на продажах (наценка)">+${moneyS(s.markup)}<small>прод.</small></span>` : ''}${wr && isFinite(wr.bb) ? `<span class="pill ev num ${wr.bb > 0 ? 'pos' : wr.bb < 0 ? 'neg' : ''}" title="винрейт EV bb/100">${bbT(wr.bb)}<small>EV</small></span>` : ''}</div>` : ''}</div>`;
   }
   $('#cal').innerHTML = h;
   const pref = ym.y + '-' + pad(ym.m + 1) + '-';
+  { const [r1, r2] = sumTiles(pref + '01', pref + pad(dim), inMonth(ym.y, ym.m), false); $('#mTiles').innerHTML = r1; $('#mTiles2').innerHTML = r2;
+    $('#mSumT').textContent = 'Итоги — ' + MON[ym.m] + ' ' + ym.y + (gRoom.size ? ' · ' + [...gRoom].map(id => roomById(id).name).join(', ') : ''); }
   if (mSel && !mSel.startsWith(pref)) mSel = null;
   renderMonthList();
 }
