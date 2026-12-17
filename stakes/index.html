@@ -159,7 +159,11 @@
   .chart .hov { fill:transparent; } .chart .hov:hover { fill:rgba(255,255,255,.05); }
   td.pos, .pos { color:var(--em); } td.neg, .neg { color:var(--red); }
   .chips button.nos { border-style:dashed; }
-  .cell .v .r { font-size:11.5px; font-weight:650; }
+  .cell .v > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cell .v .r { font-size:12.5px; font-weight:750; display:block; }
+  .cell .v .r.pos, .cell .v .w.pos { color:var(--em); } .cell .v .r.neg, .cell .v .w.neg { color:var(--red); }
+  .cell .v .q { font-size:12.5px; color:var(--text2); display:block; }
+  .cell .v .mk { color:var(--em); display:block; } .cell .v .w { display:block; color:var(--text2); }
   .fbar { display:flex; align-items:center; gap:10px; margin:-2px 0 14px; flex-wrap:wrap; }
   .brng { display:flex; align-items:center; gap:8px; }
   .brng .in { width:96px; } .brng input { padding:6px 8px 6px 4px; font-size:13.5px; } .brng .in em { padding-left:9px; color:var(--mute); font-style:normal; }
@@ -317,7 +321,7 @@
   <!-- МЕСЯЦ -->
   <section id="vMonth" hidden>
     <div class="two">
-      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: получено от продаж, наценка, сколько турниров и мой результат дня. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
+      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: сколько турниров, заработано на продажах (наценка), итог дня и винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
         <div class="card"><h3 id="mChartT">Мой результат нарастающим итогом</h3><p class="hint" id="mChartH"></p><div id="mChart"></div></div>
         <div class="card"><div class="dhead"><h3 id="mBuyT">Бай-ины месяца</h3><div class="sp"></div><button class="gh" id="mOpen" hidden>Открыть день →</button></div><div id="mBuy"></div></div>
@@ -916,31 +920,37 @@ document.addEventListener('click', e => {
 function renderMonth() {
   const first = new Date(ym.y, ym.m, 1), dim = new Date(ym.y, ym.m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
   const sums = []; let max = 0;
-  for (let d = 1; d <= dim; d++) { const s = sum(byDate(ym.y + '-' + pad(ym.m + 1) + '-' + pad(d))); sums.push(s); max = Math.max(max, s.received); }
+  for (let d = 1; d <= dim; d++) { const s = sum(byDate(ym.y + '-' + pad(ym.m + 1) + '-' + pad(d))); sums.push(s); max = Math.max(max, s.qty); }
   let h = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(w => `<div class="wd">${w}</div>`).join('');
   for (let i = 0; i < lead; i++) h += '<div class="cell out"></div>';
   const t = today();
   for (let d = 1; d <= dim; d++) {
-    const s = sums[d - 1], k = ym.y + '-' + pad(ym.m + 1) + '-' + pad(d);
-    h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''} ${k === mSel ? 'sel' : ''}" data-day="${k}" style="--h:${max ? (s.received / max).toFixed(3) : 0}"><span class="d">${d}</span>
-      ${s.n ? `<div class="v"><b class="num">${moneyS(s.received)}</b><span class="num">+${moneyS(s.markup)}</span><small>${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</small>${s.prize || s.my ? `<span class="r ${s.my >= 0 ? 'pos' : 'neg'}">итог ${s.my >= 0 ? '+' : '−'}${moneyS(Math.abs(s.my))}</span>` : ''}</div>` : ''}</div>`;
+    const s = sums[d - 1], k = ym.y + '-' + pad(ym.m + 1) + '-' + pad(d), wr = (data.wr || {})[k];
+    h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''} ${k === mSel ? 'sel' : ''}" data-day="${k}" style="--h:${max ? (s.qty / max).toFixed(3) : 0}"><span class="d">${d}</span>
+      ${s.n || wr ? `<div class="v">${s.n ? `<span class="q">${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</span>${s.sQty ? `<span class="mk num" title="заработано на продажах (наценка)">продажи +${moneyS(s.markup)}</span>` : ''}<span class="r num ${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">итог ${s.my > 0 ? '+' : s.my < 0 ? '−' : ''}${moneyS(Math.abs(s.my))}</span>` : ''}${wr ? `<span class="w num ${wr.bb > 0 ? 'pos' : wr.bb < 0 ? 'neg' : ''}">${bbT(wr.bb)} bb/100</span>` : ''}</div>` : ''}</div>`;
   }
   $('#cal').innerHTML = h;
-  /* график: мой результат нарастающим итогом по дням месяца (до сегодня, в прошлых месяцах — весь месяц) */
   const pref = ym.y + '-' + pad(ym.m + 1) + '-';
-  const lastD = pref + '01' <= t && t <= pref + pad(dim) ? +t.slice(8) : dim;
-  let c = 0; const pts = [], vals = [];
-  for (let d = 1; d <= lastD; d++) { const s = sums[d - 1]; c += s.my;
-    pts.push({ key: 'c' + pref + pad(d), label: d % 2 ? String(d) : '', tip: d + ' ' + MONg[ym.m] + (s.n ? '<br>Турниров ' + s.qty + ' · за день ' + sgn(s.my) : '<br>турниров нет') + '<br><b>Нарастающим: ' + sgn(c) + '</b>' }); vals.push(c); }
-  const ms = sum(inMonth(ym.y, ym.m));
-  $('#mChartH').innerHTML = ms.n ? `Турниров ${ms.qty} · мой результат за месяц <b class="${ms.my >= 0 ? 'pos' : 'neg'}">${sgn(ms.my)}</b>. Нажмите на точку — выберется день.` : '';
-  $('#mChart').innerHTML = ms.n ? multiLine(pts, [{ name: 'Мой результат', color: '#fbbf24', w: 3, vals }], 300, 620) : '<div class="empty"><b>В этом месяце турниров нет</b></div>';
   if (mSel && !mSel.startsWith(pref)) mSel = null;
   renderMonthList();
 }
 /* справа: выбран день — его турниры (рум, бай-ин, призовые, результат), иначе — бай-ины месяца */
 let mSel = null;
+/* график: мой результат нарастающим итогом по турнирам по порядку — выбранного дня, иначе всего месяца */
+function renderMonthChart() {
+  const seq = (mSel ? byDate(mSel) : inMonth(ym.y, ym.m)).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
+  const N = seq.length, step = N <= 20 ? 1 : [5, 10, 20, 25, 50, 100].find(x => N / x <= 12) || Math.ceil(N / 12);
+  $('#mChartT').textContent = 'Мой результат нарастающим итогом' + (mSel ? ' — ' + fmtShort(mSel) : '');
+  $('#mChartH').textContent = N ? 'Турниров: ' + N : '';
+  if (!N) { $('#mChart').innerHTML = '<div class="empty"><b>' + (mSel ? 'В этот день турниров нет' : 'В этом месяце турниров нет') + '</b></div>'; return; }
+  let c = 0; const pts = [{ key: 'm0', label: 'старт', tip: 'Начало' }], vals = [0];
+  seq.forEach((e, k) => { const q = calc(e), n = k + 1; c += q.my;
+    pts.push({ key: 'm' + n, label: n === N || (n % step === 0 && N - n >= step / 2) ? String(n) : '',
+      tip: 'Турнир ' + n + (mSel ? '' : ' · ' + fmtShort(e.date)) + '<br>' + roomById(roomOf(e)).name + ' · ' + fmtCur(e.ob ?? e.buyin, e.cur || 'USD') + ' · ' + sgn(q.my) + '<br><b>Нарастающим: ' + sgn(c) + '</b>' }); vals.push(c); });
+  $('#mChart').innerHTML = multiLine(pts, [{ name: 'Мой результат', color: '#fbbf24', w: 3, vals }], 300, 620);
+}
 function renderMonthList() {
+  renderMonthChart();
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
   const cur = e => (e.cur || 'USD') !== 'USD';
   $('#mOpen').hidden = !mSel;
@@ -966,7 +976,6 @@ function renderMonthList() {
 const pickMonthDay = k => { mSel = mSel === k ? null : k; for (const c of $('#cal').querySelectorAll('[data-day]')) c.classList.toggle('sel', c.dataset.day === mSel); renderMonthList(); };
 $('#cal').onclick = e => { const c = e.target.closest('[data-day]'); if (c) pickMonthDay(c.dataset.day); };
 $('#cal').ondblclick = e => { const c = e.target.closest('[data-day]'); if (c) openDay(c.dataset.day); };
-$('#mChart').addEventListener('click', e => { const r = e.target.closest('rect[data-k]'); if (r && r.dataset.k[0] === 'c') pickMonthDay(r.dataset.k.slice(1)); });
 $('#mOpen').onclick = () => { if (mSel) openDay(mSel); };
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
 
