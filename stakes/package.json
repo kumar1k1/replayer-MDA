@@ -1,7 +1,7 @@
 {
   "name": "prodazha-doley",
   "productName": "Продажа долей",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Учёт продажи долей в турнирах: бай-ин, коэффициент, процент, статистика по дням, месяцам и бай-инам",
   "main": "main.cjs",
   "private": true,
@@ -14,9 +14,19 @@
     "appId": "local.prodazha.doley",
     "productName": "Продажа долей",
     "executableName": "prodazha-doley",
-    "files": ["main.cjs", "preload.cjs", "index.html", "icon.png"],
-    "directories": { "output": "dist" },
-    "win": { "target": "nsis", "icon": "icon.png" },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
