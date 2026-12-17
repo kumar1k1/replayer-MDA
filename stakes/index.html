@@ -863,9 +863,9 @@ function renderSum() {
   if (!list.length) { $('#smRooms').innerHTML = ''; return; }
   const g = new Map(); for (const e of list) { const k = roomOf(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
   const rows = [...g.keys()].sort((x, y) => sum(g.get(y)).qty - sum(g.get(x)).qty).map(k => { const q = sum(g.get(k));
-    return `<tr><td>${roomDot(k)}</td><td>${money(q.avgBuy)}</td><td>${q.qty}</td><td>${q.itm}</td><td>${money(q.total)}</td><td>${money(q.prize)}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td><td class="${cls(q.myRoi)}">${roiT(q.myRoi)}</td></tr>`; }).join('');
-  $('#smRooms').innerHTML = `<table><thead><tr><th>Рум</th><th>ABI</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>Профит</th><th>ROI</th></tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td>Все</td><td>${money(s0.avgBuy)}</td><td>${s0.qty}</td><td>${s0.itm}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td></tr></tfoot></table>`;
+    return `<tr><td>${roomDot(k)}</td><td>${money(q.avgBuy)}</td><td>${q.qty}</td><td>${q.itm}</td><td>${money(q.total)}</td><td>${money(q.prize)}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td><td class="${cls(q.roi)}">${roiT(q.roi)}</td><td class="${cls(q.myRoi)}">${roiT(q.myRoi)}</td></tr>`; }).join('');
+  $('#smRooms').innerHTML = `<table><thead><tr><th>Рум</th><th>ABI</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>Профит</th><th>ROI общий</th><th>ROI с учётом продаж</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Все</td><td>${money(s0.avgBuy)}</td><td>${s0.qty}</td><td>${s0.itm}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.roi)}">${roiT(s0.roi)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td></tr></tfoot></table>`;
 }
 $('#smMode').onclick = e => { const b = e.target.closest('button'); if (b) { smMode = b.dataset.m; renderSum(); } };
 $('#smReset').onclick = () => { smFrom = smTo = null; smMode = 'day'; renderSum(); };
