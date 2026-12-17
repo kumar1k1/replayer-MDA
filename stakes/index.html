@@ -287,7 +287,7 @@
           <div class="seg" id="dcMode"><button data-m="day" class="on">Этот день</button><button data-m="range">Интервал</button></div>
           <div class="drange" id="dcRange" hidden><div class="in"><input type="date" id="dcFrom"></div><span class="m">—</span><div class="in"><input type="date" id="dcTo"></div></div>
         </div>
-        <p class="hint" id="dcHint"></p><div id="dChart"></div></div>
+        <p class="hint" id="dcHint"></p><div class="chips fb" id="dcRooms" style="margin-bottom:8px"></div><div id="dChart"></div></div>
     </div>
   </section>
 
@@ -776,6 +776,7 @@ $('#wrBb').addEventListener('input', wrSave); $('#wrHands').addEventListener('in
 
 /* график под списком дня: мой результат нарастающим итогом — всего и по каждому руму; за день (по турнирам) или за интервал (по дням) */
 let dcMode = 'day', dcFrom = null, dcTo = null;
+const dcSel = new Set();                                   /* пусто — один общий график по всем румам; иначе — линии выбранных румов */
 function renderDayChart() {
   for (const b of $('#dcMode').children) b.classList.toggle('on', b.dataset.m === dcMode);
   $('#dcRange').hidden = dcMode !== 'range';
@@ -798,12 +799,16 @@ function renderDayChart() {
     pts = groups.map((g, i) => ({ key: 't' + i, label: i ? String(i) : 'старт', name: i ? 'Турнир ' + i + ' · ' + roomById(roomOf(g[0])).name + ' · ' + fmtCur(g[0].ob ?? g[0].buyin, g[0].cur || 'USD') : 'Начало дня' }));
   }
   const cum = f => { let c = 0; return groups.map(g => (c += sum(g.filter(f)).my)); };
-  const series = [];
-  if (rooms.length > 1) series.push({ name: 'Все румы', color: '#f4f4f5', w: 3.4, vals: cum(() => true) });
-  for (const id of rooms) series.push({ name: roomById(id).name, color: roomById(id).c, vals: cum(e => roomOf(e) === id) });
+  for (const id of [...dcSel]) if (!rooms.includes(id)) dcSel.delete(id);
+  $('#dcRooms').innerHTML = `<button class="all ${dcSel.size ? '' : 'on'}" data-r="">Все румы вместе</button>` +
+    rooms.map(id => `<button class="${dcSel.has(id) ? 'on' : ''}" data-r="${id}"><span class="dot" style="--c:${roomById(id).c}"></span>${roomById(id).name}</button>`).join('');
+  const series = dcSel.size
+    ? rooms.filter(id => dcSel.has(id)).map(id => ({ name: roomById(id).name, color: roomById(id).c, w: dcSel.size === 1 ? 3 : 2.2, vals: cum(e => roomOf(e) === id) }))
+    : [{ name: 'Все румы', color: '#fbbf24', w: 3, vals: cum(() => true) }];
   pts.forEach((p, i) => { p.tip = p.name + series.map(sr => '<br><span class="sw" style="background:' + sr.color + '"></span>' + sr.name + ': ' + sgn(sr.vals[i])).join(''); });
   $('#dChart').innerHTML = multiLine(pts, series, 300);
 }
+$('#dcRooms').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.r; if (!id) dcSel.clear(); else dcSel.has(id) ? dcSel.delete(id) : dcSel.add(id); renderDayChart(); };
 $('#dcMode').onclick = e => { const b = e.target.closest('button'); if (b) { dcMode = b.dataset.m; renderDayChart(); } };
 $('#dcFrom').onchange = () => { if ($('#dcFrom').value) { dcFrom = $('#dcFrom').value; renderDayChart(); } };
 $('#dcTo').onchange = () => { if ($('#dcTo').value) { dcTo = $('#dcTo').value; renderDayChart(); } };
