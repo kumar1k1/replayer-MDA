@@ -61,7 +61,13 @@
 
   /* день */
   .day { display:grid; grid-template-columns:440px 1fr; gap:20px; align-items:start; }
-  .form { display:flex; flex-direction:column; gap:13px; position:sticky; top:0; }
+  .lcol { display:flex; flex-direction:column; gap:20px; position:sticky; top:0; }
+  .form { display:flex; flex-direction:column; gap:13px; }
+  .wrcard { display:flex; flex-direction:column; gap:12px; border-color:rgba(52,211,153,.28); background:linear-gradient(160deg,rgba(52,211,153,.09),rgba(52,211,153,.01) 60%), var(--bg1); }
+  .wrcard h3 { margin:0; }
+  .wrday { color:var(--text2); font-size:13.5px; margin-top:-6px; }
+  .wrcard .in em.r { left:auto; right:14px; font-size:13px; }
+  .wrcard .hint { margin:0; }
   .fl label { display:block; font-size:11.5px; color:var(--mute); font-weight:650; text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
   .in { display:flex; align-items:center; background:var(--bg); border:1px solid var(--line2); border-radius:12px; padding:0 13px; transition:.15s; }
   .in:focus-within { border-color:rgba(251,191,36,.55); box-shadow:0 0 0 4px rgba(251,191,36,.1); }
@@ -189,8 +195,6 @@
   .tile b { font-size:24px; font-weight:750; letter-spacing:-.02em; }
   .tile span { color:var(--mute); font-size:12px; }
   .tile.pos b { color:var(--em); } .tile.neg b { color:var(--red); }
-  .wrin { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 4px; }
-  .wrin .in { width:200px; } .wrin input { padding:8px 11px; font-size:14px; } .wrin .in em { right:11px; left:auto; font-size:12px; }
   .card.sm #smRooms table { margin-top:10px; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
@@ -232,6 +236,7 @@
 
   <!-- ДЕНЬ -->
   <section id="vDay" class="day">
+    <div class="lcol">
     <div class="card form" id="form">
       <h3 id="fTitle">Новый турнир</h3>
       <div class="row2">
@@ -262,6 +267,16 @@
       <div id="fErr"></div>
       <div class="btns"><button class="btn" id="fSave">Добавить</button><button class="gh" id="fCancel" hidden>Отмена</button></div>
     </div>
+    <div class="card wrcard" id="smWr">
+      <h3>Винрейт за день</h3>
+      <div class="wrday" id="wrDay"></div>
+      <div class="row2">
+        <div class="fl"><label>EV bb/100</label><div class="in big"><input id="wrBb" inputmode="decimal" placeholder="0"><em class="r">bb/100</em></div></div>
+        <div class="fl"><label>Рук <span class="m">— не обязательно</span></label><div class="in big"><input id="wrHands" inputmode="numeric" placeholder="0"></div></div>
+      </div>
+      <p class="hint" id="wrNote">Общий за день по всем румам. Сохраняется сразу. За месяц, год и интервал — в «Сводке».</p>
+    </div>
+    </div>
     <div class="list">
       <div class="card sm">
         <div class="dhead"><h3>Сводка</h3><span class="m" id="smLabel"></span><div class="sp"></div>
@@ -269,12 +284,6 @@
           <div class="drange" id="smRange" hidden><div class="in"><input type="date" id="smFrom"></div><span class="m">—</span><div class="in"><input type="date" id="smTo"></div></div>
         </div>
         <div class="tiles" id="smTiles"></div>
-        <div class="wrin" id="smWr">
-          <span class="m">Винрейт за этот день, вношу сам:</span>
-          <div class="in"><input id="wrBb" inputmode="decimal" placeholder="EV bb/100"><em>bb/100</em></div>
-          <div class="in"><input id="wrHands" inputmode="numeric" placeholder="не обязательно"><em>рук</em></div>
-          <span class="m" id="wrNote"></span>
-        </div>
         <div id="smRooms"></div>
       </div>
       <div class="card">
@@ -748,12 +757,11 @@ function renderSum() {
     t('roi', 'ROI', list.length ? roiT(s0.myRoi) : '—', list.length ? 'мой · без продаж ' + roiT(s0.roi) : 'мой ROI', list.length ? cls(s0.myRoi) : '') +
     t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (smMode === 'day' ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '');
   /* ввод винрейта — только в режиме «День» */
-  $('#smWr').hidden = smMode !== 'day';
-  if (smMode === 'day' && document.activeElement !== $('#wrBb') && document.activeElement !== $('#wrHands')) {
+  $('#wrDay').textContent = fmtDay(day);
+  if (document.activeElement !== $('#wrBb') && document.activeElement !== $('#wrHands')) {
     const v = (data.wr || {})[day];
     $('#wrBb').value = v && isFinite(v.bb) ? String(v.bb).replace('.', ',') : ''; $('#wrHands').value = v && v.hands ? String(v.hands) : '';
   }
-  $('#wrNote').textContent = smMode === 'day' ? 'общий за день, по всем румам' : '';
   /* по румам */
   if (!list.length) { $('#smRooms').innerHTML = ''; return; }
   const g = new Map(); for (const e of list) { const k = roomOf(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
