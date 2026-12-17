@@ -493,7 +493,8 @@ function renderCalc() {
       1% доли стоит ${money(e.buyin * e.qty / 100 * e.coef)} · у меня остаётся ${pctT(100 - e.pct)}${c.prize > 0 ? ' · покупателям из призовых ' + money(c.toBuyers) : ''}</div>`;
 }
 for (const el of Object.values(F)) el.addEventListener('input', () => { $('#fErr').textContent = ''; renderCalc(); });
-F.date.addEventListener('change', () => { if (!editId && F.date.value) { day = F.date.value; syncYm(); render(); } });
+const dateSync = () => { if (!editId && F.date.value && F.date.value !== day) { day = F.date.value; syncYm(); render(); } };
+F.date.addEventListener('change', dateSync); F.date.addEventListener('input', dateSync);
 for (const el of [F.name, F.buy, F.coef, F.pct, F.qty, F.note, F.prize]) el.addEventListener('keydown', e => { if (e.key === 'Enter') $('#fSave').click(); if (e.key === 'Escape' && editId) cancelEdit(); });
 
 $('#fSave').onclick = () => {
@@ -923,6 +924,7 @@ function toast(text, onUndo) {
   $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), onUndo ? 6000 : 2600);
 }
 function render() {
+  if (!editId && F.date.value !== day) F.date.value = day;          /* дата формы = выбранный день */
   $('#pLabel').textContent = tab === 'day' ? fmtShort(day) + ' ' + parseD(day).getFullYear()
     : yearMode() ? ym.y + ' год' : MON[ym.m][0].toUpperCase() + MON[ym.m].slice(1) + ' ' + ym.y;
   $('#per').style.visibility = noPer() ? 'hidden' : '';

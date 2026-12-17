@@ -34,6 +34,7 @@ const JS = {
     return t.map(e => ({ рум: e.room, валюта: e.cur, ввёл: e.ob, призовые_ввёл: e.op, курс: e.rate, бай_ин_$: e.buyin, призовые_$: e.prize, мой_результат: calc(e).my.toFixed(2) })); })()`,
   DAY: `1`, POP: `(document.getElementById('fRoomBtn').click(), 1)`, MONTH: `setTab('month'), 1`, BUY: `(setTab('buyins'), 1)`,
   RES: `setTab('res'), 1`, ROI: `(gRoom.add('ps'), setTab('res'), (() => { const s = sum(inMonth(ym.y, ym.m)); return [s.avgBuy.toFixed(2), (s.total / s.qty).toFixed(2), s.myRoi.toFixed(2), (s.my / (s.total - s.received) * 100).toFixed(2), new Set(inMonth(ym.y, ym.m).map(roomOf)).size]; })())`, RESR: `(rMode = 'room', setTab('res'), 1)`, RESF: `(gRoom.add('wmx'), gRoom.add('pd'), setTab('res'), 1)`, ALL: `setTab('all'), 1`,
+  SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
   await new Promise(r => setTimeout(r, 900));
