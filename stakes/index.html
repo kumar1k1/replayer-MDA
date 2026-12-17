@@ -178,6 +178,10 @@
   table.dl tfoot td:nth-child(2) { text-align:right; }
   table.dl tfoot td { height:auto; padding-top:13px; padding-bottom:13px; }
   .badge.e.ns { font-size:11.5px; padding:2px 7px; }
+  .dhead { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .dhead h3 { margin:0; margin-right:auto; }
+  .drange { display:flex; align-items:center; gap:8px; }
+  .drange .in { width:150px; } .drange input { padding:7px 10px; font-size:13.5px; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
   .toast.on { opacity:1; transform:translateX(-50%); }
@@ -254,7 +258,12 @@
           <h3 id="dTitle"></h3><button class="ib" id="dNext" title="Следующий день"><svg class="i"><use href="#i-r"/></svg></button><div class="sp"></div><span class="m" id="dCount"></span></div>
         <div id="dList"></div>
       </div>
-      <div class="card"><h3>Последние 14 дней</h3><p class="hint">Получено от продаж и наценка по дням. Нажмите на столбец — откроется день.</p><div id="dChart"></div></div>
+      <div class="card">
+        <div class="dhead"><h3 id="dcTitle">Мой результат нарастающим итогом</h3>
+          <div class="seg" id="dcMode"><button data-m="day" class="on">Этот день</button><button data-m="range">Интервал</button></div>
+          <div class="drange" id="dcRange" hidden><div class="in"><input type="date" id="dcFrom"></div><span class="m">—</span><div class="in"><input type="date" id="dcTo"></div></div>
+        </div>
+        <p class="hint" id="dcHint"></p><div id="dChart"></div></div>
     </div>
   </section>
 
@@ -670,9 +679,41 @@ function renderDay() {
   $('#dTitle').textContent = (day === today() ? 'Сегодня, ' : day === addDays(today(), -1) ? 'Вчера, ' : '') + fmtDay(day);
   $('#dCount').textContent = list.length ? 'записей: ' + list.length : '';
   $('#dList').innerHTML = entryRows(list) || `<div class="empty"><b>В этот день турниров нет</b>Заполните форму слева и нажмите «Добавить» (или Enter).</div>`;
-  const days = []; for (let i = 13; i >= 0; i--) days.push(addDays(day, -i));
-  $('#dChart').innerHTML = barChart(days.map(s => { const x = sum(byDate(s)); const d = parseD(s); return { key: s, label: d.getDate() + '', a: x.received, b: x.markup, tip: fmtDay(s) + '<br>Получено ' + money(x.received) + '<br>Наценка ' + money(x.markup) + '<br>Турниров ' + x.qty }; }), 200);
+  renderDayChart();
 }
+/* график под списком дня: мой результат нарастающим итогом — всего и по каждому руму; за день (по турнирам) или за интервал (по дням) */
+let dcMode = 'day', dcFrom = null, dcTo = null;
+function renderDayChart() {
+  for (const b of $('#dcMode').children) b.classList.toggle('on', b.dataset.m === dcMode);
+  $('#dcRange').hidden = dcMode !== 'range';
+  if (dcMode === 'range') { if (!dcFrom) { dcTo = day; dcFrom = addDays(day, -13); } if (dcFrom > dcTo) [dcFrom, dcTo] = [dcTo, dcFrom]; $('#dcFrom').value = dcFrom; $('#dcTo').value = dcTo; }
+  const a = dcMode === 'range' ? dcFrom : day, b = dcMode === 'range' ? dcTo : day;
+  const list = E().filter(e => e.date >= a && e.date <= b).sort((x, y) => x.date.localeCompare(y.date) || (x.created || 0) - (y.created || 0));
+  const s0 = sum(list);
+  $('#dcHint').innerHTML = (dcMode === 'range' ? fmtShort(a) + ' ' + parseD(a).getFullYear() + ' — ' + fmtShort(b) + ' ' + parseD(b).getFullYear() + ' · по дням' : fmtDay(day) + ' · по турнирам по порядку') +
+    (list.length ? ` · турниров ${s0.qty}, мой результат <b class="${s0.my >= 0 ? 'pos' : 'neg'}">${sgn(s0.my)}</b>` : '');
+  if (!list.length) { $('#dChart').innerHTML = `<div class="empty"><b>${dcMode === 'range' ? 'За этот интервал турниров нет' : 'В этот день турниров нет'}</b></div>`; return; }
+  const rooms = [...new Set(list.map(roomOf))].sort((x, y) => ROOMS.findIndex(m => m.id === x) - ROOMS.findIndex(m => m.id === y));
+  let pts, groups;
+  if (dcMode === 'range') {
+    const days = []; for (let d = a; d <= b; d = addDays(d, 1)) days.push(d);
+    const step = Math.ceil(days.length / 16);
+    groups = days.map(d => list.filter(e => e.date === d));
+    pts = days.map((d, i) => ({ key: d, label: i % step === 0 || i === days.length - 1 ? String(parseD(d).getDate()) : '', name: fmtDay(d) }));
+  } else {
+    groups = [[], ...list.map(e => [e])];
+    pts = groups.map((g, i) => ({ key: 't' + i, label: i ? String(i) : 'старт', name: i ? 'Турнир ' + i + ' · ' + roomById(roomOf(g[0])).name + ' · ' + fmtCur(g[0].ob ?? g[0].buyin, g[0].cur || 'USD') : 'Начало дня' }));
+  }
+  const cum = f => { let c = 0; return groups.map(g => (c += sum(g.filter(f)).my)); };
+  const series = [];
+  if (rooms.length > 1) series.push({ name: 'Все румы', color: '#f4f4f5', w: 3.4, vals: cum(() => true) });
+  for (const id of rooms) series.push({ name: roomById(id).name, color: roomById(id).c, vals: cum(e => roomOf(e) === id) });
+  pts.forEach((p, i) => { p.tip = p.name + series.map(sr => '<br><span class="sw" style="background:' + sr.color + '"></span>' + sr.name + ': ' + sgn(sr.vals[i])).join(''); });
+  $('#dChart').innerHTML = multiLine(pts, series, 300);
+}
+$('#dcMode').onclick = e => { const b = e.target.closest('button'); if (b) { dcMode = b.dataset.m; renderDayChart(); } };
+$('#dcFrom').onchange = () => { if ($('#dcFrom').value) { dcFrom = $('#dcFrom').value; renderDayChart(); } };
+$('#dcTo').onchange = () => { if ($('#dcTo').value) { dcTo = $('#dcTo').value; renderDayChart(); } };
 
 /* ---------- график ---------- */
 function barChart(items, h = 240, W = 1000) {
@@ -864,7 +905,7 @@ function multiLine(pts, series, H = 320, W = 1000) {
   for (let v = lo; v <= hi + 1e-9; v += step) g += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end">${(v > 0 ? '+' : '') + moneyS(v)}</text>`;
   g += `<line class="zero" x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}"/>`;
   for (const sr of series) {
-    g += `<path d="${sr.vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ')}" fill="none" stroke="${sr.color}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    g += `<path d="${sr.vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ')}" fill="none" stroke="${sr.color}" stroke-width="${sr.w || 2.2}" stroke-linejoin="round"/>`;
     g += `<circle cx="${x(n - 1)}" cy="${y(sr.vals[n - 1])}" r="3.8" fill="${sr.color}"/>`;
   }
   const cw = (W - pl - pr) / Math.max(1, n - 1);

@@ -46,6 +46,9 @@ const JS = {
     const R0 = R(); await flushAll(); return { ...o, кнопки: [...document.querySelectorAll('#curSeg button')].map(b => b.textContent), записи: byDate(today()).map(e => [e.room, e.cur, e.ob, e.buyin, (e.ob * rateOf(e.cur)).toFixed(2), e.prize, calc(e).my.toFixed(2)]), итог: sum(byDate(today())).my.toFixed(2) }; })()`,
   ALIGN: `(async () => { const d = today(); const add = (cur, ob, op, pct, coef) => { const rate = rateOf(cur); data.entries.push({ id: uid(), created: Date.now(), date: d, room: 'gg', cur, rate, ob, op, buyin: r2(ob * rate), prize: r2(op * rate), coef, pct, qty: 1, note: '' }); };
     add('CNY', 330, 75, 0, 1); add('USD', 50, 0, 0, 1); add('CNY', 220, 50, 18, 1.25); add('USD', 108, 0, 25, 1.2); add('CNY', 550, 0, 0, 1); add('USD', 54, 25, 0, 1); add('CNY', 110, 75, 0, 1); render(); return 1; })()`,
+  DRANGE: `(dcMode = 'range', renderDayChart(), 1)`,
+  DCH: `(document.getElementById('dChart').scrollIntoView({ block: 'end' }), 1)`,
+  DCHR: `(dcMode = 'range', renderDayChart(), document.getElementById('dChart').scrollIntoView({ block: 'end' }), 1)`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {
