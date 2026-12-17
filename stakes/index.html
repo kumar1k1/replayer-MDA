@@ -110,11 +110,6 @@
   tbody tr:hover { background:rgba(255,255,255,.025); }
   tr.click { cursor:pointer; }
   #kpis .span2 { grid-column:span 2; }
-  .fmth { margin:18px 0 10px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
-  .tiles.fmt { grid-template-columns:repeat(5,minmax(0,1fr)); }
-  .tiles.fmt .tile span { line-height:1.5; }
-  .rfmt { margin-bottom:20px; } .rfmt .fmth { margin-top:0; }
-  .fmtseg { flex-wrap:wrap; } .fbar2 { display:flex; align-items:center; gap:10px; }
   tfoot td { font-weight:750; border-bottom:0; border-top:2px solid rgba(251,191,36,.45); background:rgba(251,191,36,.07); color:var(--text); }
   tfoot td:first-child { color:var(--gold); border-radius:0 0 0 10px; } tfoot td:last-child { border-radius:0 0 10px 0; }
   td.g, .g { color:var(--gold); } td.e, .e { color:var(--em); } .m { color:var(--mute); }
@@ -202,7 +197,6 @@
   table.dl td small.m { margin-top:2px; }
   table.dl th:last-child, table.dl td:last-child { text-align:right; padding-right:4px; }
   table.dl tfoot td:nth-child(3) { text-align:right; }
-  table .fm { text-align:left; } .fmb { display:inline-block; padding:2px 8px; border-radius:7px; font-size:12px; font-weight:600; background:rgba(96,165,250,.12); color:var(--sky); white-space:nowrap; }
   table.dl tfoot td { height:auto; padding-top:13px; padding-bottom:13px; }
   .badge.e.ns { font-size:11.5px; padding:2px 7px; }
   .dhead { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
@@ -211,7 +205,7 @@
   .drange .in { width:150px; } .drange input { padding:7px 10px; font-size:13.5px; }
   .tiles { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin:14px 0 4px; }
   .tile { background:linear-gradient(170deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:3px; }
-  .tiles.t4 { grid-template-columns:repeat(5,1fr); margin-top:12px; }
+  .tiles.t4.c4 { grid-template-columns:repeat(4,1fr); } .tiles.t4 { grid-template-columns:repeat(5,1fr); margin-top:12px; }
   .tile .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(251,191,36,.12); color:var(--gold); margin-bottom:6px; }
   .tile .ic svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .tile small { color:var(--mute); font-size:11.5px; font-weight:650; text-transform:uppercase; letter-spacing:.07em; }
@@ -233,7 +227,7 @@
   .cell.sel { outline:2px solid var(--gold); outline-offset:-2px; box-shadow:0 0 0 4px rgba(251,191,36,.15); }
   .tile b .two { display:flex; gap:22px; font-size:inherit; } .tile b .two > span { display:flex; flex-direction:column; font-size:inherit; color:var(--text); } .tile .two i { font-style:normal; font-size:11.5px; font-weight:500; color:var(--mute); margin-top:2px; } .tile b .two > span.pos { color:var(--em); } .tile b .two > span.neg { color:var(--red); }
   table.dl .sl { text-align:left; } .badge.sold { white-space:nowrap; }
-  table.dl th { white-space:normal; line-height:1.3; vertical-align:bottom; padding-left:6px; padding-right:6px; font-size:11px; }
+  table.dl th { white-space:normal; line-height:1.3; vertical-align:bottom; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
   .toast.on { opacity:1; transform:translateX(-50%); }
@@ -271,7 +265,6 @@
 <main><div class="wrap">
   <div class="roombar"><span class="m">Румы:</span><div class="chips fb" id="roomBar"></div><span class="m" id="roomNote"></span></div>
   <section class="kpis" id="kpis"></section>
-  <section class="card rfmt" id="rFmt" hidden></section>
 
   <!-- ДЕНЬ -->
   <section id="vDay" class="day">
@@ -284,7 +277,6 @@
           <div class="rpop" id="fRoomPop" hidden></div></div>
       </div>
       <div class="fl" id="curRow" hidden><label>Валюта бай-ина и призовых</label><div class="seg" id="curSeg"></div></div>
-      <div class="fl"><label>Формат турнира</label><div class="seg fmtseg" id="fmtSeg"></div></div>
       <input id="fName" hidden><datalist id="names"></datalist>
       <div class="row3">
         <div class="fl"><label>Бай-ин</label><div class="in big"><em id="curB">$</em><input id="fBuy" inputmode="decimal" placeholder="0" autocomplete="off"></div></div>
@@ -322,10 +314,10 @@
     <div class="list">
       <div class="card sm">
         <div class="dhead"><h3>Сводка</h3><span class="m" id="smLabel"></span><div class="sp"></div>
-          <div class="seg" id="smMode"><button data-m="day" class="on">День</button><button data-m="month">Месяц</button><button data-m="year">Год</button><button data-m="range">Интервал</button></div>
+          <div class="seg" id="smMode" hidden><button data-m="day" class="on">День</button><button data-m="month">Месяц</button><button data-m="year">Год</button><button data-m="range">Интервал</button></div>
           <div class="drange" id="smRange" hidden><div class="in"><input type="date" id="smFrom"></div><span class="m">—</span><div class="in"><input type="date" id="smTo"></div><button class="gh" id="smReset" type="button" title="Убрать интервал — снова этот день">Сбросить</button></div>
         </div>
-        <div class="tiles" id="smTiles"></div><div class="tiles t4" id="smTiles2"></div><div id="smFmt"></div>
+        <div class="tiles" id="smTiles"></div><div class="tiles t4" id="smTiles2"></div>
         <div id="smRooms"></div>
       </div>
       <div class="card">
@@ -344,7 +336,7 @@
 
   <!-- МЕСЯЦ -->
   <section id="vMonth" hidden>
-    <div class="card" style="margin-bottom:20px"><h3 id="mSumT">Итоги месяца</h3><div class="tiles" id="mTiles"></div><div class="tiles t4" id="mTiles2"></div><div id="mFmt"></div></div>
+    <div class="card" style="margin-bottom:20px"><h3 id="mSumT">Итоги месяца</h3><div class="tiles" id="mTiles"></div><div class="tiles t4" id="mTiles2"></div></div>
     <div class="two">
       <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, в списке бай-инов останется только он</span></h3><p class="hint">В клетке: итог дня (зелёный — плюс, красный — минус), сколько турниров, «прод.» — заработано на продажах, EV — винрейт. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
@@ -375,7 +367,6 @@
       <div class="fbar">
         <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div>
         <div class="brng"><span class="m">от</span><div class="in"><em>$</em><input id="rLo" inputmode="decimal" placeholder="0"></div><span class="m">до</span><div class="in"><em>$</em><input id="rHi" inputmode="decimal" placeholder="∞"></div><span class="m" id="rRngN"></span></div><div class="sp"></div>
-        <div class="fbar2"><span class="m">Формат:</span><div class="chips fb" id="rFmts"></div></div>
         <div class="seg" id="rMode"><button data-m="sum">Общий график</button><button data-m="room">По румам</button></div>
       </div>
       <div id="rChart"></div><p class="hint" id="rAxis" style="margin:6px 0 0"></p>
@@ -490,28 +481,14 @@ $('#roomBar').onclick = e => { const b = e.target.closest('button'); if (b) togg
 
 /* ---------- состояние ---------- */
 let tab = 'day', day = today(), ym = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; })();
-let fRoom = 'ps', fCur = 'USD', editRate = null, fFmt = 'fo';
-const FMTS = [['fo', 'Фризаут'], ['tb', 'Турбо'], ['ht', 'Гипертурбо'], ['pko', 'PKO'], ['my', 'Мистери']];
-const fmtCell = e => e.fmt ? `<span class="fmb">${fmtName(e.fmt)}</span>` : '<span class="m">—</span>';
-const fmtName = id => (FMTS.find(x => x[0] === id) || [, 'Формат не указан'])[1];
-function paintFmt() { $('#fmtSeg').innerHTML = FMTS.map(([id, n]) => `<button type="button" data-f="${id}" class="${id === fFmt ? 'on' : ''}">${n}</button>`).join(''); }
-/* карточки по форматам: сколько сыграно и ROI (без продаж) */
-function fmtTiles(list) {
-  const g = new Map(); for (const e of list) { const k = e.fmt || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
-  if (!g.size) return '';
-  const order = [...FMTS.map(x => x[0]), ''].filter(k => g.has(k));
-  return '<div class="fmth">По форматам турниров</div><div class="tiles fmt">' + order.map(k => { const q = sum(g.get(k)), c = q.roi > 0 ? 'pos' : q.roi < 0 ? 'neg' : '';
-    return `<div class="tile ${c}"><small>${fmtName(k)}</small><b>${isFinite(q.roi) ? roiT(q.roi) : '—'}</b><span>ROI · сыграно ${q.qty} · ср. бай-ин ${money(q.avgBuy)}<br>результат ${sgn(q.pure)}</span></div>`; }).join('') + '</div>';
-}
+let fRoom = 'ps', fCur = 'USD', editRate = null;
 const ALLCUR = ['USD', 'EUR', 'CNY', 'RUB'];
 const cursOf = id => ALLCUR;                                   /* любая валюта у любого рума; по умолчанию — валюта рума */
 let editId = null, bScope = 'month', openBuy = null, rScope = 'month', rMode = 'sum';
 let rLo = NaN, rHi = NaN;                                        /* интервал бай-инов в $ */
 const rBuy = new Set();                                         // фильтр бай-инов на «Результатах»; пусто — все
 const inRng = e => (!isFinite(rLo) || e.buyin >= rLo - 0.005) && (!isFinite(rHi) || e.buyin <= rHi + 0.005);
-const rFmtSel = new Set();
-const rf0 = l => rngOn() ? l.filter(inRng) : rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
-const rf = l => rFmtSel.size ? rf0(l).filter(e => rFmtSel.has(e.fmt || '')) : rf0(l);
+const rf = l => rngOn() ? l.filter(inRng) : rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
 const rngOn = () => isFinite(rLo) || isFinite(rHi);
 const rngTxt = () => isFinite(rLo) && isFinite(rHi) ? 'от ' + moneyS(rLo) + ' до ' + moneyS(rHi) : isFinite(rLo) ? 'от ' + moneyS(rLo) : 'до ' + moneyS(rHi);
 const buyTxt = () => rngOn() ? rngTxt() : [...rBuy].map(bkLabel).join(', ');
@@ -561,14 +538,13 @@ function renderKpis() {
   const k = (cls, t, v, sub) => `<div class="kpi ${cls}"><small>${t}</small><b class="num">${v}</b><span>${sub}</span></div>`;
   const sg = v => (v > 0 ? '+' : '') + moneyS(v);
   $('#kpis').style.gridTemplateColumns = tab === 'res' ? 'repeat(5,1fr)' : 'repeat(4,1fr)';
-  $('#kpis').hidden = tab === 'day' || tab === 'month'; $('#rFmt').hidden = true;                     /* на «Дне» эти цифры — в «Сводке» */
+  $('#kpis').hidden = tab === 'day' || tab === 'month';                     /* на «Дне» эти цифры — в «Сводке» */
   if (tab === 'res') {
-    const s = sum(rf(list)); if (rBuy.size) label += ' · бай-ины ' + buyTxt(); if (rFmtSel.size) label += ' · ' + [...rFmtSel].map(k => k ? fmtName(k) : 'формат не указан').join(', ');
+    const s = sum(rf(list)); if (rBuy.size) label += ' · бай-ины ' + buyTxt();
     /* винрейт EV за тот же период: среднее, взвешенное по рукам (если руки внесены за все дни), иначе — среднее по дням */
     const pa = rScope === 'month' ? ym.y + '-' + pad(ym.m + 1) + '-01' : rScope === 'year' ? ym.y + '-01-01' : rScope === 'range' ? rFrom : '0000';
     const pb = rScope === 'month' ? ym.y + '-' + pad(ym.m + 1) + '-31' : rScope === 'year' ? ym.y + '-12-31' : rScope === 'range' ? rTo : '9999';
     const wv = wrOf(pa, pb);
-    { const h = fmtTiles(rf(list)); $('#rFmt').innerHTML = h; $('#rFmt').hidden = !h; }
     $('#kpis').innerHTML =
       k(s.my >= 0 ? 'main' : 'neg', 'Мой результат', sg(s.my), label + ', с учётом продаж') +
       k('em', 'Призовые', moneyS(s.prize), 'из них покупателям ' + moneyS(s.toBuyers)) +
@@ -578,7 +554,8 @@ function renderKpis() {
       k('', 'Средний бай-ин', isFinite(s.avgBuy) ? money(s.avgBuy) : '—', 'бай-ины всего ' + moneyS(s.total)) +
       k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : '')) +
       k(s.markup > 0 ? 'em' : '', 'Заработано на продажах', s.sQty ? '+' + moneyS(s.markup) : '—', 'продано турниров ' + s.sQty + ' из ' + s.qty + (s.sQty ? ' · ср. коэф. ' + coefT(s.coef) + ' · доля ' + pctT(s.pct) : '')) +
-      k((wv ? (wv.bb > 0 ? 'em' : wv.bb < 0 ? 'neg' : '') : '') + ' span2', 'Винрейт EV', wv ? bbT(wv.bb) : '—', wv ? 'bb/100 · ' + (wv.allH ? 'рук ' + f0.format(wv.hands) + ' · дней ' + wv.days : 'среднее за ' + wv.days + ' ' + plural(wv.days, 'день', 'дня', 'дней') + (wv.hands ? ' · рук ' + f0.format(wv.hands) : '')) : 'bb/100 — за период не внесён');
+      (() => { const { n, p } = plusDays(rf(list)); return k(n ? (p / n >= .5 ? 'em' : 'neg') : '', 'Плюсовых сессий', n ? pctT(p / n * 100) : '—', n ? 'в плюсе ' + p + ' из ' + n + ' ' + plural(n, 'дня', 'дней', 'дней') : 'нет игровых дней'); })() +
+      k((wv ? (wv.bb > 0 ? 'em' : wv.bb < 0 ? 'neg' : '') : ''), 'Винрейт EV', wv ? bbT(wv.bb) : '—', wv ? 'bb/100 · ' + (wv.allH ? 'рук ' + f0.format(wv.hands) + ' · дней ' + wv.days : 'среднее за ' + wv.days + ' ' + plural(wv.days, 'день', 'дня', 'дней') + (wv.hands ? ' · рук ' + f0.format(wv.hands) : '')) : 'bb/100 — за период не внесён');
     return;
   }
   $('#kpis').innerHTML =
@@ -593,7 +570,7 @@ const F = { date: $('#fDate'), name: $('#fName'), buy: $('#fBuy'), coef: $('#fCo
 function readForm() {
   const pct = num(F.pct.value) || 0, op = num(F.prize.value), ob = num(F.buy.value);
   const cur = fCur, rate = editRate ?? rateOf(cur);       // при правке — курс дня записи
-  return { date: F.date.value, name: F.name.value.trim(), room: fRoom, fmt: fFmt, cur, rate, ob, op: op > 0 ? op : 0,
+  return { date: F.date.value, name: F.name.value.trim(), room: fRoom, cur, rate, ob, op: op > 0 ? op : 0,
     buyin: ob > 0 ? r2(ob * rate) : NaN, coef: pct > 0 ? num(F.coef.value) : 1, pct,
     qty: Math.max(1, Math.round(num(F.qty.value) || 1)), prize: op > 0 ? r2(op * rate) : 0, note: F.note.value.trim() };
 }
@@ -606,7 +583,7 @@ function checkForm(e) {
   return '';
 }
 function renderCalc() {
-  const e = readForm();
+  const e = readForm(); $('#calc').hidden = false;
   const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v)), cl = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
   if (!(e.buyin > 0) || (e.pct > 0 && !(e.coef > 0))) {
     $('#calc').innerHTML = `<div class="full" style="border:0;padding:0">Введите бай-ин, коэффициент и процент — расчёт появится здесь. Без продажи — оставьте «Продаю» пустым или 0.</div>`; return;
@@ -615,9 +592,8 @@ function renderCalc() {
   const conv = e.cur !== 'USD' ? `<div class="full" style="border:0;padding:0 0 6px;color:var(--text)">${fmtCur(e.ob, e.cur)} = <b>${money(e.buyin)}</b>${e.op ? ' · призовые ' + fmtCur(e.op, e.cur) + ' = <b>' + money(e.prize) + '</b>' : ''} · курс ${rateTxt(e.cur, e.rate)}</div>` : '';
   const res = conv + `<div><small>Призовые</small><b class="num">${money(c.prize)}</b></div>
     <div><small>Мой результат${e.pct > 0 ? ' с учётом продажи' : ''}</small><b class="num ${cl(c.my)}">${sg(c.my)}</b></div>`;
-  if (!(e.pct > 0)) {
-    $('#calc').innerHTML = `${res}
-      <div class="full">Весь бай-ин мой${e.qty > 1 ? ' (' + e.qty + ' входа по ' + money(e.buyin) + ')' : ''}, все призовые — мои.</div>`;
+  if (!(e.pct > 0)) {                                   /* без продажи карточка расчёта не нужна */
+    $('#calc').hidden = true; $('#calc').innerHTML = '';
     return;
   }
   $('#calc').innerHTML = res + `
@@ -649,7 +625,7 @@ $('#fSave').onclick = () => {
   }
   const pl = data.settings.last || {};
   data.settings.last = sold(e) ? { buyin: e.buyin, coef: e.coef, pct: e.pct } : { buyin: e.buyin, coef: pl.coef, pct: pl.pct };
-  data.settings.room = e.room; data.settings.fmt = e.fmt;
+  data.settings.room = e.room;
   (data.settings.byRoom ||= {})[e.room] = { ob: e.ob, cur: e.cur, coef: sold(e) ? e.coef : null, pct: e.pct };   // у каждого рума свои последние значения
   day = e.date; syncYm();
   save(); render();
@@ -657,7 +633,7 @@ $('#fSave').onclick = () => {
 function startEdit(id) {
   const e = data.entries.find(x => x.id === id); if (!e) return;
   editId = id;
-  fRoom = e.room || 'ps'; fCur = e.cur || 'USD'; editRate = e.rate ?? 1; paintRoom(); fFmt = e.fmt || ''; paintFmt();
+  fRoom = e.room || 'ps'; fCur = e.cur || 'USD'; editRate = e.rate ?? 1; paintRoom();
   F.date.value = e.date; F.name.value = e.name || ''; F.buy.value = String(e.ob ?? e.buyin).replace('.', ','); F.coef.value = String(e.coef).replace('.', ',');
   F.pct.value = e.pct > 0 ? String(e.pct).replace('.', ',') : ''; F.qty.value = e.qty; F.note.value = e.note || '';
   F.prize.value = (e.op ?? e.prize) ? String(e.op ?? e.prize).replace('.', ',') : '';
@@ -666,7 +642,6 @@ function startEdit(id) {
   renderCalc(); render(); F.buy.focus();
 }
 function cancelEdit(keep) {
-  fFmt = data.settings.fmt || 'fo'; paintFmt();
   editId = null; editRate = null;
   $('#fTitle').textContent = 'Новый турнир'; $('#fSave').textContent = 'Добавить'; $('#fCancel').hidden = true;
   F.name.value = ''; F.note.value = ''; F.qty.value = '1'; F.prize.value = '';
@@ -718,7 +693,6 @@ $('#fRoomPop').onclick = e => {
   }
   $('#fRoomPop').hidden = true; $('#fRoomBtn').classList.remove('open'); paintRoom(); renderCalc(); F.buy.focus();
 };
-$('#fmtSeg').onclick = e => { const b = e.target.closest('button[data-f]'); if (!b) return; fFmt = b.dataset.f; paintFmt(); };
 $('#curSeg').onclick = e => {
   const b = e.target.closest('button[data-c]'); if (!b || b.dataset.c === fCur) return;
   fCur = b.dataset.c; if (editId) editRate = rateOf(fCur);
@@ -773,7 +747,7 @@ function entryRows(list, withDate) {
     const cur = (e.cur || 'USD') !== 'USD';
     return `<tr class="${editId === e.id ? 'edit' : ''}" data-id="${e.id}">
       <td class="m">${i + 1}</td>
-      <td>${roomDot(roomOf(e))}</td><td class="fm">${fmtCell(e)}</td>
+      <td>${roomDot(roomOf(e))}</td>
       <td class="sl">${sold(e) ? `<span class="badge e sold" title="продано по коэффициенту">✓ ×${coefT(e.coef)}</span>` : '<span class="m">—</span>'}</td>
       <td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${cur ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>
       <td>${c.prize ? (cur ? fmtCur(e.op, e.cur) + '<small class="m">' + money(c.prize) + '</small>' : money(c.prize)) : '<span class="m">—</span>'}</td>
@@ -782,8 +756,8 @@ function entryRows(list, withDate) {
       <td><span class="act"><button data-a="ed" title="Изменить"><svg class="i"><use href="#i-ed"/></svg></button><button data-a="cp" title="Повторить в этот день"><svg class="i"><use href="#i-cp"/></svg></button><button data-a="del" class="del" title="Удалить"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>`;
   }).join('');
   const s = sum(list);
-  return `<table class="dl"><colgroup><col style="width:40px"><col style="width:11%"><col style="width:112px"><col style="width:96px"><col><col><col style="width:62px"><col><col style="width:10%"><col style="width:10%"><col style="width:112px"></colgroup><thead><tr><th>№</th><th>Рум</th><th class="fm">Формат</th><th class="sl">Продажа</th><th>Бай-ин</th><th>Призовые</th><th>Продал</th><th>На продаже</th><th>Мой результат</th><th>С учётом продаж</th><th></th></tr></thead>
-    <tbody>${rows}</tbody><tfoot><tr><td colspan="3">Итого</td><td class="sl">${s.nominal ? `<span class="badge e sold">✓ ×${coefT(s.coef)}</span>` : ''}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="e">${s.nominal ? '+' + money(s.markup) : ''}</td>
+  return `<table class="dl"><colgroup><col style="width:46px"><col style="width:14%"><col style="width:118px"><col><col><col><col><col style="width:12%"><col style="width:12%"><col style="width:128px"></colgroup><thead><tr><th>№</th><th>Рум</th><th class="sl">Продажа</th><th>Бай-ин</th><th>Призовые</th><th>Продал</th><th>На продаже</th><th>Мой результат</th><th>С учётом продаж</th><th></th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="2">Итого</td><td class="sl">${s.nominal ? `<span class="badge e sold">✓ ×${coefT(s.coef)}</span>` : ''}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="e">${s.nominal ? '+' + money(s.markup) : ''}</td>
     <td class="${s.pure > 0 ? 'pos' : s.pure < 0 ? 'neg' : ''}">${sgn(s.pure)}</td><td class="${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
 }
 document.addEventListener('click', e => {
@@ -844,12 +818,13 @@ function sumTiles(a, b, list, oneDay) {
     t('mk', 'Заработано на коэффициенте', s0.sQty ? moneyS(s0.markup) : '—', 'наценка сверх номинала', s0.markup > 0 ? 'pos' : '') +
     t('cf', 'Средний коэффициент', s0.sQty ? coefT(s0.coef) : '—', 'взвешенный по проданному') +
     t('pc', 'Средняя доля продажи', s0.sQty ? pctT(s0.pct) : '—', s0.sQty ? 'остаётся у меня ' + pctT(100 - s0.pct) : 'продаж нет') +
-    (() => { const by = new Map(); for (const e of list) by.set(e.date, (by.get(e.date) || 0) + calc(e).my);
-      const n = by.size, p = [...by.values()].filter(v => v > 0).length;
-      return t('up', 'Плюсовых сессий', n ? pctT(p / n * 100) : '—', n ? 'в плюсе ' + p + ' из ' + n + ' ' + plural(n, 'дня', 'дней', 'дней') : 'нет игровых дней', n ? (p / n >= .5 ? 'pos' : 'neg') : ''); })() +
+    (oneDay ? '' : (() => { const { n, p } = plusDays(list);
+      return t('up', 'Плюсовых сессий', n ? pctT(p / n * 100) : '—', n ? 'в плюсе ' + p + ' из ' + n + ' ' + plural(n, 'дня', 'дней', 'дней') : 'нет игровых дней', n ? (p / n >= .5 ? 'pos' : 'neg') : ''); })()) +
     t('sq', 'Турниров с продажей', s0.sQty, s0.qty > s0.sQty ? 'и без продажи ' + (s0.qty - s0.sQty) : s0.qty ? 'все с продажей' : 'нет турниров');
   return [row1, row2];
 }
+/* плюсовые сессии: дни, где мой результат (с учётом продаж) больше нуля */
+function plusDays(list) { const by = new Map(); for (const e of list) by.set(e.date, (by.get(e.date) || 0) + calc(e).my); return { n: by.size, p: [...by.values()].filter(v => v > 0).length }; }
 function hourOf(a, b, list) {
   const days = Object.entries(data.wr || {}).filter(([d, v]) => d >= a && d <= b && v.min > 0);
   if (!days.length) return null;
@@ -875,7 +850,7 @@ function renderSum() {
   $('#smLabel').textContent = label + (gRoom.size ? ' · ' + [...gRoom].map(id => roomById(id).name).join(', ') : '');
   const list = E().filter(e => e.date >= a && e.date <= b), s0 = sum(list), w = wrOf(a, b);
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
-  const [r1, r2] = sumTiles(a, b, list, smMode === 'day'); $('#smTiles').innerHTML = r1; $('#smTiles2').innerHTML = r2; $('#smFmt').innerHTML = fmtTiles(list);
+  const [r1, r2] = sumTiles(a, b, list, smMode === 'day'); $('#smTiles').innerHTML = r1; $('#smTiles2').innerHTML = r2; $('#smTiles2').classList.add('c4');
   /* ввод винрейта — только в режиме «День» */
   $('#wrDay').textContent = fmtDay(day);
   if (wrShown !== day) {                                   /* другой день — показываем то, что сохранено за него */
@@ -1023,7 +998,7 @@ function renderMonth() {
   }
   $('#cal').innerHTML = h;
   const pref = ym.y + '-' + pad(ym.m + 1) + '-';
-  { const [r1, r2] = sumTiles(pref + '01', pref + pad(dim), inMonth(ym.y, ym.m), false); $('#mTiles').innerHTML = r1; $('#mTiles2').innerHTML = r2; $('#mFmt').innerHTML = fmtTiles(inMonth(ym.y, ym.m));
+  { const [r1, r2] = sumTiles(pref + '01', pref + pad(dim), inMonth(ym.y, ym.m), false); $('#mTiles').innerHTML = r1; $('#mTiles2').innerHTML = r2;
     $('#mSumT').textContent = 'Итоги — ' + MON[ym.m] + ' ' + ym.y + (gRoom.size ? ' · ' + [...gRoom].map(id => roomById(id).name).join(', ') : ''); }
   if (mSel && !mSel.startsWith(pref)) mSel = null;
   renderMonthList();
@@ -1052,10 +1027,10 @@ function renderMonthList() {
     const list = byDate(mSel), s0 = sum(list);
     $('#mBuyT').textContent = 'Бай-ины ' + fmtDay(mSel);
     if (!list.length) { $('#mBuy').innerHTML = '<div class="empty"><b>В этот день турниров нет</b></div>'; return; }
-    $('#mBuy').innerHTML = `<table class="ml"><thead><tr><th>№</th><th>Рум</th><th class="fm">Формат</th><th>Бай-ин</th><th>Призовые</th><th>Результат без продаж</th></tr></thead><tbody>${list.map((e, i) => { const q = calc(e);
-      return `<tr><td class="m">${i + 1}</td><td>${roomDot(roomOf(e))}</td><td class="fm">${fmtCell(e)}</td><td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${cur(e) ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>
+    $('#mBuy').innerHTML = `<table class="ml"><thead><tr><th>№</th><th>Рум</th><th>Бай-ин</th><th>Призовые</th><th>Результат без продаж</th></tr></thead><tbody>${list.map((e, i) => { const q = calc(e);
+      return `<tr><td class="m">${i + 1}</td><td>${roomDot(roomOf(e))}</td><td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${cur(e) ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>
         <td>${q.prize ? (cur(e) ? fmtCur(e.op, e.cur) + '<small class="m">' + money(q.prize) + '</small>' : money(q.prize)) : '<span class="m">—</span>'}</td><td class="${cls(q.pure)}"><b>${sgn(q.pure)}</b></td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td colspan="3">Итого · ${s0.qty} ${plural(s0.qty, 'турнир', 'турнира', 'турниров')}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.pure)}">${sgn(s0.pure)}</td></tr></tfoot></table>`;
+      <tfoot><tr><td colspan="2">Итого · ${s0.qty} ${plural(s0.qty, 'турнир', 'турнира', 'турниров')}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.pure)}">${sgn(s0.pure)}</td></tr></tfoot></table>`;
     return;
   }
   $('#mBuyT').textContent = 'Бай-ины месяца';
@@ -1170,15 +1145,12 @@ function renderBuyChips() {
   const n = [...rBuy].filter(k => m.has(k)).length;
   $('#rRngN').textContent = rngOn() ? (n ? 'бай-инов: ' + n + ' (' + [...rBuy].filter(k => m.has(k)).sort((a, b) => m.get(a) - m.get(b)).map(bkLabel).join(', ') + ')' : 'в этом интервале турниров нет') : '';
   for (const b of $('#rMode').children) b.classList.toggle('on', b.dataset.m === rMode);
-  const has = new Set(E().map(e => e.fmt || ''));
-  $('#rFmts').innerHTML = `<button class="all ${rFmtSel.size ? '' : 'on'}" data-f="*">Все форматы</button>` + [...FMTS.map(x => x[0]), ''].filter(k => has.has(k) || rFmtSel.has(k)).map(k => `<button class="${rFmtSel.has(k) ? 'on' : ''}" data-f="${k}">${k ? fmtName(k) : 'не указан'}</button>`).join('');
 }
 const clearRange = () => { rLo = rHi = NaN; $('#rLo').value = $('#rHi').value = ''; };
 const toggleBuy = b => { if (rngOn()) { clearRange(); rBuy.clear(); } if (b === '') rBuy.clear(); else rBuy.has(b) ? rBuy.delete(b) : rBuy.add(b); render(); };
 const rngInput = () => { const p = v => { const x = num(v.replace(/[\s$]/g, '')); return v.trim() && isFinite(x) ? x : NaN; };
   rLo = p($('#rLo').value); rHi = p($('#rHi').value); applyRange(); render(); };
 $('#rLo').addEventListener('input', rngInput); $('#rHi').addEventListener('input', rngInput);
-$('#rFmts').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.f; if (k === '*') rFmtSel.clear(); else rFmtSel.has(k) ? rFmtSel.delete(k) : rFmtSel.add(k); render(); };
 $('#rBuys').onclick = e => { const b = e.target.closest('button'); if (b) toggleBuy(b.dataset.b); };
 $('#rMode').onclick = e => { const b = e.target.closest('button'); if (b) { rMode = b.dataset.m; render(); } };
 /* таблица результатов по группам (бай-ины / румы) */
@@ -1312,7 +1284,7 @@ document.addEventListener('keydown', e => {
   data = await api.load();
   data.settings ||= {}; data.wr ||= {};
   F.date.value = day;
-  fRoom = data.settings.room || 'ps'; fFmt = data.settings.fmt || 'fo'; paintFmt();
+  fRoom = data.settings.room || 'ps';
   fCur = ((data.settings.byRoom || {})[fRoom] || {}).cur || roomById(fRoom).cur;
   const l = (data.settings.byRoom || {})[fRoom] ? { ...(data.settings.byRoom[fRoom]), buyin: data.settings.byRoom[fRoom].ob } : data.settings.last;
   paintRoom(); loadRates();
