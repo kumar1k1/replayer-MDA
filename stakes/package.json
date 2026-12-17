@@ -1,7 +1,7 @@
 {
   "name": "prodazha-doley",
   "productName": "Результаты игры",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Учёт продажи долей в турнирах: бай-ин, коэффициент, процент, статистика по дням, месяцам и бай-инам",
   "main": "main.cjs",
   "private": true,
