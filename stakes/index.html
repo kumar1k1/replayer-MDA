@@ -194,7 +194,7 @@
   table.dl td { vertical-align:middle; height:58px; padding-top:7px; padding-bottom:7px; }
   table.dl td small.m { margin-top:2px; }
   table.dl th:last-child, table.dl td:last-child { text-align:right; padding-right:4px; }
-  table.dl tfoot td:nth-child(2) { text-align:right; }
+  table.dl tfoot td:nth-child(3) { text-align:right; }
   table.dl tfoot td { height:auto; padding-top:13px; padding-bottom:13px; }
   .badge.e.ns { font-size:11.5px; padding:2px 7px; }
   .dhead { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
@@ -223,6 +223,7 @@
   .cell.has.up { background:linear-gradient(160deg, rgba(52,211,153,.10), rgba(52,211,153,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(52,211,153,.55); }
   .cell.has.dn { background:linear-gradient(160deg, rgba(248,113,113,.10), rgba(248,113,113,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(248,113,113,.55); }
   .cell.sel { outline:2px solid var(--gold); outline-offset:-2px; box-shadow:0 0 0 4px rgba(251,191,36,.15); }
+  table.dl .sl { text-align:left; } .badge.sold { white-space:nowrap; }
   table.dl th { white-space:normal; line-height:1.3; vertical-align:bottom; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
@@ -324,7 +325,7 @@
       </div>
       <div class="card">
         <div class="dhead"><h3 id="dcTitle">Мой результат</h3>
-          <div class="seg" id="dcMode"><button data-m="day" class="on">Этот день</button><button data-m="range">Интервал</button></div>
+          <div class="seg" id="dcMode" hidden><button data-m="day" class="on">Этот день</button><button data-m="range">Интервал</button></div>
           <div class="drange" id="dcRange" hidden><div class="in"><input type="date" id="dcFrom"></div><span class="m">—</span><div class="in"><input type="date" id="dcTo"></div></div>
         </div>
         <p class="hint" id="dcHint"></p><div class="chips fb" id="dcRooms" style="margin-bottom:8px"></div><div id="dChart"></div></div>
@@ -740,17 +741,21 @@ function entryRows(list, withDate) {
   if (!list.length) return '';
   const rows = list.map((e, i) => {
     const c = calc(e);
+    const cur = (e.cur || 'USD') !== 'USD';
     return `<tr class="${editId === e.id ? 'edit' : ''}" data-id="${e.id}">
       <td class="m">${i + 1}</td>
-      <td>${roomDot(roomOf(e))}</td><td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${(e.cur || 'USD') !== 'USD' ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>${sold(e) ? `<td><span class="badge">×${coefT(e.coef)}</span></td><td>${pctT(e.pct)}</td><td class="e">+${money(c.markup)}</td>`
-        : `<td><span class="badge e ns">без продажи</span></td><td class="m">—</td><td class="m">—</td>`}
-      <td>${c.prize ? ((e.cur || 'USD') !== 'USD' ? fmtCur(e.op, e.cur) + '<small class="m">' + money(c.prize) + '</small>' : money(c.prize)) : '<span class="m">—</span>'}</td><td class="${c.pure > 0 ? 'pos' : c.pure < 0 ? 'neg' : ''}">${sgn(c.pure)}</td><td class="${c.my > 0 ? 'pos' : c.my < 0 ? 'neg' : ''}">${sgn(c.my)}</td>
+      <td>${roomDot(roomOf(e))}</td>
+      <td class="sl">${sold(e) ? `<span class="badge e sold" title="продано по коэффициенту">✓ ×${coefT(e.coef)}</span>` : '<span class="m">—</span>'}</td>
+      <td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${cur ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>
+      <td>${c.prize ? (cur ? fmtCur(e.op, e.cur) + '<small class="m">' + money(c.prize) + '</small>' : money(c.prize)) : '<span class="m">—</span>'}</td>
+      ${sold(e) ? `<td>${pctT(e.pct)}</td><td class="e">+${money(c.markup)}</td>` : '<td class="m">—</td><td class="m">—</td>'}
+      <td class="${c.pure > 0 ? 'pos' : c.pure < 0 ? 'neg' : ''}">${sgn(c.pure)}</td><td class="${c.my > 0 ? 'pos' : c.my < 0 ? 'neg' : ''}">${sgn(c.my)}</td>
       <td><span class="act"><button data-a="ed" title="Изменить"><svg class="i"><use href="#i-ed"/></svg></button><button data-a="cp" title="Повторить в этот день"><svg class="i"><use href="#i-cp"/></svg></button><button data-a="del" class="del" title="Удалить"><svg class="i"><use href="#i-x"/></svg></button></span></td></tr>`;
   }).join('');
   const s = sum(list);
-  return `<table class="dl"><colgroup><col style="width:46px"><col style="width:15%"><col><col style="width:120px"><col><col><col><col style="width:12%"><col style="width:12%"><col style="width:128px"></colgroup><thead><tr><th>№</th><th>Рум</th><th>Бай-ин</th><th>Коэф.</th><th>Продал</th><th>На продаже</th><th>Призовые</th><th>Мой результат</th><th>С учётом продаж</th><th></th></tr></thead>
-    <tbody>${rows}</tbody><tfoot><tr><td colspan="2">Итого</td><td>${money(s.total)}</td><td>${s.nominal ? `<span class="badge">×${coefT(s.coef)}</span>` : ''}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="e">${s.nominal ? '+' + money(s.markup) : ''}</td>
-    <td>${money(s.prize)}</td><td class="${s.pure > 0 ? 'pos' : s.pure < 0 ? 'neg' : ''}">${sgn(s.pure)}</td><td class="${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
+  return `<table class="dl"><colgroup><col style="width:46px"><col style="width:14%"><col style="width:118px"><col><col><col><col><col style="width:12%"><col style="width:12%"><col style="width:128px"></colgroup><thead><tr><th>№</th><th>Рум</th><th class="sl">Продажа</th><th>Бай-ин</th><th>Призовые</th><th>Продал</th><th>На продаже</th><th>Мой результат</th><th>С учётом продаж</th><th></th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="2">Итого</td><td class="sl">${s.nominal ? `<span class="badge e sold">✓ ×${coefT(s.coef)}</span>` : ''}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td>${s.nominal ? pctT(s.pct) : ''}</td><td class="e">${s.nominal ? '+' + money(s.markup) : ''}</td>
+    <td class="${s.pure > 0 ? 'pos' : s.pure < 0 ? 'neg' : ''}">${sgn(s.pure)}</td><td class="${s.my > 0 ? 'pos' : s.my < 0 ? 'neg' : ''}">${sgn(s.my)}</td><td></td></tr></tfoot></table>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.act button'); if (!b) return;
@@ -907,8 +912,8 @@ function renderDayChart() {
   const a = dcMode === 'range' ? dcFrom : day, b = dcMode === 'range' ? dcTo : day;
   const list = E().filter(e => e.date >= a && e.date <= b).sort((x, y) => x.date.localeCompare(y.date) || (x.created || 0) - (y.created || 0));
   const s0 = sum(list);
-  $('#dcHint').innerHTML = (dcMode === 'range' ? fmtShort(a) + ' ' + parseD(a).getFullYear() + ' — ' + fmtShort(b) + ' ' + parseD(b).getFullYear() + ' · по дням' : fmtDay(day) + ' · по турнирам по порядку') +
-    (list.length ? ` · турниров ${s0.qty}, мой результат <b class="${s0.my >= 0 ? 'pos' : 'neg'}">${sgn(s0.my)}</b>` : '');
+  $('#dcTitle').textContent = 'Мой результат — ' + fmtShort(day);
+  $('#dcHint').textContent = list.length ? 'Турниров: ' + s0.qty : '';
   if (!list.length) { $('#dChart').innerHTML = `<div class="empty"><b>${dcMode === 'range' ? 'За этот интервал турниров нет' : 'В этот день турниров нет'}</b></div>`; return; }
   const rooms = [...new Set(list.map(roomOf))].sort((x, y) => ROOMS.findIndex(m => m.id === x) - ROOMS.findIndex(m => m.id === y));
   let pts, groups;
