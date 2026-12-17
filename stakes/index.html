@@ -527,9 +527,9 @@ function renderKpis() {
     $('#kpis').innerHTML =
       k(s.my >= 0 ? 'main' : 'neg', 'Мой результат', sg(s.my), label + ', с учётом продаж') +
       k('', 'Мой ROI', isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—', 'к моим деньгам в турнирах ' + moneyS(Math.max(0, s.myIn))) +
+      k('em', 'Призовые', moneyS(s.prize), 'из них покупателям ' + moneyS(s.toBuyers)) +
       k('', 'ROI без продаж', isFinite(s.roi) ? (s.roi > 0 ? '+' : '') + pctT(s.roi) : '—', 'без продаж ' + sg(s.pure)) +
       k('', 'Средний бай-ин', isFinite(s.avgBuy) ? money(s.avgBuy) : '—', 'бай-ины всего ' + moneyS(s.total)) +
-      k('em', 'Призовые', moneyS(s.prize), 'из них покупателям ' + moneyS(s.toBuyers)) +
       k('', 'Турниров', f0.format(s.qty), 'в призах ' + s.itm + (s.n ? ' из ' + s.n + ' записей' : ''));
     return;
   }
