@@ -58,6 +58,11 @@ const JS = {
   SM: `(smMode = 'month', render(), 1)`,
   DCS: `(dcSel.add('gg'), dcSel.add('pd'), renderDayChart(), document.getElementById('dChart').scrollIntoView({ block: 'end' }), 1)`,
   WRC: `(document.getElementById('wrBb').value = '12,5', document.getElementById('wrBb').dispatchEvent(new Event('input')), document.getElementById('smWr').scrollIntoView({ block: 'end' }), 1)`,
+  WR2: `(async () => { const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); }; const st = () => document.getElementById('wrSt').className.split(' ')[1] + ': ' + document.getElementById('wrSt').innerText;
+    const o = [st()]; put('wrBb', '38.4'); put('wrHands', '767'); o.push(st(), JSON.stringify(data.wr[day] || null));
+    document.getElementById('wrBb').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); o.push(st(), JSON.stringify(data.wr[day]));
+    put('wrBb', '40'); o.push(st()); document.getElementById('dPrev').click(); o.push(document.getElementById('wrBb').value + '|' + st()); document.getElementById('dNext').click(); o.push(document.getElementById('wrBb').value + '|' + st());
+    document.getElementById('wrBb').scrollIntoView({ block: 'center' }); await flushAll(); return o; })()`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {

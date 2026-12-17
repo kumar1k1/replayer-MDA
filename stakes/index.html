@@ -68,6 +68,12 @@
   .wrday { color:var(--text2); font-size:13.5px; margin-top:-6px; }
   .wrcard .in em.r { left:auto; right:14px; font-size:13px; }
   .wrcard .hint { margin:0; }
+  .wrbtns { display:flex; gap:10px; } .wrbtns .btn { flex:1; background:linear-gradient(180deg,#34d399,#10b981); box-shadow:0 8px 22px rgba(16,185,129,.25); }
+  .wrst { border-radius:11px; padding:10px 13px; font-size:13.5px; line-height:1.45; }
+  .wrst.ok { background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.35); color:var(--em); }
+  .wrst.wait { background:rgba(251,191,36,.10); border:1px solid rgba(251,191,36,.35); color:var(--gold); }
+  .wrst.none { background:var(--bg); border:1px solid var(--line); color:var(--mute); }
+  .wrst b { color:var(--text); }
   .fl label { display:block; font-size:11.5px; color:var(--mute); font-weight:650; text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
   .in { display:flex; align-items:center; background:var(--bg); border:1px solid var(--line2); border-radius:12px; padding:0 13px; transition:.15s; }
   .in:focus-within { border-color:rgba(251,191,36,.55); box-shadow:0 0 0 4px rgba(251,191,36,.1); }
@@ -274,7 +280,9 @@
         <div class="fl"><label>EV bb/100</label><div class="in big"><input id="wrBb" inputmode="decimal" placeholder="0"><em class="r">bb/100</em></div></div>
         <div class="fl"><label>Рук <span class="m">— не обязательно</span></label><div class="in big"><input id="wrHands" inputmode="numeric" placeholder="0"></div></div>
       </div>
-      <p class="hint" id="wrNote">Общий за день по всем румам. Сохраняется сразу. За месяц, год и интервал — в «Сводке».</p>
+      <div class="wrbtns"><button class="btn" id="wrOk" type="button">Сохранить за этот день</button><button class="gh" id="wrDel" type="button" hidden>Удалить</button></div>
+      <div class="wrst" id="wrSt"></div>
+      <p class="hint">Общий за день по всем румам. За месяц, год и интервал — в «Сводке».</p>
     </div>
     </div>
     <div class="list">
@@ -739,7 +747,7 @@ function wrOf(a, b) {
   const bb = allH ? w.reduce((t, v) => t + v.bb * v.hands, 0) / hands : w.reduce((t, v) => t + v.bb, 0) / w.length;
   return { bb, days: w.length, hands, allH };
 }
-const bbT = v => (v > 0 ? '+' : v < 0 ? '−' : '') + f2.format(Math.abs(v)).replace(/,00$/, '');
+const bbT = v => (v > 0 ? '+' : v < 0 ? '−' : '') + f2.format(Math.abs(v)).replace(/,00$/, '').replace(/(,\d)0$/, '$1');
 const roiT = v => isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + pctT(Math.abs(v)) : '—';
 function renderSum() {
   for (const b of $('#smMode').children) b.classList.toggle('on', b.dataset.m === smMode);
@@ -758,10 +766,11 @@ function renderSum() {
     t('wr', 'Винрейт', w ? bbT(w.bb) : '—', w ? 'EV bb/100' + (smMode === 'day' ? (w.hands ? ' · рук ' + f0.format(w.hands) : '') : ' · дней ' + w.days + (w.allH ? ' · рук ' + f0.format(w.hands) : '')) : 'EV bb/100 — не внесён', w ? cls(w.bb) : '');
   /* ввод винрейта — только в режиме «День» */
   $('#wrDay').textContent = fmtDay(day);
-  if (document.activeElement !== $('#wrBb') && document.activeElement !== $('#wrHands')) {
-    const v = (data.wr || {})[day];
+  if (wrShown !== day) {                                   /* другой день — показываем то, что сохранено за него */
+    wrShown = day; const v = (data.wr || {})[day];
     $('#wrBb').value = v && isFinite(v.bb) ? String(v.bb).replace('.', ',') : ''; $('#wrHands').value = v && v.hands ? String(v.hands) : '';
   }
+  wrStatus();
   /* по румам */
   if (!list.length) { $('#smRooms').innerHTML = ''; return; }
   const g = new Map(); for (const e of list) { const k = roomOf(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
@@ -773,13 +782,31 @@ function renderSum() {
 $('#smMode').onclick = e => { const b = e.target.closest('button'); if (b) { smMode = b.dataset.m; renderSum(); } };
 $('#smFrom').onchange = () => { if ($('#smFrom').value) { smFrom = $('#smFrom').value; renderSum(); } };
 $('#smTo').onchange = () => { if ($('#smTo').value) { smTo = $('#smTo').value; renderSum(); } };
-const wrSave = () => {
-  const bb = num($('#wrBb').value.replace('−', '-')), h = Math.round(num($('#wrHands').value.replace(/\s/g, '')));
-  data.wr ||= {};
-  if (isFinite(bb)) data.wr[day] = { bb, ...(h > 0 ? { hands: h } : {}) }; else delete data.wr[day];
-  save(); renderSum();
+/* винрейт за день: сохраняется кнопкой; под ней — что сохранено за этот день, или что изменения ещё не сохранены */
+let wrShown = null;
+const wrRead = () => ({ bb: num($('#wrBb').value.replace('−', '-')), h: Math.round(num($('#wrHands').value.replace(/\s/g, ''))) });
+const wrTxt = v => '<b>' + bbT(v.bb) + ' bb/100</b>' + (v.hands ? ' · <b>' + f0.format(v.hands) + '</b> рук' : '');
+function wrStatus() {
+  const v = (data.wr || {})[day], n = wrRead(), st = $('#wrSt');
+  const same = v ? n.bb === v.bb && (n.h > 0 ? n.h : 0) === (v.hands || 0) : !isFinite(n.bb) && !(n.h > 0);
+  $('#wrDel').hidden = !v;
+  if (v && same) { st.className = 'wrst ok'; st.innerHTML = '✓ Сохранено за ' + fmtDay(day) + ': ' + wrTxt(v); }
+  else if (v) { st.className = 'wrst wait'; st.innerHTML = 'Изменено, но не сохранено. Сейчас за ' + fmtShort(day) + ' сохранено: ' + wrTxt(v) + '. Нажмите «Сохранить».'; }
+  else if (!same) { st.className = 'wrst wait'; st.innerHTML = 'Не сохранено — нажмите «Сохранить за этот день» (или Enter).'; }
+  else { st.className = 'wrst none'; st.innerHTML = 'За ' + fmtDay(day) + ' винрейт не внесён.'; }
+}
+function wrSave() {
+  const n = wrRead();
+  if (!isFinite(n.bb)) return toast('Введите винрейт EV bb/100, например 12,5 или −3');
+  data.wr ||= {}; data.wr[day] = { bb: n.bb, ...(n.h > 0 ? { hands: n.h } : {}) };
+  save(); renderSum(); toast('Винрейт сохранён за ' + fmtDay(day) + ': ' + bbT(n.bb) + ' bb/100' + (n.h > 0 ? ' · ' + f0.format(n.h) + ' рук' : ''));
+}
+$('#wrOk').onclick = wrSave;
+$('#wrDel').onclick = () => {
+  const old = data.wr[day], d = day; delete data.wr[day]; wrShown = null; save(); renderSum();
+  toast('Винрейт за ' + fmtShort(d) + ' удалён', () => { data.wr[d] = old; wrShown = null; save(); renderSum(); });
 };
-$('#wrBb').addEventListener('input', wrSave); $('#wrHands').addEventListener('input', wrSave);
+for (const id of ['#wrBb', '#wrHands']) { $(id).addEventListener('input', wrStatus); $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); wrSave(); } }); }
 
 /* график под списком дня: мой результат нарастающим итогом — всего и по каждому руму; за день (по турнирам) или за интервал (по дням) */
 let dcMode = 'day', dcFrom = null, dcTo = null;
