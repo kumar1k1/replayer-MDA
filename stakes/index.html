@@ -204,13 +204,13 @@
   .drange { display:flex; align-items:center; gap:8px; }
   .drange .in { width:150px; } .drange input { padding:7px 10px; font-size:13.5px; }
   .tiles { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin:14px 0 4px; }
-  .tile { background:linear-gradient(170deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:3px; }
+  .tile { background:linear-gradient(170deg,var(--bg2),var(--bg1)); border:1px solid var(--line); border-radius:14px; padding:16px 12px 14px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; }
   .tiles.t4.c4 { grid-template-columns:repeat(4,1fr); } .tiles.t4 { grid-template-columns:repeat(5,1fr); margin-top:12px; }
-  .tile .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(251,191,36,.12); color:var(--gold); margin-bottom:6px; }
+  .tile .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:rgba(251,191,36,.12); color:var(--gold); margin-bottom:8px; flex:none; }
   .tile .ic svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  .tile small { color:var(--mute); font-size:11.5px; font-weight:650; text-transform:uppercase; letter-spacing:.07em; }
+  .tile small { color:var(--mute); font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.06em; line-height:1.35; min-height:2.7em; display:flex; align-items:center; justify-content:center; }
   .tile b { font-size:24px; font-weight:750; letter-spacing:-.02em; }
-  .tile span { color:var(--mute); font-size:12px; }
+  .tile span { color:var(--mute); font-size:12px; line-height:1.45; }
   .tile.pos b { color:var(--em); } .tile.neg b { color:var(--red); }
   .card.sm #smRooms table { margin-top:10px; }
   .cell .ch { display:flex; align-items:center; justify-content:space-between; gap:4px; }
@@ -225,7 +225,7 @@
   .cell.has.up { background:linear-gradient(160deg, rgba(52,211,153,.10), rgba(52,211,153,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(52,211,153,.55); }
   .cell.has.dn { background:linear-gradient(160deg, rgba(248,113,113,.10), rgba(248,113,113,.01) 70%), var(--bg2); box-shadow:inset 3px 0 0 rgba(248,113,113,.55); }
   .cell.sel { outline:2px solid var(--gold); outline-offset:-2px; box-shadow:0 0 0 4px rgba(251,191,36,.15); }
-  .tile b .two { display:flex; gap:22px; font-size:inherit; } .tile b .two > span { display:flex; flex-direction:column; font-size:inherit; color:var(--text); } .tile .two i { font-style:normal; font-size:11.5px; font-weight:500; color:var(--mute); margin-top:2px; } .tile b .two > span.pos { color:var(--em); } .tile b .two > span.neg { color:var(--red); }
+  .tile b .two { display:flex; justify-content:center; gap:16px; font-size:21px; } .tile b .two i { white-space:nowrap; } .tile b .two > span { display:flex; flex-direction:column; font-size:inherit; color:var(--text); } .tile .two i { font-style:normal; font-size:11.5px; font-weight:500; color:var(--mute); margin-top:2px; } .tile b .two > span.pos { color:var(--em); } .tile b .two > span.neg { color:var(--red); }
   table.dl .sl { text-align:left; } .badge.sold { white-space:nowrap; }
   table.dl th { white-space:normal; line-height:1.3; vertical-align:bottom; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
