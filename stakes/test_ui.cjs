@@ -63,6 +63,8 @@ const JS = {
     document.getElementById('wrBb').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); o.push(st(), JSON.stringify(data.wr[day]));
     put('wrBb', '40'); o.push(st()); document.getElementById('dPrev').click(); o.push(document.getElementById('wrBb').value + '|' + st()); document.getElementById('dNext').click(); o.push(document.getElementById('wrBb').value + '|' + st());
     document.getElementById('wrBb').scrollIntoView({ block: 'center' }); await flushAll(); return o; })()`,
+  MSEL: `(setTab('month'), document.querySelector('#cal [data-day="' + today() + '"]').click(), [tab, mSel, document.getElementById('mBuyT').textContent])`,
+  RRNG: `(()=>{try{return (setTab('res'), document.querySelector('#rScope [data-s=range]').click(), document.getElementById('rFrom').value = '2026-12-05', document.getElementById('rFrom').dispatchEvent(new Event('change')), [rFrom, rTo, document.getElementById('rTitle').textContent, document.getElementById('rAxis').textContent, document.getElementById('rTblTitle').textContent])}catch(e){return e.stack}})()`,
   SYNC: `(() => { const o = []; shiftPeriod(-1); o.push([day, F.date.value]); shiftPeriod(-1); o.push([day, F.date.value]); document.getElementById('dNext').click(); o.push([day, F.date.value]); F.date.value = '2026-11-05'; F.date.dispatchEvent(new Event('input')); o.push([day, F.date.value, document.getElementById('pLabel').textContent]); return o; })()`,
 };
 app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', async () => {

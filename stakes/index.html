@@ -181,6 +181,8 @@
   .rate .warn { color:var(--red); }
   .ratebox { border:1px dashed var(--line2); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px; }
   td small.m { display:block; font-size:11.5px; }
+  table.ml th:nth-child(2), table.ml td:nth-child(2) { text-align:left; }
+  table.ml tfoot td:nth-child(2) { text-align:right; }
   table.dl { table-layout:fixed; }
   table.dl th:nth-child(2), table.dl td:nth-child(2) { text-align:left; }
   table.dl td { vertical-align:middle; height:58px; padding-top:7px; padding-bottom:7px; }
@@ -202,6 +204,7 @@
   .tile span { color:var(--mute); font-size:12px; }
   .tile.pos b { color:var(--em); } .tile.neg b { color:var(--red); }
   .card.sm #smRooms table { margin-top:10px; }
+  .cell.sel { outline:2px solid var(--gold); outline-offset:-2px; box-shadow:0 0 0 4px rgba(251,191,36,.15); }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0; transition:.25s; background:#151a22; border:1px solid var(--line2);
     padding:11px 18px; border-radius:12px; box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:60; display:flex; gap:14px; align-items:center; }
   .toast.on { opacity:1; transform:translateX(-50%); }
@@ -311,10 +314,10 @@
   <!-- МЕСЯЦ -->
   <section id="vMonth" hidden>
     <div class="two">
-      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, чтобы открыть его</span></h3><p class="hint">В клетке: получено от продаж, наценка, сколько турниров и мой результат дня.</p><div class="cal" id="cal"></div></div>
+      <div class="card"><h3>Календарь <span class="sub2">— нажмите на день, справа появятся его бай-ины</span></h3><p class="hint">В клетке: получено от продаж, наценка, сколько турниров и мой результат дня. Нажмите на день ещё раз — снова весь месяц.</p><div class="cal" id="cal"></div></div>
       <div style="display:flex;flex-direction:column;gap:20px">
-        <div class="card"><h3>По дням</h3><div id="mChart"></div></div>
-        <div class="card"><h3>Бай-ины месяца</h3><div id="mBuy"></div></div>
+        <div class="card"><h3 id="mChartT">Мой результат нарастающим итогом</h3><p class="hint" id="mChartH"></p><div id="mChart"></div></div>
+        <div class="card"><div class="dhead"><h3 id="mBuyT">Бай-ины месяца</h3><div class="sp"></div><button class="gh" id="mOpen" hidden>Открыть день →</button></div><div id="mBuy"></div></div>
       </div>
     </div>
   </section>
@@ -334,14 +337,14 @@
   <section id="vRes" hidden style="display:flex;flex-direction:column;gap:20px">
     <div class="card">
       <div class="dhead"><h3 id="rTitle">Результаты нарастающим итогом</h3><div class="sp"></div>
-        <div class="seg" id="rScope"><button data-s="month">Месяц по дням</button><button data-s="year">Год</button><button data-s="all">Всё время</button></div></div>
+        <div class="drange" id="rRange" hidden><div class="in"><input type="date" id="rFrom"></div><span class="m">—</span><div class="in"><input type="date" id="rTo"></div></div><div class="seg" id="rScope"><button data-s="month">Месяц</button><button data-s="year">Год</button><button data-s="all">Всё время</button><button data-s="range">Интервал</button></div></div>
       <p class="hint">Все турниры (или выбранные бай-ины) — с продажей и без. <b class="g" style="font-weight:600">Мой результат</b> — с учётом продаж: получено от покупателей + моя часть призовых − весь бай-ин.
         <b style="color:var(--sky);font-weight:600">Без продаж</b> — как если бы играл весь бай-ин сам: призовые − бай-ины.</p>
       <div class="fbar">
         <span class="m">Бай-ины:</span><div class="chips fb" id="rBuys"></div><div class="sp"></div>
         <div class="seg" id="rMode"><button data-m="sum">Общий график</button><button data-m="split">По бай-инам</button><button data-m="room">По румам</button></div>
       </div>
-      <div id="rChart"></div>
+      <div id="rChart"></div><p class="hint" id="rAxis" style="margin:6px 0 0"></p>
     </div>
     <div class="card"><h3>По румам</h3><p class="hint">Результаты каждого рума за выбранный период. Нажмите на строку — рум добавится в фильтр «Румы» вверху (или уберётся).</p><div id="rRoomTbl"></div></div>
     <div class="card"><h3>По бай-инам</h3><p class="hint">Результаты каждого бай-ина за выбранный период. Нажмите на строку — бай-ин добавится в фильтр (или уберётся из него).</p><div id="rBuyTbl"></div></div>
@@ -461,7 +464,10 @@ const rBuy = new Set();                                         // фильтр 
 const rf = l => rBuy.size ? l.filter(e => rBuy.has(bk(e))) : l;
 const buyTxt = () => [...rBuy].map(bkLabel).join(', ');
 const PAL = ['#fbbf24', '#60a5fa', '#34d399', '#f472b6', '#a78bfa', '#fb923c', '#22d3ee', '#f87171', '#a3e635', '#e879f9'];
-const noPer = () => tab === 'all' || (tab === 'buyins' && bScope === 'all') || (tab === 'res' && rScope === 'all');
+const noPer = () => tab === 'all' || (tab === 'buyins' && bScope === 'all') || (tab === 'res' && (rScope === 'all' || rScope === 'range'));
+let rFrom = null, rTo = null;                               /* «Интервал» на «Результатах» */
+const rRangeList = () => { if (!rFrom) { rTo = today(); rFrom = rTo.slice(0, 8) + '01'; } if (rFrom > rTo) [rFrom, rTo] = [rTo, rFrom]; return E().filter(e => e.date >= rFrom && e.date <= rTo); };
+const rRangeTxt = () => fmtShort(rFrom) + ' ' + parseD(rFrom).getFullYear() + ' — ' + fmtShort(rTo) + ' ' + parseD(rTo).getFullYear();
 const yearMode = () => (tab === 'buyins' && bScope === 'year') || (tab === 'res' && rScope === 'year');
 
 function setTab(t) {
@@ -488,6 +494,7 @@ function openDay(s) { day = s; syncYm(); if (!editId) $('#fDate').value = s; set
 function renderKpis() {
   let list, label;
   if (tab === 'day') { list = byDate(day); label = 'за день'; }
+  else if (tab === 'res' && rScope === 'range') { list = rRangeList(); label = 'за ' + rRangeTxt(); }
   else if (noPer()) { list = E(); label = 'за всё время'; }
   else if (yearMode()) { list = inYear(ym.y); label = 'за ' + ym.y + ' год'; }
   else { list = inMonth(ym.y, ym.m); label = 'за ' + MON[ym.m]; }
@@ -888,15 +895,52 @@ function renderMonth() {
   const t = today();
   for (let d = 1; d <= dim; d++) {
     const s = sums[d - 1], k = ym.y + '-' + pad(ym.m + 1) + '-' + pad(d);
-    h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''}" data-day="${k}" style="--h:${max ? (s.received / max).toFixed(3) : 0}"><span class="d">${d}</span>
+    h += `<div class="cell ${s.n ? 'has' : ''} ${k === t ? 'today' : ''} ${k === mSel ? 'sel' : ''}" data-day="${k}" style="--h:${max ? (s.received / max).toFixed(3) : 0}"><span class="d">${d}</span>
       ${s.n ? `<div class="v"><b class="num">${moneyS(s.received)}</b><span class="num">+${moneyS(s.markup)}</span><small>${s.qty} ${plural(s.qty, 'турнир', 'турнира', 'турниров')}</small>${s.prize || s.my ? `<span class="r ${s.my >= 0 ? 'pos' : 'neg'}">итог ${s.my >= 0 ? '+' : '−'}${moneyS(Math.abs(s.my))}</span>` : ''}</div>` : ''}</div>`;
   }
   $('#cal').innerHTML = h;
-  $('#mChart').innerHTML = barChart(sums.map((s, i) => ({ key: ym.y + '-' + pad(ym.m + 1) + '-' + pad(i + 1), label: (i + 1) % 2 ? i + 1 : '', a: s.received, b: s.markup,
-    tip: (i + 1) + ' ' + MONg[ym.m] + '<br>Получено ' + money(s.received) + '<br>Наценка ' + money(s.markup) + '<br>Турниров ' + s.qty })), 300, 620);
-  $('#mBuy').innerHTML = groupTable(inMonth(ym.y, ym.m).filter(sold), 'buyin', true);
+  /* график: мой результат нарастающим итогом по дням месяца (до сегодня, в прошлых месяцах — весь месяц) */
+  const pref = ym.y + '-' + pad(ym.m + 1) + '-';
+  const lastD = pref + '01' <= t && t <= pref + pad(dim) ? +t.slice(8) : dim;
+  let c = 0; const pts = [], vals = [];
+  for (let d = 1; d <= lastD; d++) { const s = sums[d - 1]; c += s.my;
+    pts.push({ key: 'c' + pref + pad(d), label: d % 2 ? String(d) : '', tip: d + ' ' + MONg[ym.m] + (s.n ? '<br>Турниров ' + s.qty + ' · за день ' + sgn(s.my) : '<br>турниров нет') + '<br><b>Нарастающим: ' + sgn(c) + '</b>' }); vals.push(c); }
+  const ms = sum(inMonth(ym.y, ym.m));
+  $('#mChartH').innerHTML = ms.n ? `Турниров ${ms.qty} · мой результат за месяц <b class="${ms.my >= 0 ? 'pos' : 'neg'}">${sgn(ms.my)}</b>. Нажмите на точку — выберется день.` : '';
+  $('#mChart').innerHTML = ms.n ? multiLine(pts, [{ name: 'Мой результат', color: '#fbbf24', w: 3, vals }], 300, 620) : '<div class="empty"><b>В этом месяце турниров нет</b></div>';
+  if (mSel && !mSel.startsWith(pref)) mSel = null;
+  renderMonthList();
 }
-$('#cal').onclick = e => { const c = e.target.closest('[data-day]'); if (c) openDay(c.dataset.day); };
+/* справа: выбран день — его турниры (рум, бай-ин, призовые, результат), иначе — бай-ины месяца */
+let mSel = null;
+function renderMonthList() {
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  const cur = e => (e.cur || 'USD') !== 'USD';
+  $('#mOpen').hidden = !mSel;
+  if (mSel) {
+    const list = byDate(mSel), s0 = sum(list);
+    $('#mBuyT').textContent = 'Бай-ины ' + fmtDay(mSel);
+    if (!list.length) { $('#mBuy').innerHTML = '<div class="empty"><b>В этот день турниров нет</b></div>'; return; }
+    $('#mBuy').innerHTML = `<table class="ml"><thead><tr><th>№</th><th>Рум</th><th>Бай-ин</th><th>Призовые</th><th>Результат</th></tr></thead><tbody>${list.map((e, i) => { const q = calc(e);
+      return `<tr><td class="m">${i + 1}</td><td>${roomDot(roomOf(e))}</td><td>${fmtCur(e.ob ?? e.buyin, e.cur || 'USD')}${cur(e) ? '<small class="m">' + money(e.buyin) + '</small>' : ''}</td>
+        <td>${q.prize ? (cur(e) ? fmtCur(e.op, e.cur) + '<small class="m">' + money(q.prize) + '</small>' : money(q.prize)) : '<span class="m">—</span>'}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td colspan="2">Итого · ${s0.qty} ${plural(s0.qty, 'турнир', 'турнира', 'турниров')}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td></tr></tfoot></table>`;
+    return;
+  }
+  $('#mBuyT').textContent = 'Бай-ины месяца';
+  const list = inMonth(ym.y, ym.m);
+  if (!list.length) { $('#mBuy').innerHTML = '<div class="empty"><b>В этом месяце турниров нет</b></div>'; return; }
+  const g = new Map(); for (const e of list) { const k = bk(e); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+  const s0 = sum(list);
+  $('#mBuy').innerHTML = `<table><thead><tr><th>Бай-ин</th><th>Турниров</th><th>Бай-ины</th><th>Призовые</th><th>Результат</th><th>ROI</th></tr></thead><tbody>${[...g.keys()].sort((a, b) => g.get(a)[0].buyin - g.get(b)[0].buyin).map(k => { const q = sum(g.get(k));
+    return `<tr><td><b>${bkLabel(k)}</b></td><td>${q.qty}</td><td>${money(q.total)}</td><td>${money(q.prize)}</td><td class="${cls(q.my)}"><b>${sgn(q.my)}</b></td><td class="${cls(q.myRoi)}">${roiT(q.myRoi)}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td>Итого</td><td>${s0.qty}</td><td>${money(s0.total)}</td><td>${money(s0.prize)}</td><td class="${cls(s0.my)}">${sgn(s0.my)}</td><td class="${cls(s0.myRoi)}">${roiT(s0.myRoi)}</td></tr></tfoot></table>`;
+}
+const pickMonthDay = k => { mSel = mSel === k ? null : k; for (const c of $('#cal').querySelectorAll('[data-day]')) c.classList.toggle('sel', c.dataset.day === mSel); renderMonthList(); };
+$('#cal').onclick = e => { const c = e.target.closest('[data-day]'); if (c) pickMonthDay(c.dataset.day); };
+$('#cal').ondblclick = e => { const c = e.target.closest('[data-day]'); if (c) openDay(c.dataset.day); };
+$('#mChart').addEventListener('click', e => { const r = e.target.closest('rect[data-k]'); if (r && r.dataset.k[0] === 'c') pickMonthDay(r.dataset.k.slice(1)); });
+$('#mOpen').onclick = () => { if (mSel) openDay(mSel); };
 const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
 
 /* ---------- группировки ---------- */
@@ -941,59 +985,50 @@ $('#bTable').onclick = e => { const r = e.target.closest('tr[data-b]'); if (r) {
 /* ---------- результаты нарастающим итогом ---------- */
 function renderRes() {
   for (const b of $('#rScope').children) b.classList.toggle('on', b.dataset.s === rScope);
-  const t = today();
-  let days = [];                                  // дни графика по порядку
-  if (rScope === 'month') {
-    const dim = new Date(ym.y, ym.m + 1, 0).getDate();
-    for (let d = 1; d <= dim; d++) days.push(ym.y + '-' + pad(ym.m + 1) + '-' + pad(d));
-  } else {
-    const list = rf(rScope === 'year' ? inYear(ym.y) : E());
-    let a, b;
-    if (rScope === 'year') { a = ym.y + '-01-01'; b = ym.y + '-12-31'; }
-    else { const ds = list.map(e => e.date).sort(); a = ds[0]; b = ds[ds.length - 1]; }
-    if (a) for (let s = a; s <= b; s = addDays(s, 1)) days.push(s);
-  }
-  const last = rScope === 'all' ? days[days.length - 1] : (days.length && days[0] <= t && t <= days[days.length - 1] ? t : days[days.length - 1]);
-  const pts = []; let c1 = 0, c2 = 0;
-  for (const d of days) {
-    if (d > last) break;
-    const s = sum(rf(byDate(d))); c1 += s.my; c2 += s.pure;
-    const dt = parseD(d);
-    const label = rScope === 'month' ? ((dt.getDate() % 2) ? String(dt.getDate()) : '') : dt.getDate() === 1 ? MON[dt.getMonth()].slice(0, 3) + (rScope === 'all' && dt.getMonth() === 0 ? ' ' + dt.getFullYear() : '') : '';
-    pts.push({ key: d, label, v1: c1, v2: c2, tip: fmtDay(d) + (s.n ? '<br>Турниров ' + s.qty + ' · за день ' + sgn(s.my) : '') + '<br><b>Мой результат: ' + sgn(c1) + '</b><br>Без продаж: ' + sgn(c2) });
-  }
-  $('#rTitle').textContent = 'Результаты нарастающим итогом — ' + (rScope === 'month' ? MON[ym.m] + ' ' + ym.y : rScope === 'year' ? ym.y + ' год' : 'всё время');
+  $('#rRange').hidden = rScope !== 'range';
+  if (rScope === 'range') { rRangeList(); $('#rFrom').value = rFrom; $('#rTo').value = rTo; }
+  const byDay = rScope === 'month' || (rScope === 'range' && (parseD(rTo) - parseD(rFrom)) / 864e5 <= 62);   /* таблица по дням или по месяцам */
+  /* график нарастающим итогом по турнирам по порядку: по горизонтали — номер турнира */
+  $('#rTitle').textContent = 'Результаты нарастающим итогом — ' + (rScope === 'month' ? MON[ym.m] + ' ' + ym.y : rScope === 'year' ? ym.y + ' год' : rScope === 'range' ? rRangeTxt() : 'всё время');
   renderBuyChips();
-  const per = rScope === 'month' ? inMonth(ym.y, ym.m) : rScope === 'year' ? inYear(ym.y) : E();
-  if ((rMode === 'split' || rMode === 'room') && pts.length) {   // отдельная линия на каждый бай-ин / рум
-    const kf = rMode === 'room' ? roomOf : bk, src0 = rf(per);
-    const cnt = new Map(); for (const e of src0) cnt.set(kf(e), (cnt.get(kf(e)) || 0) + e.qty);
+  const per = rScope === 'month' ? inMonth(ym.y, ym.m) : rScope === 'year' ? inYear(ym.y) : rScope === 'range' ? rRangeList() : E();
+  const seq = rf(per).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
+  const N = seq.length, step = N <= 20 ? 1 : [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(x => N / x <= 16) || Math.ceil(N / 16);
+  const lbl = n => n === 0 ? 'старт' : n % step === 0 || n === N ? String(n) : '';
+  const tTip = (e, n) => 'Турнир ' + n + ' · ' + fmtShort(e.date) + '<br>' + roomById(roomOf(e)).name + ' · ' + fmtCur(e.ob ?? e.buyin, e.cur || 'USD') + ' · ' + sgn(calc(e).my);
+  const pts = [{ key: 'r0', label: N ? 'старт' : '', v1: 0, v2: 0, tip: 'Начало' }]; let c1 = 0, c2 = 0;
+  seq.forEach((e, k) => { const q = calc(e); c1 += q.my; c2 += q.pure;
+    pts.push({ key: 'r' + (k + 1), label: lbl(k + 1), v1: c1, v2: c2, tip: tTip(e, k + 1) + '<br><b>Мой результат: ' + sgn(c1) + '</b><br>Без продаж: ' + sgn(c2) }); });
+  if ((rMode === 'split' || rMode === 'room') && N) {   // отдельная линия на каждый бай-ин / рум
+    const kf = rMode === 'room' ? roomOf : bk;
+    const cnt = new Map(); for (const e of seq) cnt.set(kf(e), (cnt.get(kf(e)) || 0) + e.qty);
     let ks = rMode === 'split' && rBuy.size ? [...rBuy].filter(k => cnt.has(k)) : [...cnt.keys()].sort((a, b) => cnt.get(b) - cnt.get(a)).slice(0, 8);
     if (rMode === 'split') ks.sort((a, b) => +a.split(':')[1] * rateOf(a.split(':')[0]) - +b.split(':')[1] * rateOf(b.split(':')[0]));
     const series = ks.map((k, i) => { let c = 0; return { name: rMode === 'room' ? roomById(k).name : bkLabel(k), color: rMode === 'room' ? roomById(k).c : PAL[i % PAL.length],
-      vals: pts.map(p => (c += sum(rf(byDate(p.key)).filter(e => kf(e) === k)).my)) }; });
-    pts.forEach((p, i) => { p.tip = fmtDay(p.key) + series.map(sr => '<br><span class="sw" style="background:' + sr.color + '"></span>' + sr.name + ': ' + sgn(sr.vals[i])).join(''); });
+      vals: [0, ...seq.map(e => (c += kf(e) === k ? calc(e).my : 0))] }; });
+    pts.forEach((p, i) => { p.tip = (i ? tTip(seq[i - 1], i) : 'Начало') + series.map(sr => '<br><span class="sw" style="background:' + sr.color + '"></span>' + sr.name + ': ' + sgn(sr.vals[i])).join(''); });
     $('#rChart').innerHTML = series.length ? multiLine(pts, series, 340) : '<div class="empty"><b>Нет турниров с выбранными фильтрами</b></div>';
-  } else $('#rChart').innerHTML = E().length && pts.length ? lineChart(pts, 340) : `<div class="empty"><b>Нет турниров за этот период</b>Внесите турниры с бай-ином и призовыми на вкладке «День».</div>`;
+  } else $('#rChart').innerHTML = N ? lineChart(pts, 340) : `<div class="empty"><b>Нет турниров за этот период</b>Внесите турниры с бай-ином и призовыми на вкладке «День».</div>`;
+  $('#rAxis').textContent = N ? 'По горизонтали — турниры по порядку: всего ' + N : '';
   // таблица: месяц — по дням, год и всё время — по месяцам
   const groups = new Map();
   resTbl(per, bk, k => `<b>${bkLabel(k)}</b>`, rBuy, '#rBuyTbl', 'Бай-ин', 'Все бай-ины');
   resTbl(per, roomOf, roomDot, gRoom, '#rRoomTbl', 'Рум', 'Все румы');
   const src = rf(per);
-  for (const e of src) { const k = rScope === 'month' ? e.date : e.date.slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  for (const e of src) { const k = byDay ? e.date : e.date.slice(0, 7); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
   const keys = [...groups.keys()].sort();
-  $('#rTblTitle').textContent = rScope === 'month' ? 'По дням' : 'По месяцам';
+  $('#rTblTitle').textContent = byDay ? 'По дням' : 'По месяцам';
   if (!keys.length) { $('#rTable').innerHTML = `<div class="empty"><b>Пока пусто</b></div>`; return; }
   let acc = 0;
   const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
   const rows = keys.map(k => {
     const s = sum(groups.get(k)); acc += s.my;
-    const name = rScope === 'month' ? fmtShort(k) + ', ' + WD[parseD(k).getDay()] : MON[+k.slice(5) - 1][0].toUpperCase() + MON[+k.slice(5) - 1].slice(1) + ' ' + k.slice(0, 4);
+    const name = byDay ? fmtShort(k) + ', ' + WD[parseD(k).getDay()] : MON[+k.slice(5) - 1][0].toUpperCase() + MON[+k.slice(5) - 1].slice(1) + ' ' + k.slice(0, 4);
     return `<tr class="click" data-k="${k}"><td>${name}</td><td>${s.qty}</td><td>${s.itm}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td class="g">${money(s.received)}</td><td>${money(s.toBuyers)}</td>
       <td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="${cls(s.my)}"><b>${sgn(s.my)}</b></td><td class="${cls(s.myRoi)}">${isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—'}</td><td class="${cls(acc)}">${sgn(acc)}</td></tr>`;
   }).join('');
   const s = sum(src);
-  $('#rTable').innerHTML = `<p class="hint">Нажмите на строку — откроется ${rScope === 'month' ? 'этот день' : 'календарь месяца'}.</p><table><thead><tr><th>${rScope === 'month' ? 'День' : 'Месяц'}</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>От продаж</th><th>Покупателям</th><th>Без продаж</th><th>Мой результат</th><th>Мой ROI</th><th>Нарастающим</th></tr></thead>
+  $('#rTable').innerHTML = `<p class="hint">Нажмите на строку — откроется ${byDay ? 'этот день' : 'календарь месяца'}.</p><table><thead><tr><th>${byDay ? 'День' : 'Месяц'}</th><th>Турниров</th><th>В призах</th><th>Бай-ины</th><th>Призовые</th><th>От продаж</th><th>Покупателям</th><th>Без продаж</th><th>Мой результат</th><th>Мой ROI</th><th>Нарастающим</th></tr></thead>
     <tbody>${rows}</tbody><tfoot><tr><td>Итого</td><td>${s.qty}</td><td>${s.itm}</td><td>${money(s.total)}</td><td>${money(s.prize)}</td><td class="g">${money(s.received)}</td><td>${money(s.toBuyers)}</td><td class="${cls(s.pure)}">${sgn(s.pure)}</td><td class="${cls(s.my)}">${sgn(s.my)}</td><td class="${cls(s.myRoi)}">${isFinite(s.myRoi) ? (s.myRoi > 0 ? '+' : '') + pctT(s.myRoi) : '—'}</td><td></td></tr></tfoot></table>`;
 }
 /* фильтр бай-инов */
@@ -1048,6 +1083,8 @@ function multiLine(pts, series, H = 320, W = 1000) {
   return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend" style="flex-wrap:wrap">${series.map(sr => `<span><i style="background:${sr.color}"></i>${sr.name}: <b class="${sr.vals[n - 1] >= 0 ? 'pos' : 'neg'}">${sgn(sr.vals[n - 1])}</b></span>`).join('')}</div>`;
 }
 
+$('#rFrom').onchange = () => { if ($('#rFrom').value) { rFrom = $('#rFrom').value; render(); } };
+$('#rTo').onchange = () => { if ($('#rTo').value) { rTo = $('#rTo').value; render(); } };
 $('#rScope').onclick = e => { const b = e.target.closest('button'); if (b) { rScope = b.dataset.s; setTab('res'); } };
 $('#rTable').onclick = e => { const r = e.target.closest('tr[data-k]'); if (!r) return; const k = r.dataset.k;
   if (k.length === 10) openDay(k); else { ym = { y: +k.slice(0, 4), m: +k.slice(5) - 1 }; rScope = 'month'; setTab('res'); } };
