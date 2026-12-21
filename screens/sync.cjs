@@ -29,6 +29,8 @@ class Sync {
     this.st = readJson(this.stFile) || {};
     if (this.st.target !== this.target()) this.st = { target: this.target() };   // другой диск/папка — заново
     this.st.uploaded ||= {}; this.st.downloaded ||= {}; this.st.etag ||= {};
+    /* новая версия понимает новые виды файлов (2 — диапазоны): списки людей пересмотреть, прошлая версия такие файлы пропускала */
+    if (this.st.v !== 2) { this.st.etag = {}; this.st.v = 2; }
     this.dirs = new Set();
     this.busy = null; this.again = false; this.stopped = false;
   }
