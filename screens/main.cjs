@@ -195,19 +195,26 @@ function createWindow() {
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  // перед закрытием: дописать комментарий и отправить на Диск (не дольше 9 с)
-  let flushed = false;
+  // крестик: окно исчезает сразу, а комментарий дописывается и правки уходят в хранилище уже без него (не дольше 9 с)
   win.on('close', e => {
-    if (flushed) return;
-    e.preventDefault();
-    const done = () => { if (flushed) return; flushed = true; win.close(); };
-    const last = () => sync ? Promise.race([sync.run().then(() => sync.leave()), new Promise(r => setTimeout(r, 7000))]) : null;   // последние правки и «не в сети»
-    win.webContents.executeJavaScript('window.flushAll ? window.flushAll() : true').then(last, last).then(done, done);
+    if (closing === 'done') return;
+    e.preventDefault(); if (closing) return;
+    const my = closing = {}, done = () => { if (closing !== my) return; closing = 'done'; win.close(); };
+    win.hide();
+    const last = async () => { const s = sync; if (!s) return; if (s.busy) await s.busy; await s.run(); if (closing === my) await s.leave(); };   // последние правки и «не в сети»
+    const save = win.webContents.executeJavaScript('window.flushAll ? window.flushAll() : true').catch(() => {});
+    save.then(() => Promise.race([last().catch(() => {}), new Promise(r => setTimeout(r, 7000))])).then(done);
     setTimeout(done, 9000);
   });
 }
 
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+let closing = null;
+// открыли снова, пока прежнее окно доделывает отправку, — возвращаем его
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return;
+  if (closing && closing !== 'done') { closing = null; win.show(); if (sync?.stopped) startSync(); else sync?.run(); }
+  if (win.isMinimized()) win.restore(); win.focus();
+});
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'clipboard-read'));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'clipboard-read');

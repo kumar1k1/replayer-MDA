@@ -884,7 +884,7 @@ async function flush(kind) {
   if (h) { if (kind === 'title') { h.title = o.val; h.titleBy = me.id; } else setMine(h, o.val); setCap(h); filter(); }
   if (!pend.note && !pend.title && cur === o.id) setSaved('ok');
 }
-const flushAll = () => Promise.all([flush('note'), flush('title')]);
+const flushAll = window.flushAll = () => Promise.all([flush('note'), flush('title'), typeof rgStore === 'function' && rgStore.now?.()]);
 $('#title').oninput = () => { queue('title'); showTitle(); };
 $('#note').oninput = () => queue('note');
 $('#sideClose').onclick = () => select(null);
