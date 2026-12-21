@@ -162,7 +162,7 @@ function rgDraw() {
   rgDrawOdds(); rgDrawB(); rgDrawEq(A, f);
   /* попадания */
   const tot = x.sum(x.here);
-  if (!st || !tot) { rgSet($('#rgHits'), pre && !st ? '<div class="rhs"><span>Попадания появятся с флопа</span></div>' : ''); return; }
+  if (!st || !tot) { rgSet($('#rgHits'), ''); return; }
   const on = x.cur.f?.[st] || [], row = ([k, t], d) => { const n = x.sum(x.here.filter(c => Range.has(x.hit(c), k))); if (!n && !on.includes(k)) return '';
     const v = n / tot * 100; return `<div class="rh ${d ? 'dr' : ''} ${on.includes(k) ? 'on' : ''}" data-k="${k}"><span>${t}</span><u><i style="width:${v.toFixed(1)}%"></i></u><b>${v.toFixed(1).replace('.', ',')}%</b><em>${rgCnt(n)}</em></div>`; };
   const dro = x.board.length < 5 ? Range.DRAW.map(q => row(q, true)).join('') : '';

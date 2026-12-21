@@ -123,8 +123,15 @@ async function go(win) {
   /* два соперника, вес, блефы, пуш, баунти */
   const put = (q, v) => `(() => { const e = $('${q}'); e.value = '${v}'; e.dispatchEvent(new Event('change', { bubbles: true })); })();`;
   await js(`openReplay('${ids[5]}'); $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 0; go(RP.x.frames.findIndex((f, i) => RP.x.frames[i + 1]?.p === rgHero()));` + put('#rgText', '77+, ATs+, AQo+:50') + 'RP.rg.k = 1;' + put('#rgText', '22+, A2s+, A7o+') + '1'); await wait(900);
-  const two = await js(`[$('#rgEq').innerText, $('#rgPush').innerText, document.querySelectorAll('#rgPush input').length, $('#rgPush').hidden]`);
-  ok('два соперника: шансы против обоих и пуш', two[0].includes('против SB') && two[0].includes(' и BB') && /Пуш: [+−]/.test(two[1]) && two[2] === 2 && !two[3], two);
+  ok('префлоп: соперники ещё не вошли — шансов нет', await js("$('#rgEq').offsetHeight === 0 && !document.querySelector('#rgPush')"));
+  /* по шагам: KK открылся, MP заколлировал, за ним MP1 */
+  await js(`openReplay('${ids[0]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['MP', 'MP1']; RP.rg.k = 0;` + put('#rgText', '22-QQ, ATs+') + 'RP.rg.k = 1;' + put('#rgText', '77-99, A2s-ATs, JTs') + '1');
+  const step = async i => { await js(`go(${i}); 1`); await wait(450); return js("$('#rgEq').offsetHeight ? $('#rgEq').innerText : ''"); }, s1 = [await step(0), await step(1), await step(3), await step(4), await step(2)];
+  ok('по шагам: рейз — пусто, колл — против одного, второй колл — против двух', s1[0] === '' && s1[1] === '' && s1[4] === '' && /против MP \(/.test(s1[2]) && !s1[2].includes('MP1') && /против MP \(.* и MP1 \(/.test(s1[3]) && !/диапазон не отмечен|сбросил/.test(s1.join()), s1);
+  const e1 = parseFloat(s1[2].match(/([\d,]+)%/)[1].replace(',', '.')), e2 = parseFloat(s1[3].match(/([\d,]+)%/)[1].replace(',', '.')); ok('против двух шансов меньше, чем против одного', e2 < e1 - 5, [e1, e2]);
+  await js(`openReplay('${ids[2]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['BB', null]; RP.rg.k = 0;` + put('#rgText', 'TT+, AQs+') + '1'); const s3 = [await step(5), await step(8)];
+  ok('по шагам: 3-бет соперника — шансы и цена колла', s3[0] === '' && s3[1].includes('против BB') && s3[1].includes(': нужно '), s3);
+  await js(`openReplay('${ids[5]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 1; go(1); 1`);
   await js(`rgSave({ t: '22+, A2s+, A7o+, K9s' })`); await js('reload()'); ok('обновление ленты не затирает свежую правку', await js(`rgCur().t.includes('K9s') && $('#rgText').value.includes('K9s')`)); await js(`rgSave({ t: '22+, A2s+, A7o+' })`); await wait(900);
   ok('есть игра после флопа — баунти не показываем', await js("$('#rgB').hidden && $('#rgB').offsetHeight === 0"));
   await js(`openReplay('${ids[4]}'); if (!RP.rg) $('#rgBtn').click(); go([...RP.x.frames.keys()].filter(i => rgFace(i)).at(-1));` + put('#rgText', '99+, AJs+, AQo+') + '1'); await wait(500);
