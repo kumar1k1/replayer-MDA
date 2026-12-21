@@ -14,7 +14,7 @@ function drawReplayBtn(h, el) {
   if (!st) return;
   const b = document.createElement('button');
   b.className = 'rpb ' + st;
-  b.innerHTML = ico('play') + (st === 'busy' ? 'Читаю скриншот…' : st === 'wait' ? 'Прочитается, когда друг будет на связи' : 'Проиграть раздачу');
+  b.innerHTML = ico('play') + (st === 'busy' ? 'Читаю скриншот…' : st === 'wait' ? 'Ждёт чтения у друга' : 'Проиграть раздачу');
   b.title = st === 'has' ? 'Реплеер откроется здесь же, на месте скриншота' : st === 'new' ? 'Программа прочитает скриншот и соберёт реплеер' : '';
   el.querySelector('.pic').append(b);
 }
@@ -29,7 +29,7 @@ async function readShot(id, precise) {
   RP.busy.add(id); redrawBtn(id);
   const a = await api.replayRead(id, precise);
   RP.busy.delete(id); RP.wait[a.wait ? 'add' : 'delete'](id); redrawBtn(id);
-  if (a.wait) return toast('Программа друга закрыта — скриншот прочитается, когда он будет на связи');
+  if (a.wait) return toast('Скриншот прочитает программа друга, обычно за минуту. Если она закрыта — когда откроется');
   if (a.error) {
     if (a.code !== 'key') toast(a.error);
     if (a.code === 'key' && await askKey('Ключ не подошёл — проверьте и вставьте ещё раз.')) return readShot(id);

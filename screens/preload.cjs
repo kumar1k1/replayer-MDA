@@ -24,9 +24,10 @@ contextBridge.exposeInMainWorld('api', {
   setMigrated: () => call('setMigrated'),
   onChanged: cb => ipcRenderer.on('changed', () => cb()),
   syncGet: () => call('syncGet'),
-  syncSave: c => call('syncSave', c),
-  syncCheck: c => call('syncCheck', c),
+  linkSet: t => call('linkSet', t),
+  linkOff: () => call('linkOff'),
+  linkCode: () => call('linkCode'),
   syncNow: () => call('syncNow'),
-  extIp: () => call('extIp'),
+  onSay: cb => ipcRenderer.on('say', (_, t) => cb(t)),
   onSync: cb => ipcRenderer.on('syncStatus', (_, s) => cb(s)),
 });

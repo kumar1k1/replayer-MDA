@@ -173,9 +173,10 @@ class Sync {
         const got = await this.pull();
         if (got && this.onPulled) this.onPulled(got);
         await this.push();
+        if (this.after) await this.after();
         this.status({ state: 'ok', at: Date.now() });
       } catch (e) {
-        this.status({ state: 'err', msg: e.name === 'AbortError' ? 'Нет ответа от Яндекс.Диска' : (e.message || String(e)), code: e.code });
+        this.status({ state: 'err', msg: e.name === 'AbortError' ? 'Нет ответа от Яндекс.Диска' : (e.message || String(e)), code: e.code, pause: e.pause });
       } finally {
         this.busy = null;
         if (this.again && !this.stopped) { this.again = false; this.run(); }

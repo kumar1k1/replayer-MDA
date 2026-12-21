@@ -1,17 +1,15 @@
 'use strict';
 /* Разбор раздач — окно программы.
    Раздачи хранятся в папке на диске (store.cjs); по умолчанию Документы\Разбор раздач.
-   Разбор вдвоём по IP: одна программа главная (hub.cjs — принимает подключение по паролю), программа друга
-   подключается к ней по адресу и паролю (sync.cjs, раз в 15 с и сразу после правок). Пароль хранится зашифрованным.
+   Разбор вдвоём: обе программы обмениваются через закрытое хранилище на GitHub (github.cjs, раз в 15 с и сразу после правок).
+   Ключ хранилища и код друга хранятся зашифрованными.
    Настройки (ник, цвет, папка, связь) — %APPDATA%\Разбор раздач\settings.json.
    Запуск без установки: npm start; установщик: npm run dist → dist\Razbor-razdach-Setup.exe */
-const { app, BrowserWindow, Menu, ipcMain, dialog, session, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, session, safeStorage, clipboard } = require('electron');
 const fs = require('fs'), path = require('path');
 const { pathToFileURL } = require('url');
 const store = require('./store.cjs');
-const { Sync } = require('./sync.cjs');
-const { Hub } = require('./hub.cjs');
-const { sortIps, extAddr } = require('./net.cjs');
+const { GitSync, open: openLink, pack } = require('./github.cjs');
 
 app.setAppUserModelId('local.razbor.razdach');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -34,7 +32,7 @@ function watchRoot() {
       if (f && (/\.tmp\d+$/.test(f) || /^\.sync([\\/]|$)/.test(f))) return;
       clearTimeout(watchT);
       watchT = setTimeout(() => win?.webContents.send('changed'), 700);
-      clearTimeout(pushT);                          // своё — главной программе через полторы секунды
+      clearTimeout(pushT);                          // своё — в хранилище через полторы секунды
       pushT = setTimeout(() => sync?.run(), 1500);
     });
   } catch {}
@@ -46,69 +44,36 @@ function openRoot(r) {
   startSync();
 }
 
-/* ---------- связь с другом по IP: моя программа главная (hub.cjs) или подключается к главной (sync.cjs) ---------- */
-let sync = null, hub = null, syncSt = { state: 'off' };
+/* ---------- связь с другом: обе программы обмениваются через закрытое хранилище (github.cjs) ----------
+   settings.git = { repo, token (зашифрован), owner } ; owner — чьё хранилище: он раздаёт код друзьям, его ключом Claude читаются их скриншоты */
+let sync = null, syncSt = { state: 'off' }, peers = [], peerJson = '';
 const enc = s => safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(s).toString('base64') : 'p:' + Buffer.from(s).toString('base64');
 const dec = s => !s ? '' : s.startsWith('e:') ? safeStorage.decryptString(Buffer.from(s.slice(2), 'base64')) : Buffer.from(s.slice(2), 'base64').toString();
-/* друг онлайн или офлайн. Главная: слышала его программу за последние 40 с (она заходит каждые 15 с). Подключённая: последний обмен удался.
-   settings.peers = { host: { id: когда был на связи }, join: {…} } — чтобы ник был виден и пока друг не в сети */
-let seenPeer = {}, joinOk = false, peerJson = '';
-const PEER_MS = +process.env.RAZBOR_TEST_PEER_MS || 40000, linkMode = () => settings.link?.mode || 'off';
-const others = () => { try { return fs.readdirSync(path.join(store.getRoot(), 'people')).filter(f => /^[\w-]+\.json$/.test(f)).map(f => f.slice(0, -5)).filter(x => x !== settings.me?.id); } catch { return []; } };
-function onPeer(id) {
-  const m = linkMode(), all = (settings.peers ||= {}), known = (all[m] ||= {}), now = Date.now();
-  if (!id) { const o = others(), k = Object.keys(known).sort((a, b) => known[b] - known[a]); id = k[0] || (o.length === 1 ? o[0] : ''); }   // старая версия себя не называет
-  if (!id || id === settings.me?.id) return;
-  seenPeer[id] = now;
-  if (now - (known[id] || 0) > 60000) { known[id] = now; writeSettings(settings); }
-  peersChanged();
-}
-function friends() {
-  const m = linkMode(); if (m === 'off') return [];
-  const known = settings.peers?.[m] || {}, now = Date.now(); let ids = Object.keys(known).sort((a, b) => known[b] - known[a]);
-  if (!ids.length) { const o = others(); if (o.length === 1) ids = o; }
-  ids = m === 'join' ? ids.slice(0, 1) : ids.filter((id, i) => !i || now - known[id] < 14 * 864e5);
-  return ids.map(id => ({ id, on: m === 'join' ? joinOk : now - (seenPeer[id] || 0) < PEER_MS, at: seenPeer[id] || known[id] || 0 }));
-}
+const linked = () => !!settings.git?.token;
+const friends = () => linked() ? peers.filter(p => p.on || Date.now() - p.at < 14 * 864e5).sort((a, b) => b.at - a.at) : [];
 function pushSt() { syncSt.friends = friends(); peerJson = JSON.stringify(syncSt.friends.map(f => [f.id, f.on])); win?.webContents.send('syncStatus', syncSt); }
-function peersChanged() { if (JSON.stringify(friends().map(f => [f.id, f.on])) !== peerJson) pushSt(); }
-setInterval(() => { if (win && !win.isDestroyed() && linkMode() === 'host') peersChanged(); }, 3000);
-function sendSync(s) { syncSt = { ...s, mode: linkMode() }; if (s.state !== 'busy') joinOk = s.state === 'ok'; pushSt(); if (s.state === 'ok' && syncSt.mode === 'join') readWaiting(); }
-const toUrl2 = a => 'http://' + a.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') + (/:\d+$/.test(a.trim().replace(/\/.*$/, '')) ? '' : ':' + DEF_PORT);
-const DEF_PORT = 47800;
+function onPeers(list) { peers = list; if (JSON.stringify(friends().map(f => [f.id, f.on])) !== peerJson) pushSt(); }
+function sendSync(s) { syncSt = { ...s, owner: !!settings.git?.owner }; pushSt(); }
 async function startSync() {
-  sync?.stop(); sync = null; hub?.stop(); hub = null; seenPeer = {}; joinOk = false;
-  const l = settings.link;
-  if (!l || l.mode === 'off' || !store.getRoot() || !settings.me) return sendSync({ state: 'off' });
-  let pass; try { pass = dec(l.pass); } catch { pass = ''; }
-  if (!pass) return sendSync({ state: 'err', msg: 'Задайте пароль в настройках' });
-  if (l.mode === 'host') {
-    hub = new Hub({ root: store.getRoot(), me: settings.me.id, port: +l.port || DEF_PORT, pass, onStatus: sendSync,
-      onChanged: () => win?.webContents.send('changed'), onRead: readForFriend, onPeer });
-    return hub.start();
-  }
-  sync = new Sync({ root: store.getRoot(), me: settings.me.id, url: toUrl2(l.addr || ''), login: 'razbor', pass, folder: '',
-    onStatus: sendSync, onPeer, onPulled: () => win?.webContents.send('changed') });
-  sync.start(15000);
+  sync?.stop(); sync = null; peers = [];
+  if (!linked() || !store.getRoot() || !settings.me) return sendSync({ state: 'off' });
+  let token; try { token = dec(settings.git.token); } catch { token = ''; }
+  if (!token) return sendSync({ state: 'err', code: 401, msg: 'Вставьте код связи в настройках заново' });
+  const s = sync = new GitSync({ root: store.getRoot(), me: settings.me.id, repo: settings.git.repo, token,
+    onStatus: x => { if (s === sync) sendSync(x); }, onPeers: l => { if (s === sync) onPeers(l); }, onSynced, onPulled: () => win?.webContents.send('changed') });
+  sync.start(+process.env.RAZBOR_TEST_EVERY || 15000);
 }
-const pubLink = () => { const l = settings.link || {}; return { mode: l.mode || 'off', port: l.port || DEF_PORT, addr: l.addr || '', hasPass: !!l.pass, ips: sortIps().home, shared: sortIps().shared }; };
-ipcMain.handle('syncGet', () => ({ cfg: pubLink(), st: syncSt }));
-ipcMain.handle('syncSave', async (_, c) => {
-  const old = settings.link || {};
-  settings.link = { mode: c.mode, port: +c.port || DEF_PORT, addr: (c.addr || '').trim(), pass: c.pass ? enc(c.pass) : old.pass || '' };
-  writeSettings(settings); await startSync(); return syncSt;
-});
-ipcMain.handle('syncCheck', async (_, c) => {
-  const pass = c.pass || dec(settings.link?.pass || '');
-  if (!c.addr || !pass) return { ok: false, msg: 'Введите адрес и пароль' };
+ipcMain.handle('syncGet', () => ({ cfg: { on: linked(), owner: !!settings.git?.owner }, st: syncSt }));
+ipcMain.handle('linkSet', async (_, text) => {
   try {
-    const r = await fetch(toUrl2(c.addr) + '/people', { method: 'PROPFIND', headers: { Depth: '1', Authorization: 'Basic ' + Buffer.from('razbor:' + pass).toString('base64') }, signal: AbortSignal.timeout(8000) });
-    if (r.status === 401) return { ok: false, msg: 'Неверный пароль' };
-    return r.status === 207 ? { ok: true } : { ok: false, msg: 'Ответ ' + r.status + ' — это не программа «Разбор раздач»?' };
-  } catch { return { ok: false, msg: 'Нет связи: программа друга закрыта, неверный адрес или порт не открыт в роутере' }; }
+    const g = await openLink(text);
+    settings.git = { repo: g.repo, token: enc(g.token), owner: g.owner }; delete settings.link; delete settings.peers; writeSettings(settings);
+    await startSync(); return { ok: true, owner: g.owner };
+  } catch (e) { return { ok: false, msg: e.message }; }
 });
-ipcMain.handle('extIp', () => extAddr().catch(() => ({ ip: '', vpn: false })));
-ipcMain.handle('syncNow', () => { sync?.run(); return true; });
+ipcMain.handle('linkOff', async () => { const s = sync; sync = null; delete settings.git; writeSettings(settings); await startSync(); s?.leave(); return true; });
+ipcMain.handle('linkCode', () => { if (!settings.git?.owner) return false; clipboard.writeText(pack(settings.git.repo, dec(settings.git.token))); return true; });
+ipcMain.handle('syncNow', () => { if (sync) { sync.pauseTo = 0; sync.run(); } return true; });
 
 /* ---------- запросы окна ---------- */
 const toUrl = p => pathToFileURL(p).href;
@@ -138,7 +103,7 @@ ipcMain.handle('setTitle', (_, id, t) => store.setTitle(id, t, settings.me.id));
 ipcMain.handle('setTag', (_, id, t) => store.setTag(id, t, settings.me.id));
 /* реплеер по скриншоту: ключ Claude вводит пользователь, хранится зашифрованным; наружу окну не отдаётся */
 const myKey = () => { try { return dec(settings.claudeKey); } catch { return ''; } };
-const joined = () => settings.link?.mode === 'join' && !!settings.link.addr;
+const joined = () => linked() && !settings.git.owner;
 const wait = () => settings.readWait || [];
 const setWait = l => { settings.readWait = l; writeSettings(settings); };
 /* счётчик: сколько прочитано и потрачено — своими раздачами и раздачами друга */
@@ -157,35 +122,44 @@ async function readBuf(buf, who, precise) {
 async function readForFriend(buf) {
   if (settings.shareRead === false) return { error: 'Друг выключил чтение ваших скриншотов' };
   const a = await readBuf(buf, 'friend');
-  return a.code === 'key' ? { error: 'В главной программе нет рабочего ключа Claude — попросите друга вставить его в настройках' } : a;
+  return a.code === 'key' ? { error: 'У друга в программе нет рабочего ключа Claude, попросите вставить его в настройках' } : a;
 }
-/* у меня ключа нет, но я подключён к главной программе — читает она */
-async function readViaHost(buf) {
-  const l = settings.link; let r;
-  try {
-    r = await fetch(toUrl2(l.addr) + '/read-shot', { method: 'POST', body: buf, signal: AbortSignal.timeout(280000),
-      headers: { Authorization: 'Basic ' + Buffer.from('razbor:' + dec(l.pass)).toString('base64'), 'Content-Type': 'application/octet-stream' } });
-  } catch { return { offline: true }; }
-  if (r.status === 401) return { error: 'Неверный пароль для связи с другом' };
-  if (!r.ok) return { error: 'У друга старая версия программы — ей нужно обновиться' };
-  try { return await r.json(); } catch { return { offline: true }; }
-}
+/* у меня ключа нет, но есть связь — скриншот прочитает программа владельца хранилища: кладём просьбу, ответ придёт с обменом */
 async function readHand(id, precise) {
   const f = store.imgOf(id); if (!f) return { error: 'Скриншот не найден' };
-  const buf = fs.readFileSync(f), via = !myKey() && joined();
-  const a = via ? await readViaHost(buf) : await readBuf(buf, 'me', precise);
-  if (a.offline) { if (!wait().includes(id)) setWait([...wait(), id]); return { wait: true }; }
+  if (!myKey() && joined()) { if (!wait().includes(id)) setWait([...wait(), id]); sync?.run(); return { wait: true }; }
+  const a = await readBuf(fs.readFileSync(f), 'me', precise);
   if (wait().includes(id)) setWait(wait().filter(x => x !== id));
   if (a.error || !a.replay) return a;
   if (!store.setReplay(id, a.replay, settings.me.id)) return { error: 'Реплеер можно сделать только для своей раздачи' };
   return { replay: a.replay, issues: a.issues };
 }
-/* программа друга снова на связи — дочитать отложенное */
+/* после каждого обмена: владелец отвечает на просьбы, друг просит и забирает ответы */
 let reading = false;
-async function readWaiting() {
-  if (reading || !wait().length) return;
-  reading = true;
-  try { for (const id of [...wait()]) { const a = await readHand(id); if (a.wait) break; if (a.replay) win?.webContents.send('changed'); } } finally { reading = false; }
+async function onSynced(s) {
+  if (settings.git?.owner) { answer(s); return; }
+  const put = [], done = [];
+  for (const id of wait()) {
+    if (!store.imgOf(id)) { done.push(id); continue; }
+    if (s.has('ans', id)) {
+      const a = await s.note('ans', id); done.push(id);
+      if (a?.replay && store.setReplay(id, a.replay, settings.me.id)) win?.webContents.send('changed');
+      else win?.webContents.send('say', a?.error || 'Не получилось прочитать скриншот');
+      put.push({ path: 'ask/' + id + '.json', buf: null }, { path: 'ans/' + id + '.json', buf: null });
+    } else if (!s.has('ask', id)) put.push({ path: 'ask/' + id + '.json', buf: Buffer.from(JSON.stringify({ by: settings.me.id, at: Date.now() })) });
+  }
+  if (put.length) await s.commit(put, 'чтение');
+  if (done.length) { setWait(wait().filter(x => !done.includes(x))); win?.webContents.send('changed'); }
+}
+async function answer(s) {
+  if (reading) return; reading = true;
+  try {
+    for (const id of s.ids('ask')) {
+      const f = store.imgOf(id); if (!f || s.has('ans', id)) continue;       // скриншот ещё не пришёл — в следующий раз
+      const a = await readForFriend(fs.readFileSync(f)); if (s !== sync) return;
+      await s.commit([{ path: 'ans/' + id + '.json', buf: Buffer.from(JSON.stringify(a.replay ? { replay: a.replay, issues: a.issues } : { error: a.error })) }], 'чтение');
+    }
+  } catch {} finally { reading = false; }
 }
 ipcMain.handle('replayKey', () => ({ has: !!myKey(), can: !!myKey() || joined(), joined: joined(), share: settings.shareRead !== false, stat: settings.readStat || {}, wait: wait() }));
 ipcMain.handle('replaySetKey', (_, k) => {
@@ -226,7 +200,7 @@ function createWindow() {
     if (flushed) return;
     e.preventDefault();
     const done = () => { if (flushed) return; flushed = true; win.close(); };
-    const last = () => sync ? Promise.race([sync.run(), new Promise(r => setTimeout(r, 6000))]) : null;   // последнее — главной программе
+    const last = () => sync ? Promise.race([sync.run().then(() => sync.leave()), new Promise(r => setTimeout(r, 7000))]) : null;   // последние правки и «не в сети»
     win.webContents.executeJavaScript('window.flushAll ? window.flushAll() : true').then(last, last).then(done, done);
     setTimeout(done, 9000);
   });
