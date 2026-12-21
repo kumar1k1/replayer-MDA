@@ -1,7 +1,7 @@
 {
   "name": "razbor-razdach",
   "productName": "Разбор раздач",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Разбор раздач: лента скриншотов, комментарии и прикреплённые скрины",
   "main": "main.cjs",
   "private": true,
@@ -23,7 +23,8 @@
       "index.html",
       "replay.js",
       "replayer.js",
-      "read.cjs", "textform.cjs",
+      "read.cjs",
+      "textform.cjs",
       "icon.png"
     ],
     "directories": {
