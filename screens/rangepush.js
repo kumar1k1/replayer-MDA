@@ -61,7 +61,8 @@ function rgAsk(jobs, done) {
 const rgJob = (hc, parts, board) => ({ key: board + '|' + hc + '|' + parts.map(({ list, w }) => list.map(c => c[0] * 52 + c[1] + '*' + w(c)).join()).join('/'), run: () => Range.equity(hc, parts, board, 150000) });
 const rgSign = v => `<b class="${v < 0 ? 'minus' : 'plus'}">${v < 0 ? '−' : '+'}${RP.x.F(Math.abs(v))}</b>`;
 function rgDrawEq(A, f) {
-  const el = $('#rgEq'), hc = rgHC(), h = rgHero(), F = RP.x.F, st = f.st, marked = A.filter(x => x && x.cur.t), say = t => { rgWait = ''; el.hidden = !t; rgSet(el, t); };
+  const el = $('#rgEq'), hc = rgHC(), h = rgHero(), F = RP.x.F, st = f.st, marked = A.filter(x => x && x.cur.t), say = t => { rgWait = ''; el.hidden = !t; rgSet(el, t); rgSet($('#rgCut'), cutHtml); };
+  let cutHtml = '';
   if (!hc) return say('Карты героя не прочитаны, шансы посчитать нельзя.');
   if (!marked.length) return say(rgOwn() ? 'Отметьте руки соперника: мышкой по сетке, ползунком или записью. Колёсико мыши над рукой меняет её вес.' : 'Для этого соперника диапазон не отмечен.');
   /* префлоп считаем только против тех, кто уже вошёл в банк (колл, рейз); дальше — против всех, кто не сбросил */
@@ -72,8 +73,8 @@ function rgDrawEq(A, f) {
   const nm = Object.fromEntries([...Range.MADE, ...Range.DRAW]), cutBy = use.map(x => {
     const q = Object.entries(x.cur.f || {}).filter(([s, k]) => +s <= st && k?.length); if (!q.length) return '';
     return `<span class="cut"><span>${esc(x.pos)}: считаю только ${q.map(([s, k]) => k.map(c => '«' + nm[c] + '»').join(', ') + ' (' + Replay.ST[s].toLowerCase() + ')').join(', затем ')} — комбинаций ${rgCnt(x.sum(x.left))} из ${rgCnt(x.sum(x.base))}</span>${rgOwn() ? `<button data-unf="${esc(x.pos)}">Вернуть все руки</button>` : ''}</span>`;
-  }).join('');
-  const none = use.filter(x => !x.left.length); if (none.length) return say('После отбора рук не осталось: ' + none.map(x => esc(x.pos)).join(', ') + '.' + cutBy);
+  }).join(''); cutHtml = cutBy;
+  const none = use.filter(x => !x.left.length); if (none.length) return say('После отбора рук не осталось: ' + none.map(x => esc(x.pos)).join(', ') + '.');
   const board = use[0].board, ids = use.map(x => rgIdx(x.pos)), part = (x, list = x.left) => ({ list, w: x.wf }), notes = [];
   const out = RP.rg.foes.filter(p => p && !use.some(x => x.pos === p) && (f.folded[rgIdx(p)] || inPot.includes(p)));
   for (const p of out) notes.push(f.folded[rgIdx(p)] ? `${esc(p)} уже сбросил, считаю без него.` : `${esc(p)}: диапазон не отмечен, считаю без него.`);
@@ -89,7 +90,7 @@ function rgDrawEq(A, f) {
   el.hidden = false; if (!el._h) rgSet(el, 'Считаю…');
   rgAsk(jobs, R => {
     const a = R[0]; if (!a) return say('Эти руки невозможны вместе: карты уже у вас, на борде или у второго соперника.');
-    let t = `Ваши шансы: <b class="big">${rgPc(a.eq)}</b><span class="sub">против ${use.map(x => esc(x.pos) + ' (комбинаций: ' + rgCnt(x.sum(x.left)) + ')').join(' и ')}${a.tie > .005 ? ', ничья ' + rgPc(a.tie) : ''}</span>`;
+    let t = `Ваши шансы: <b class="big">${rgPc(a.eq)}</b><span class="sub">против ${use.map(x => esc(x.pos) + ' (комбинаций: ' + rgCnt(x.sum(x.left)) + ')').join(use.length > 2 ? ', ' : ' и ').replace(/, ([^,]*)$/, ' и $1')}${a.tie > .005 ? ', ничья ' + rgPc(a.tie) : ''}</span>`;
     if (fc) {
       const bn = fc.ai && bet ? ids.reduce((s, i) => s + (f.stack[i] < .05 || i === fc.by ? rgBounty(i).v : 0), 0) : 0, need = fc.call / (fc.pot + fc.call + bn), top = Math.max(...f.bet);
       const pend = ids.some(i => i !== fc.by && f.stack[i] > .05 && f.bet[i] < Math.min(top, f.bet[i] + f.stack[i]) - .05), free = !fc.ai && st < 3;
@@ -102,8 +103,8 @@ function rgDrawEq(A, f) {
           : `Чтобы колл окупался, блефов (неготовых рук) у ${nm} нужно от <b>${rgPc((need - ev) / (eb - ev))}</b>, сейчас ${rgPc(blf.share)}.`) + '</span>';
       }
     }
-    rgSet(el, t + cutBy + notes.map(n => `<span class="sub">${n}</span>`).join(''));
+    rgSet($('#rgCut'), cutBy); rgSet(el, t + notes.map(n => `<span class="sub">${n}</span>`).join(''));
   });
 }
 
-$('#rgEq').onclick = e => { const p = e.target.closest('[data-unf]')?.dataset.unf; if (p) rgSave({ f: {} }, p); };
+$('#rgCut').onclick = e => { const p = e.target.closest('[data-unf]')?.dataset.unf; if (p) rgSave({ f: {} }, p); };

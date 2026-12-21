@@ -1,5 +1,5 @@
 /* Диапазоны соперников рядом со столом: сетка рук с весами, готовые и неготовые руки, шансы героя против одного или двух, пот-оддсы.
-   Расчёт — range.js, олл-ин и баунти — rangepush.js. RP.rg = { foes: [позиция, вторая или null], k: чей диапазон правим (0|1), who: чей разбор смотрим, hl: null|'made'|'air' }.
+   Расчёт — range.js, олл-ин и баунти — rangepush.js. RP.rg = { foes: [позиция, вторая, третья — или null], k: чей диапазон правим (0..2), who: чей разбор смотрим, hl: null|'made'|'air' }.
    В раздаче: h.ranges[автор][позиция] = { t: руки, w: { рука: вес 1..99 }, f: { улица: [что оставить] }, fold: % }; h.bounty[автор] = { on, k, S, bb, st, b: { позиция: баунти }, own, N, left, m } */
 let rgTimer = null, rgDrag = null, rgCache = {}, rgSlide = false, rgWheel = 0, rgWait = '';
 const rgOf = pos => (H(RP.id).ranges?.[RP.rg.who] || {})[pos] || { t: '', f: {} };
@@ -27,7 +27,7 @@ function rgSave(change, pos = rgPos()) {
 function rgFoes() { const f = RP.x.frames, hero = rgHero(); return RP.r.players.map((p, i) => ({ p, i, n: f.filter(q => !q.folded[i]).length })).filter(x => x.i !== hero).sort((a, b) => b.n - a.n); }
 function rgPick(who) {
   const all = rgFoes().map(x => x.p.pos), r = H(RP.id).ranges?.[who] || {}, has = all.filter(p => r[p]);
-  RP.rg.who = who; RP.rg.k = 0; RP.rg.foes = [has[0] || all[0], has[1] || null];
+  RP.rg.who = who; RP.rg.k = 0; RP.rg.foes = [has[0] || all[0], has[1] || null, has[2] || null];
 }
 function rgToggle(on) {
   if (!on) { rgClose(); if (RP.id) setFull(tight(cardOf(RP.id))); return; }
@@ -55,19 +55,20 @@ function rgFit() {
 }
 new ResizeObserver(rgFit).observe($('#rg'));
 function rgDrawFoes(A) {
-  const all = rgFoes(), name = pos => { const p = RP.r.players[rgIdx(pos)]; return esc(pos) + (p.name && p.name !== pos ? ' · ' + esc(p.name) : ''); };
+  const all = rgFoes(), name = pos => { const p = RP.r.players[rgIdx(pos)]; return esc(pos) + (p.name && p.name !== pos ? `<i class="nk"> · ${esc(p.name)}</i>` : ''); };
   const mu = x => { if (!x || !x.board.length || !x.here.length) return ''; const m = rgMU(x), q = Math.round(m.m / (m.m + m.u) * 100); return `<span class="mu" title="Готовые и неготовые руки на этой улице"><s>${q}%</s><s>${100 - q}%</s></span>`; };
+  const on = RP.rg.foes.filter(Boolean).length; $('#rgFoes').classList.toggle('n3', on > 2 || on === 2 && all.length > 2);
   rgSet($('#rgFoes'), RP.rg.foes.map((pos, k) => {
-    if (!pos) return all.length > 1 ? '<button class="fadd btn-ghost" data-add title="Считать против двух соперников сразу">+ второй соперник</button>' : '';
+    if (!pos) return k === on && all.length > on ? `<button class="fadd btn-ghost" data-add title="Считать шансы и против него (до трёх соперников)">+ ${on === 1 ? 'второй' : 'третий'} соперник</button>` : '';
     const p = Range.parse(rgOf(pos).t), w = rgOf(pos).w || {}, n = Range.combos(p).reduce((a, c) => a + (w[Range.cellOf(c)] || 100) / 100, 0);
     const opt = all.filter(x => x.p.pos === pos || !RP.rg.foes.includes(x.p.pos)).map(x => `<option value="${esc(x.p.pos)}" ${x.p.pos === pos ? 'selected' : ''}>${name(x.p.pos)}</option>`).join('');
-    return `<div class="fs ${k === RP.rg.k ? 'on' : ''}" data-k="${k}"><button class="fn" title="Показать его диапазон">${name(pos)}<em>${n ? (n / 13.26).toFixed(1).replace('.', ',') + (mu(A[k]) ? '%' : '% рук') : 'не отмечен'}${mu(A[k])}</em></button><span class="fp" title="Выбрать другого игрока">▾<select>${opt}</select></span>${k ? '<button class="fx" data-del title="Считать против одного">×</button>' : ''}</div>`;
+    return `<div class="fs ${k === RP.rg.k ? 'on' : ''}" data-k="${k}"><button class="fn" title="Показать его диапазон${(n => n && n !== pos ? ': ' + esc(n) : '')(RP.r.players[rgIdx(pos)].name)}">${name(pos)}<em>${n ? (n / 13.26).toFixed(1).replace('.', ',') + (mu(A[k]) ? '%' : '% рук') : 'не отмечен'}${mu(A[k])}</em></button><span class="fp" title="Выбрать другого игрока">▾<select>${opt}</select></span>${on > 1 ? '<button class="fx" data-del title="Убрать из расчёта">×</button>' : ''}</div>`;
   }).join(''));
 }
 $('#rgFoes').onclick = e => {
   const g = RP.rg, k = e.target.closest('.fs')?.dataset.k;
-  if (e.target.closest('[data-add]')) { const x = rgFoes().find(x => x.p.pos !== g.foes[0]); g.foes[1] = x.p.pos; g.k = 1; }
-  else if (e.target.closest('[data-del]')) { g.foes[1] = null; g.k = 0; }
+  if (e.target.closest('[data-add]')) { const x = rgFoes().find(x => !g.foes.includes(x.p.pos)), i = g.foes.indexOf(null); if (!x || i < 0) return; g.foes[i] = x.p.pos; g.k = i; }
+  else if (e.target.closest('[data-del]')) { g.foes.splice(+k, 1); g.foes.push(null); g.k = 0; }
   else if (e.target.closest('.fn')) g.k = +k; else return;
   rgDraw();
 };
@@ -137,6 +138,7 @@ function rgDraw() {
   rgFit();
   const own = rgOwn(), f = RP.x.frames[RP.i], st = f.st, rs = H(RP.id).ranges || {}, au = Object.keys(rs).filter(k => k !== me.id && Object.keys(rs[k]).length);
   rgSet($('#rgAuthors'), au.length ? [me.id, ...au].map(k => `<button data-a="${esc(k)}" class="${k === RP.rg.who ? 'on' : ''}" style="--c:${colorOf(k)}">${k === me.id ? 'Мой' : esc(nameOf(k))}</button>`).join('') : '');
+  const g = RP.rg.foes = [...RP.rg.foes.filter(Boolean), null, null, null].slice(0, 3); if (!g[RP.rg.k]) RP.rg.k = 0;
   const A = RP.rg.foes.map(pos => pos && rgHands(pos, f)), x = A[RP.rg.k], M = st ? rgMU(x) : null; rgDrawFoes(A);
   if (!M || !(RP.rg.hl === 'made' ? M.m : M.u)) RP.rg.hl = null;      /* подсвечивать нечего — показываем всё */
   const hl = RP.rg.hl;
@@ -170,7 +172,7 @@ function rgDraw() {
     + Range.MADE.map(q => row(q)).join('') + (dro ? '<div class="rhs"><span>Дро (могут быть и вместе с парой)</span></div>' + dro : ''));
 }
 $('#rgMade').onclick = e => { const l = e.target.closest('button')?.dataset.l; if (l) { RP.rg.hl = RP.rg.hl === l ? null : l; rgDraw(); } };
-$('#rgAuthors').onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = RP.rg.foes, r = H(RP.id).ranges?.[b.dataset.a] || {}; if (r[was[0]] || r[was[1]]) RP.rg.who = b.dataset.a; else rgPick(b.dataset.a); rgDraw(); };
+$('#rgAuthors').onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = RP.rg.foes, r = H(RP.id).ranges?.[b.dataset.a] || {}; if (was.some(p => p && r[p])) RP.rg.who = b.dataset.a; else rgPick(b.dataset.a); rgDraw(); };
 $('#rgHits').onclick = e => {
   if (!rgOwn()) return;
   const st = RP.x.frames[RP.i].st, f = { ...(rgCur().f || {}) }, k = e.target.closest('.rh')?.dataset.k;

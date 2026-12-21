@@ -38,7 +38,8 @@ const slow = (hero, foes, b) => { const he = C(hero), B = C(b), F = foes.map(foe
   const runs = []; if (B.length === 5) runs.push([]); else for (let x = 0; x < 52; x++) if (B.length === 4) runs.push([x]); else for (let y = 0; y < x; y++) runs.push([x, y]);
   for (const r of runs) { if (r.some(c => he.includes(c) || B.includes(c))) continue; const bb = [...B, ...r], a = val([...he, ...bb]), used = [...he, ...bb];
     for (const p of F[0].list) { if (p.some(c => used.includes(c))) continue; const x = cmp(a, val([...p, ...bb]));
-      for (const q of F[1] ? F[1].list : [null]) { if (q && q.some(c => used.includes(c) || p.includes(c))) continue; const w = F[0].w(p) * (q ? F[1].w(q) : 1), y = q ? cmp(a, val([...q, ...bb])) : 1; n += w; if (x < 0 || y < 0) continue; s += w / (1 + (x === 0) + (y === 0)); } } }
+      for (const q of F[1] ? F[1].list : [null]) { if (q && q.some(c => used.includes(c) || p.includes(c))) continue; const y = q ? cmp(a, val([...q, ...bb])) : 1;
+      for (const o of F[2] ? F[2].list : [null]) { if (o && o.some(c => used.includes(c) || p.includes(c) || q.includes(c))) continue; const w = F[0].w(p) * (q ? F[1].w(q) : 1) * (o ? F[2].w(o) : 1), z = o ? cmp(a, val([...o, ...bb])) : 1; n += w; if (x < 0 || y < 0 || z < 0) continue; s += w / (1 + (z === 0) + (x === 0) + (y === 0)); } } } }
   return s / n * 100; };
 for (const [he, f, b] of [['AhKd', ['QJs:30, 99, AKo:70'], 'Td9d6h2c'], ['AhKd', ['QJs, 99, AKo', 'AKs, TT, 87s'], 'Td9d6h2c'], ['AhKd', ['QJs:50, 99, AKo:20', 'AKs, TT:40, AKo, 99:10'], 'Td9d6h2c'], ['8h7h', ['AA, KTo:35, 88', '88, AA:50, T9s'], 'Td9d6h2c3s'], ['TsTh', ['AKs:60, 99', '99:25, 87s'], 'Td9d6h'], ['2c3d', ['AKo, QQ', 'AKo:10, QQ'], 'AsKsQsJsTs']]) { const x = E(he, f, b), y = slow(he, f, b); ok(he + ' против ' + f.join(' и ') + ' на ' + b + ': ' + x.toFixed(3) + '%', Math.abs(x - y) < 1e-6, [x, y]); }
 { const x = E('AsAh', ['KK', 'QQ']), y = E('AsAh', ['KK', 'QQ:30']); ok('до флопа AA против KK и QQ: ≈ 67% (' + x.toFixed(1) + ')', Math.abs(x - 67) < 1.5 && Math.abs(x - y) < .4, [x, y]); }
@@ -63,4 +64,9 @@ ok('ползунок: 0% пусто, 100% — все, 20% ≈ 265', R.top(0).siz
 /* баунти: то же число, что у формулы умного реплеера */
 for (const [S, Pz, B, bo, r] of [[50000, 50, 50, 50, 1], [50000, 50, 50, 175, .3], [20000, 10, 20, 65, .1], [10000, 30, 10, 10, .5]]) { const old = bo / 2 * S / (Pz + B - (1 - r) * .59 * B), k = B / (Pz + B) / 2, x = R.bounty({ k, S, m: bo / B, r }); ok('баунти ' + bo + ' при стартовом ' + B + ', осталось ' + r * 100 + '%: ' + Math.round(x) + ' фишек', Math.abs(x - old) < 1e-6, [x, old]); }
 ok('баунти на старте 50/50 — четверть стека', R.bounty({ k: .25, S: 20000 }) === 5000);
+/* трое: точный счёт на тёрне и ривере и выборка на флопе — против медленного перебора */
+for (const [he, f, b, tol] of [['KdKh', ['QQ, 99, AKs', 'JTs, 88:50, A9s', 'A5s, 77, KQs:40'], 'Td9d6h2c', 1e-6], ['Ah5h', ['KQo, QJo:30, A3s', 'K8s, J7s, A2s', 'QJs, 76s:50, 43s'], 'Td9d6h2c5s', 1e-6], ['KdKh', ['77-33, A5s', '99:50, JTs', 'TT, 87s'], '6s4h7s2d', 1e-6]]) {
+  const x = E(he, f, b), y = slow(he, f, b); ok('трое: ' + he + ' на ' + b + ': ' + x.toFixed(3) + '%', Math.abs(x - y) < tol, [x, y]); }
+{ const he = 'KdKh', f = ['77-33, A5s', '99:50, JTs', 'TT, 87s'], b = '6s4h7s', y = slow(he, f, b), t0 = Date.now(), x = E(he, f, b), m = Date.now() - t0; ok('трое на флопе: ' + x.toFixed(2) + '% против ' + y.toFixed(2) + '%, ' + m + ' мс', Math.abs(x - y) < .4 && m < 3000, [x, y, m]); }
+{ const t0 = Date.now(), x = E('AhKd', [TXT, TXT, TXT], 'Td9d6h'), m = Date.now() - t0; ok('трое широких на флопе — ' + m + ' мс', m < 3000 && x > 0, m); const t1 = Date.now(), z = E('AsAh', ['KK', 'QQ', 'JJ']), m1 = Date.now() - t1; ok('до флопа AA против KK, QQ, JJ ≈ 54,6% (независимая выборка 200 000), у нас ' + z.toFixed(1) + ', ' + m1 + ' мс', Math.abs(z - 54.6) < .6 && m1 < 3000, [z, m1]); }
 console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); process.exit(bad ? 1 : 0);

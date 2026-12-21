@@ -129,6 +129,10 @@ async function go(win) {
   const step = async i => { await js(`go(${i}); 1`); await wait(450); return js("$('#rgEq').offsetHeight ? $('#rgEq').innerText : ''"); }, s1 = [await step(0), await step(1), await step(3), await step(4), await step(2)];
   ok('по шагам: рейз — пусто, колл — против одного, второй колл — против двух', s1[0] === '' && s1[1] === '' && s1[4] === '' && /против MP \(/.test(s1[2]) && !s1[2].includes('MP1') && /против MP \(.* и MP1 \(/.test(s1[3]) && !/диапазон не отмечен|сбросил/.test(s1.join()), s1);
   const e1 = parseFloat(s1[2].match(/([\d,]+)%/)[1].replace(',', '.')), e2 = parseFloat(s1[3].match(/([\d,]+)%/)[1].replace(',', '.')); ok('против двух шансов меньше, чем против одного', e2 < e1 - 5, [e1, e2]);
+  await js("$('#rgFoes [data-add]').click(); RP.rg.k = 2;" + put('#rgText', '22-JJ, A2s+, KTs+, ATo+, KJo') + '1'); const s2 = [await step(4), await step(8), await step(10)];
+  ok('третий соперник: BB входит в расчёт после своего колла', /против MP \(.* и MP1 \(/.test(s2[0]) && !s2[0].includes('BB') && /против MP \(.*, MP1 \(.* и BB \(/.test(s2[1]) && /и BB \(/.test(s2[2]) && await js("!$('#rgFoes [data-add]')") && await js("document.querySelectorAll('#rgFoes .fs').length") === 3, s2);
+  const e3 = parseFloat(s2[1].match(/([\d,]+)%/)[1].replace(',', '.')); ok('против троих шансов меньше, чем против двух', e3 < e2 - 3, [e2, e3]);
+  await js("$('#rgFoes .fs[data-k=\"1\"] [data-del]').click(); 1"); ok('×: убрали второго — остались MP и BB', await js("RP.rg.foes.join()") === 'MP,BB,', await js("RP.rg.foes.join()"));
   await js(`openReplay('${ids[2]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['BB', null]; RP.rg.k = 0;` + put('#rgText', 'TT+, AQs+') + '1'); const s3 = [await step(5), await step(8)];
   ok('по шагам: 3-бет соперника — шансы и цена колла', s3[0] === '' && s3[1].includes('против BB') && s3[1].includes(': нужно '), s3);
   await js(`openReplay('${ids[5]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 1; go(1); 1`);
@@ -152,8 +156,10 @@ async function go(win) {
   await js(`rgSave({ f: { 2: ['set'] } }); RP.rg.hl = 'air'; rgDraw(); 1`);
   const cutv = await js(`[$('#rgMade').innerText, document.querySelectorAll('#rgGrid .on').length, $('#rgFoes .mu').innerText, (e => e.classList.contains('off') + '|' + e.style.getPropertyValue('--b'))(document.querySelector('#rgGrid [data-h="KQs"]'))]`);
   ok('отбор: готовые и неготовые видны', cutv[0].includes('Неготовые') && /Неготовые\s+[1-9]/.test(cutv[0]) && cutv[0].includes('оставлено 0') && cutv[1] === 7 && /\d+%\s*\d+%/.test(cutv[2]) && cutv[3].startsWith('true|') && !cutv[3].endsWith('|0%'), cutv);
-  await wait(400); ok('отбор: предупреждение у шансов', /BTN: считаю только «Сет» \(тёрн\) — комбинаций [\d,]+ из [\d,]+/.test(await js("$('#rgEq').innerText")), await js("$('#rgEq').innerText"));
-  await js("$('#rgEq [data-unf]').click(); 1"); await wait(400); ok('отбор: снимается кнопкой', await js("!$('#rgEq .cut') && !Object.keys(rgCur().f).length"));
+  await wait(400); ok('отбор: предупреждение у шансов', /BTN: считаю только «Сет» \(тёрн\) — комбинаций [\d,]+ из [\d,]+/.test(await js("$('#rgCut').innerText")) && !(await js("$('#rgEq').innerText")).includes('считаю только'), await js("$('#rgCut').innerText"));
+  await js("$('#rgCut [data-unf]').click(); 1"); await wait(400); ok('отбор: снимается кнопкой', await js("!$('#rgCut .cut') && !Object.keys(rgCur().f).length"));
+  const top = () => js("Math.round($('#rgHits').getBoundingClientRect().top)"), t0 = await top(); await js("$('#rgHits .rh').click(); 1"); await wait(500); const t1 = await top(); await js("$('#rgHits .rh').click(); 1"); await wait(500);
+  ok('отбор: список строк не сдвигается', t0 === t1 && t0 === await top(), [t0, t1]);
   await js(`rgSave({ t: 'AA, 22', f: {} }); RP.rg.hl = 'air'; rgDraw(); 1`); ok('подсветка пустого снимается', await js('RP.rg.hl') === null);
   await js(put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
   ok('панель без прокрутки', await js("[$('#rgL'), $('#rgR')].every(b => b.scrollHeight <= b.clientHeight + 1 && !b.classList.contains('scroll')) && $('#rg').scrollHeight <= $('#rg').clientHeight + 1 && [$('#rgGrid'), $('#rgL'), $('#rgR')].every(b => b.scrollWidth <= b.clientWidth + 1)"));

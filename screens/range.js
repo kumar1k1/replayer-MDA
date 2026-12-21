@@ -111,20 +111,39 @@
   }
   const has = (d, k) => d.made === k || d[k] === true;
 
-  /* ---------- шансы руки против одного или двух соперников: { eq, win, tie, n } ----------
+  /* ---------- шансы руки против одного, двух или трёх соперников: { eq, win, tie, n } ----------
      foes = [{ list: [комбинации], w: комбинация → вес 0..1 }]; пара рук двух соперников берётся с весом w1·w2, общие карты исключены.
      Доля банка: один лучший — всё, ничья вдвоём — половина, втроём — треть. На флопе и дальше — полный перебор, до флопа — выборка. */
   function equity(hero, foes, board, samples = 300000) {
     const dead = new Uint8Array(52); for (const c of [...hero, ...board]) dead[c] = 1;
-    const F = foes.map(({ list, w }) => { const L = list.filter(c => !dead[c[0]] && !dead[c[1]] && (!w || w(c) > 0)); return { L, W: Float64Array.from(L, c => w ? w(c) : 1), S: new Int8Array(L.length) }; });
+    let F = foes.map(({ list, w }) => { const L = list.filter(c => !dead[c[0]] && !dead[c[1]] && (!w || w(c) > 0)); return { L, W: Float64Array.from(L, c => w ? w(c) : 1), S: new Int8Array(L.length) }; });
     if (F.some(f => !f.L.length)) return null;
     const deck = []; for (let c = 0; c < 52; c++) if (!dead[c]) deck.push(c);
     const A = new Uint8Array(7), V = new Uint8Array(7), need = 5 - board.length; A[0] = hero[0]; A[1] = hero[1]; board.forEach((c, i) => { A[2 + i] = V[2 + i] = c; });
+    /* против троих точный счёт — пока он быстрый (меньшие диапазоны — первыми), иначе выборка */
+    if (F.length === 3) F = [...F].sort((x, y) => x.L.length - y.L.length);
+    const runs = need === 0 ? 1 : need === 1 ? deck.length : need === 2 ? deck.length * (deck.length - 1) / 2 : Infinity;
+    const exact = need < 3 && (F.length < 3 || runs * F[0].L.length * F[1].L.length < 2.5e7);
     let n = 0, win = 0, tie = 0, share = 0;
     /* суммы весов слабее нас / вровень с нами: всего и по каждой карте; пары без общих карт — включением-исключением */
-    const T = F.map(() => [0, 0, 0]), K = F.map(() => [new Float64Array(52), new Float64Array(52), new Float64Array(52)]), same = new Map();
-    if (F.length === 2) F[1].L.forEach((c, i) => same.set(c[0] * 52 + c[1], i));
-    const pairs = (x, y) => { let s = T[0][x] * T[1][y]; const a = K[0][x], b = K[1][y]; for (let c = 0; c < 52; c++) s -= a[c] * b[c]; const f = F[0], g = F[1]; for (let i = 0; i < f.L.length; i++) if (f.S[i] === x) { const j = same.get(f.L[i][0] * 52 + f.L[i][1]); if (j !== undefined && g.S[j] === y) s += f.W[i] * g.W[j]; } return s; };
+    const T = F.map(() => [0, 0, 0]), K = F.map(() => [new Float64Array(52), new Float64Array(52), new Float64Array(52)]), idx = F.map(f => { const m = new Map(); f.L.forEach((c, i) => { m.set(c[0] * 52 + c[1], i); m.set(c[1] * 52 + c[0], i); }); return m; });
+    const pairs = (x, y) => { let s = T[0][x] * T[1][y]; const a = K[0][x], b = K[1][y]; for (let c = 0; c < 52; c++) s -= a[c] * b[c]; const f = F[0], g = F[1]; for (let i = 0; i < f.L.length; i++) if (f.S[i] === x) { const j = idx[1].get(f.L[i][0] * 52 + f.L[i][1]); if (j !== undefined && g.S[j] === y) s += f.W[i] * g.W[j]; } return s; };
+    /* трое: перебираем пары рук первых двух, третьего считаем без карт этой пары */
+    const three = () => {
+      const [f, g, h] = F, T2 = T[2], K2 = K[2], cnt = [0, 0, 0], d = [0, 0, 0, 0];
+      for (let i = 0; i < f.L.length; i++) {
+        const si = f.S[i]; if (si < 0) continue; const p = f.L[i][0], q = f.L[i][1];
+        for (let j = 0; j < g.L.length; j++) {
+          const sj = g.S[j]; if (sj < 0) continue; const u = g.L[j][0], t = g.L[j][1]; if (u === p || u === q || t === p || t === q) continue;
+          d[0] = p; d[1] = q; d[2] = u; d[3] = t;
+          for (let s = 0; s < 3; s++) cnt[s] = T2[s] - K2[s][p] - K2[s][q] - K2[s][u] - K2[s][t];
+          for (let x = 1; x < 4; x++) for (let y = 0; y < x; y++) { const z = idx[2].get(d[x] * 52 + d[y]); if (z !== undefined && h.S[z] >= 0) cnt[h.S[z]] += h.W[z]; }
+          const w = f.W[i] * g.W[j], all = w * (cnt[0] + cnt[1] + cnt[2]); n += all;
+          if (si === 2 || sj === 2) continue;
+          const e = (si === 1) + (sj === 1); win += e ? 0 : w * cnt[0]; tie += e ? w * (cnt[0] + cnt[1]) : w * cnt[1]; share += w * (cnt[0] / (e + 1) + cnt[1] / (e + 2));
+        }
+      }
+    };
     const vs = (x, y) => {
       const a = score(A, 7);
       F.forEach((f, k) => {
@@ -132,25 +151,31 @@
         for (let i = 0; i < f.L.length; i++) { const p = f.L[i][0], q = f.L[i][1]; if (p === x || q === x || p === y || q === y) { f.S[i] = -1; continue; } V[0] = p; V[1] = q; const b = score(V, 7), s = f.S[i] = b < a ? 0 : b === a ? 1 : 2, w = f.W[i]; T[k][s] += w; K[k][s][p] += w; K[k][s][q] += w; }
       });
       if (F.length === 1) { const [l, e, g] = T[0]; n += l + e + g; win += l; tie += e; share += l + e / 2; return; }
+      if (F.length === 3) return three();
       const ll = pairs(0, 0), le = pairs(0, 1) + pairs(1, 0), ee = pairs(1, 1), lose = pairs(0, 2) + pairs(1, 2) + pairs(2, 0) + pairs(2, 1) + pairs(2, 2);
       n += ll + le + ee + lose; win += ll; tie += le + ee; share += ll + le / 2 + ee / 3;
     };
-    if (need === 0) vs(-1, -1);
-    else if (need === 1) for (const x of deck) { A[6] = V[6] = x; vs(x, -1); }
-    else if (need === 2) for (let i = 1; i < deck.length; i++) for (let j = 0; j < i; j++) { A[5] = V[5] = deck[i]; A[6] = V[6] = deck[j]; vs(deck[i], deck[j]); }
-    else {
+    if (!exact) {
       let s = 123456789; const rnd = k => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % k; }, rf = () => rnd(1 << 30) / (1 << 30);
-      const cum = F.map(f => { let a = 0; return f.W.map(w => (a += w)); }), D = Uint8Array.from(deck);
+      const cum = F.map(f => { let a = 0; return f.W.map(w => (a += w)); }), D = Uint8Array.from(deck), used = new Uint8Array(52), P = F.map(() => null);
       const pick = k => { const c = cum[k], v = rf() * c[c.length - 1]; let lo = 0, hi = c.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (c[m] > v) hi = m; else lo = m + 1; } return F[k].L[lo]; };
       for (let k = 0; k < samples; k++) {
-        const [p, q] = pick(0), [u, t] = F[1] ? pick(1) : [-1, -1]; if (p === u || p === t || q === u || q === t) continue;
-        for (let i = 0, g = 0; i < need; g++) { const j = g + rnd(D.length - g), c = D[j]; D[j] = D[g]; D[g] = c; if (c === p || c === q || c === u || c === t) continue; A[2 + board.length + i] = V[2 + board.length + i] = c; i++; }
-        const a = score(A, 7); V[0] = p; V[1] = q; let b = score(V, 7), eqs = b === a ? 1 : 0, lost = b > a; if (F[1] && !lost) { V[0] = u; V[1] = t; b = score(V, 7); lost = b > a; if (b === a) eqs++; }
-        n++; if (lost) continue; if (eqs) tie++; else win++; share += 1 / (eqs + 1);
+        let ok = true; for (let i = 0; i < F.length; i++) { const c = P[i] = pick(i); if (used[c[0]] || used[c[1]]) ok = false; used[c[0]] = used[c[1]] = 1; }
+        if (ok) {
+          for (let i = 0, g = 0; i < need; g++) { const j = g + rnd(D.length - g), c = D[j]; D[j] = D[g]; D[g] = c; if (used[c]) continue; A[2 + board.length + i] = V[2 + board.length + i] = c; i++; }
+          const a = score(A, 7); let eqs = 0, lost = false;
+          for (const c of P) { V[0] = c[0]; V[1] = c[1]; const b = score(V, 7); if (b > a) { lost = true; break; } if (b === a) eqs++; }
+          n++; if (!lost) { if (eqs) tie++; else win++; share += 1 / (eqs + 1); }
+        }
+        for (const c of P) used[c[0]] = used[c[1]] = 0;
       }
     }
+    else if (need === 0) vs(-1, -1);
+    else if (need === 1) for (const x of deck) { A[6] = V[6] = x; vs(x, -1); }
+    else for (let i = 1; i < deck.length; i++) for (let j = 0; j < i; j++) { A[5] = V[5] = deck[i]; A[6] = V[6] = deck[j]; vs(deck[i], deck[j]); }
     return n > 1e-9 ? { eq: share / n, win: win / n, tie: tie / n, n } : null;
   }
+
   /* ---------- надбавка за баунти, в фишках: то же правило, что в умном реплеере (engine_v8.js bountyBB) ----------
      Прямой баунти в фишках = прямые деньги × S / (P + B − (1 − r)·0,59·B). Здесь то же через k — сколько стартового стека стоит прямой стартовый баунти
      (бай-ин пополам, P = B → 1/4; доля баунти в бай-ине = 2k). m — баунти соперника / стартовый, r — доля оставшихся, hu — остались двое: весь баунти соперника и свой. */
