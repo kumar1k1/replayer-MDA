@@ -1,10 +1,12 @@
 'use strict';
 /* Чтение скриншота раздачи через Claude: картинка → структура для replay.js.
    Ключ вводит пользователь (хранится зашифрованным в настройках), в программе ключа нет.
-   Если движок нашёл расхождения, скриншот читается второй раз с перечнем ошибок; берётся вариант, где их меньше. */
+   Читает Haiku (≈0,2 цента за скриншот; на 6 раздачах ходы, суммы и стеки верны, ошибка — масть карты с загнутым углом, 21.12.2026). Если движок нашёл расхождения — второй раз, с перечнем
+   ошибок; берётся вариант, где их меньше. Opus (≈5 центов) — только по кнопке «Прочитать заново», когда замечания остались. */
 const Anthropic = require('@anthropic-ai/sdk');
 const Replay = require('./replay.js');
-const MODEL = 'claude-opus-5-5', PRICE = { in: 4, out: 20 };   // $ за 1 млн токенов
+const HAIKU = 'claude-haiku-5-5', OPUS = 'claude-opus-5-5';
+const PRICE = { [HAIKU]: [0.10, 0.50], [OPUS]: [4, 20] };   // $ за 1 млн токенов: вход, выход
 const POS = ['UTG', 'UTG1', 'UTG2', 'MP', 'MP1', 'MP2', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 const nul = t => ({ type: [t, 'null'] });
 const obj = p => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false });
@@ -23,6 +25,7 @@ const PROMPT = `You transcribe a poker hand-history screenshot into JSON. The to
 - readable: false if the image is not a hand history with a list of actions; then leave the arrays empty.
 - title: the tournament name from the header, without the tournament number.
 - unit: "bb" if the amounts are written in BB, otherwise "chips". Copy every amount as printed; "12,753" is 12753 and "0.5 BB" is 0.5.
+- ante: the number printed for all antes together ("Все анте 480" is 480); do not divide it by the number of players.
 - players: everyone at the table, clockwise as seen on the screen, starting with the hero, who sits at the bottom centre. Skip empty seats. stack is the number under the name on the table. Labels above an avatar with a currency sign are bounties, and the number in a badge beside it is a statistic; ignore both.
 - pos: the position badge in the action columns (UTG, UTG1, MP, MP1, CO, BTN, SB, BB). The hero's own actions are yellow bubbles on the right side of a column, without a name or badge; work out the hero's position from the seat order and the dealer button "D".
 - cards: rank then suit letter, for example "Kd", "Th", "6s"; ten is "T". Give cards only where they are face up; otherwise an empty array. Read each suit from its symbol, not only from its colour.
@@ -33,35 +36,44 @@ const PROMPT = `You transcribe a poker hand-history screenshot into JSON. The to
 const kind = b => b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : b.slice(0, 3).toString() === 'GIF' ? 'image/gif'
   : b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : null;
 
-async function once(client, img, media, extra) {
+async function once(client, img, media, model, effort, extra) {
   const content = [{ type: 'image', source: { type: 'base64', media_type: media, data: img.toString('base64') } },
     { type: 'text', text: 'Transcribe this hand.' + (extra || '') }];
   const res = await client.beta.messages.create({
-    model: MODEL, max_tokens: 16000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-    system: PROMPT, output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    model, max_tokens: 16000, ...(model === OPUS ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
+    system: PROMPT, output_config: { effort, format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content }],
   });
-  const usd = (num(res.usage?.input_tokens) * PRICE.in + num(res.usage?.output_tokens) * PRICE.out) / 1e6;
+  const usd = (num(res.usage?.input_tokens) * PRICE[model][0] + num(res.usage?.output_tokens) * PRICE[model][1]) / 1e6;
   if (res.stop_reason === 'refusal') throw say('Claude отказался читать этот скриншот');
   if (res.stop_reason === 'max_tokens') throw say('Скриншот слишком большой — не дочитан');
   const t = res.content.find(b => b.type === 'text');
   let r; try { r = JSON.parse(t.text); } catch { throw say('Claude ответил не по форме — попробуйте ещё раз'); }
-  return { r, usd };
+  return { r, usd, usage: res.usage };
 }
 const num = v => +v || 0;
 const say = (msg, code) => Object.assign(new Error(msg), { say: msg, code });
 
+/* модель иногда пишет анте одного игрока вместо общего — видно по банку префлопа */
+function fixAnte(r) {
+  const pot = num(r.streets?.[0]?.pot), n = r.players.length, base = num(r.sb) + num(r.bb), tol = r.unit === 'bb' ? 0.11 : 2;
+  if (pot && r.ante && Math.abs(base + r.ante - pot) > tol && Math.abs(base + r.ante * n - pot) <= tol) r.ante = Math.round(r.ante * n * 100) / 100;
+  return r;
+}
 async function read(img, key, opt = {}) {
   const media = kind(img);
   if (!media) throw say('Такой формат картинки не читается — нужен PNG, JPG или WEBP');
   const client = new Anthropic({ apiKey: key, timeout: 120000, maxRetries: 1, ...(opt.baseURL ? { baseURL: opt.baseURL } : {}) });
+  const model = opt.precise ? OPUS : HAIKU;
   try {
-    let a = await once(client, img, media), usd = a.usd;
-    if (!a.r.readable || a.r.players.length < 2) throw say('На скриншоте нет истории раздачи со списком ходов');
-    let bad = Replay.run(a.r).issues;
-    if (bad.length) {
-      const b = await once(client, img, media, '\n\nAn earlier transcription did not add up. The checks said (in Russian):\n- ' + bad.join('\n- ') + '\nRead the image again carefully, and report what is printed even if it does not add up.').catch(() => null);
-      if (b) { usd += b.usd; if (b.r.readable && b.r.players.length > 1) { const bb = Replay.run(b.r).issues; if (bb.length < bad.length) { a = b; bad = bb; } } }
+    const good = r => r.readable && r.players.length > 1;
+    let a = await once(client, img, media, model, 'low'), usd = a.usd;
+    if (!good(a.r)) throw say('На скриншоте нет истории раздачи со списком ходов');
+    let bad = Replay.run(fixAnte(a.r)).issues;
+    if (bad.length && !opt.precise) {
+      const b = await once(client, img, media, model, 'medium', '\n\nAn earlier transcription did not add up. The checks said (in Russian):\n- ' + bad.join('\n- ') + '\nRead the image again carefully, and report what is printed even if it does not add up.').catch(() => null);
+      if (b) usd += b.usd;
+      if (b && good(b.r)) { const bb = Replay.run(fixAnte(b.r)).issues; if (bb.length < bad.length) { a = b; bad = bb; } }
     }
     return { replay: a.r, issues: bad, usd };
   } catch (e) {
@@ -74,4 +86,4 @@ async function read(img, key, opt = {}) {
     throw e;
   }
 }
-module.exports = { read, SCHEMA, MODEL };
+module.exports = { read, once, kind, HAIKU, OPUS, Anthropic };

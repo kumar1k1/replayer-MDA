@@ -49,7 +49,7 @@ function openRoot(r) {
 let sync = null, hub = null, syncSt = { state: 'off' };
 const enc = s => safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(s).toString('base64') : 'p:' + Buffer.from(s).toString('base64');
 const dec = s => !s ? '' : s.startsWith('e:') ? safeStorage.decryptString(Buffer.from(s.slice(2), 'base64')) : Buffer.from(s.slice(2), 'base64').toString();
-function sendSync(s) { syncSt = { ...s, mode: settings.link?.mode || 'off' }; win?.webContents.send('syncStatus', syncSt); }
+function sendSync(s) { syncSt = { ...s, mode: settings.link?.mode || 'off' }; win?.webContents.send('syncStatus', syncSt); if (s.state === 'ok' && syncSt.mode === 'join') readWaiting(); }
 const toUrl2 = a => 'http://' + a.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') + (/:\d+$/.test(a.trim().replace(/\/.*$/, '')) ? '' : ':' + DEF_PORT);
 const DEF_PORT = 47800;
 async function startSync() {
@@ -60,7 +60,7 @@ async function startSync() {
   if (!pass) return sendSync({ state: 'err', msg: 'Задайте пароль в настройках' });
   if (l.mode === 'host') {
     hub = new Hub({ root: store.getRoot(), me: settings.me.id, port: +l.port || DEF_PORT, pass, onStatus: sendSync,
-      onChanged: () => win?.webContents.send('changed') });
+      onChanged: () => win?.webContents.send('changed'), onRead: readForFriend });
     return hub.start();
   }
   sync = new Sync({ root: store.getRoot(), me: settings.me.id, url: toUrl2(l.addr || ''), login: 'razbor', pass, folder: '',
@@ -113,21 +113,64 @@ ipcMain.handle('addHand', (_, o) => store.addHand({ ...o, author: settings.me.id
 ipcMain.handle('setTitle', (_, id, t) => store.setTitle(id, t, settings.me.id));
 ipcMain.handle('setTag', (_, id, t) => store.setTag(id, t, settings.me.id));
 /* реплеер по скриншоту: ключ Claude вводит пользователь, хранится зашифрованным; наружу окну не отдаётся */
-ipcMain.handle('replayKey', () => ({ has: !!settings.claudeKey }));
+const myKey = () => { try { return dec(settings.claudeKey); } catch { return ''; } };
+const joined = () => settings.link?.mode === 'join' && !!settings.link.addr;
+const wait = () => settings.readWait || [];
+const setWait = l => { settings.readWait = l; writeSettings(settings); };
+/* счётчик: сколько прочитано и потрачено — своими раздачами и раздачами друга */
+function count(who, usd) {
+  const c = (settings.readStat ||= {}), x = (c[who] ||= { n: 0, usd: 0 });
+  x.n++; x.usd += usd || 0; writeSettings(settings);
+}
+async function readBuf(buf, who, precise) {
+  const key = myKey();
+  if (!key) return { error: 'Нужен ключ Claude', code: 'key' };
+  try {
+    const a = await require('./read.cjs').read(buf, key, { precise, baseURL: process.env.RAZBOR_TEST_API });
+    count(who, a.usd); return a;
+  } catch (e) { return { error: e.say || 'Не получилось прочитать скриншот', code: e.code }; }
+}
+async function readForFriend(buf) {
+  if (settings.shareRead === false) return { error: 'Друг выключил чтение ваших скриншотов' };
+  const a = await readBuf(buf, 'friend');
+  return a.code === 'key' ? { error: 'В главной программе нет рабочего ключа Claude — попросите друга вставить его в настройках' } : a;
+}
+/* у меня ключа нет, но я подключён к главной программе — читает она */
+async function readViaHost(buf) {
+  const l = settings.link; let r;
+  try {
+    r = await fetch(toUrl2(l.addr) + '/read-shot', { method: 'POST', body: buf, signal: AbortSignal.timeout(280000),
+      headers: { Authorization: 'Basic ' + Buffer.from('razbor:' + dec(l.pass)).toString('base64'), 'Content-Type': 'application/octet-stream' } });
+  } catch { return { offline: true }; }
+  if (r.status === 401) return { error: 'Неверный пароль для связи с другом' };
+  if (!r.ok) return { error: 'У друга старая версия программы — ей нужно обновиться' };
+  try { return await r.json(); } catch { return { offline: true }; }
+}
+async function readHand(id, precise) {
+  const f = store.imgOf(id); if (!f) return { error: 'Скриншот не найден' };
+  const buf = fs.readFileSync(f), via = !myKey() && joined();
+  const a = via ? await readViaHost(buf) : await readBuf(buf, 'me', precise);
+  if (a.offline) { if (!wait().includes(id)) setWait([...wait(), id]); return { wait: true }; }
+  if (wait().includes(id)) setWait(wait().filter(x => x !== id));
+  if (a.error || !a.replay) return a;
+  if (!store.setReplay(id, a.replay, settings.me.id)) return { error: 'Реплеер можно сделать только для своей раздачи' };
+  return { replay: a.replay, issues: a.issues };
+}
+/* программа друга снова на связи — дочитать отложенное */
+let reading = false;
+async function readWaiting() {
+  if (reading || !wait().length) return;
+  reading = true;
+  try { for (const id of [...wait()]) { const a = await readHand(id); if (a.wait) break; if (a.replay) win?.webContents.send('changed'); } } finally { reading = false; }
+}
+ipcMain.handle('replayKey', () => ({ has: !!myKey(), can: !!myKey() || joined(), joined: joined(), share: settings.shareRead !== false, stat: settings.readStat || {}, wait: wait() }));
 ipcMain.handle('replaySetKey', (_, k) => {
+  if (k === '') { delete settings.claudeKey; writeSettings(settings); return true; }
   if (!/^sk-ant-[\w-]{10,}$/.test(String(k || ''))) return false;
   settings.claudeKey = enc(k); writeSettings(settings); return true;
 });
-ipcMain.handle('replayRead', async (_, id) => {
-  try {
-    const f = store.imgOf(id); if (!f) return { error: 'Скриншот не найден' };
-    let key = ''; try { key = dec(settings.claudeKey); } catch {}
-    if (!key) return { error: 'Нужен ключ Claude', code: 'key' };
-    const a = await require('./read.cjs').read(fs.readFileSync(f), key, { baseURL: process.env.RAZBOR_TEST_API });
-    if (!store.setReplay(id, a.replay, settings.me.id)) return { error: 'Реплеер можно сделать только для своей раздачи' };
-    return a;
-  } catch (e) { return { error: e.say || 'Не получилось прочитать скриншот', code: e.code }; }
-});
+ipcMain.handle('replayShare', (_, v) => { settings.shareRead = !!v; writeSettings(settings); return true; });
+ipcMain.handle('replayRead', (_, id, precise) => readHand(id, precise));
 ipcMain.handle('replaySave', (_, id, r) => store.setReplay(id, r, settings.me.id));
 ipcMain.handle('setSeen', (_, id, ts) => store.setSeen(id, settings.me.id, ts));
 ipcMain.handle('setNote', (_, id, t) => store.setNote(id, settings.me.id, t));

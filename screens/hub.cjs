@@ -12,7 +12,7 @@ const dirRel = r => r === '' || /^(people|hands|hands\/[\w-]+|hands\/[\w-]+\/(no
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 class Hub {
-  /* o: { root, me, port, pass, onStatus(st), onChanged() } */
+  /* o: { root, me, port, pass, onStatus(st), onChanged(), onRead(картинка) → { replay } | { error } } */
   constructor(o) { Object.assign(this, o); this.fails = 0; this.last = 0; }
 
   /* кому принадлежит файл (как в sync.cjs scanMine) */
@@ -53,6 +53,15 @@ class Hub {
     this.last = Date.now();
     this.status({ state: 'ok', at: this.last });
 
+    if (req.method === 'POST' && rel === 'read-shot') {   // друг просит прочитать скриншот нашим ключом: ключ отсюда не уходит
+      const chunks = []; let size = 0;
+      req.on('data', c => { size += c.length; if (size > 20e6) req.destroy(); else chunks.push(c); });
+      req.on('end', async () => {
+        const a = this.onRead ? await this.onRead(Buffer.concat(chunks)).catch(() => null) : null;
+        done(200, JSON.stringify(a || { error: 'Главная программа не смогла прочитать скриншот' }), { 'Content-Type': 'application/json; charset=utf-8' });
+      });
+      return;
+    }
     if (req.method === 'PROPFIND') {
       if (!dirRel(rel)) return done(404);
       if (rel !== '' && !fs.existsSync(p)) return done(404);

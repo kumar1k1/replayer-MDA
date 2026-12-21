@@ -1,7 +1,7 @@
 /* Окно реплеера: стол, ходы, кнопки, исправление прочитанного. Движок — replay.js, чтение скриншота — read.cjs (главный процесс).
    Подключается после основного скрипта окна: пользуется $, api, me, H, hands, esc, ico, toast. */
 'use strict';
-const RP = { id: null, r: null, x: null, i: 0, timer: null, edit: false, busy: new Set() };
+const RP = { id: null, r: null, x: null, i: 0, timer: null, edit: false, busy: new Set(), wait: new Set() };
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const cardH = (c, cls = '') => Replay.okCard(c) ? `<span class="cd ${'hd'.includes(c[1]) ? 'red' : ''} ${cls}"><b>${c[0] === 'T' ? '10' : c[0]}</b><i>${SUIT[c[1]]}</i></span>` : `<span class="cd back ${cls}"></span>`;
 const low = t => t[0].toLowerCase() + t.slice(1);
@@ -9,13 +9,13 @@ const cardT = c => (c[0] === 'T' ? '10' : c[0]) + SUIT[c[1]];
 
 /* ---------- кнопка на раздаче ---------- */
 function drawReplayBtn(h, el) {
-  const mine = h.author === me.id, st = RP.busy.has(h.id) ? 'busy' : h.replay ? 'has' : mine ? 'new' : '';
+  const mine = h.author === me.id, st = RP.busy.has(h.id) ? 'busy' : h.replay ? 'has' : RP.wait.has(h.id) ? 'wait' : mine ? 'new' : '';
   if (el._rp === st) return;
   el._rp = st; el.querySelector('.rpb')?.remove();
   if (!st) return;
   const b = document.createElement('button');
   b.className = 'rpb ' + st;
-  b.innerHTML = ico('play') + (st === 'busy' ? 'Читаю скриншот…' : 'Проиграть раздачу');
+  b.innerHTML = ico('play') + (st === 'busy' ? 'Читаю скриншот…' : st === 'wait' ? 'Прочитается, когда друг будет на связи' : 'Проиграть раздачу');
   b.title = st === 'has' ? 'Реплеер откроется здесь же, на месте скриншота' : st === 'new' ? 'Программа прочитает скриншот и соберёт реплеер' : '';
   el.querySelector('.pic').append(b);
 }
@@ -23,13 +23,14 @@ const redrawBtn = id => { const h = H(id), el = document.querySelector('.hand[da
 async function replayClick(h) {
   if (RP.busy.has(h.id)) return;
   if (h.replay) return openReplay(h.id);
-  if (!(await api.replayKey()).has && !await askKey()) return;
+  if (!(await api.replayKey()).can && !await askKey()) return;
   await readShot(h.id);
 }
-async function readShot(id) {
+async function readShot(id, precise) {
   RP.busy.add(id); redrawBtn(id);
-  const a = await api.replayRead(id);
-  RP.busy.delete(id); redrawBtn(id);
+  const a = await api.replayRead(id, precise);
+  RP.busy.delete(id); RP.wait[a.wait ? 'add' : 'delete'](id); redrawBtn(id);
+  if (a.wait) return toast('Программа друга закрыта — скриншот прочитается, когда он будет на связи');
   if (a.error) {
     if (a.code !== 'key') toast(a.error);
     if (a.code === 'key' && await askKey('Ключ не подошёл — проверьте и вставьте ещё раз.')) return readShot(id);
@@ -52,6 +53,20 @@ function askKey(err) {
     };
   });
 }
+
+/* ---------- ключ, доступ друга и счётчик — в настройках ---------- */
+const usdT = v => '$' + (v < 1 ? v.toFixed(3) : v.toFixed(2)).replace('.', ',');
+async function paintKey() {
+  const k = await api.replayKey(), s = k.stat, row = (t, x) => x ? '<br>' + t + ': прочитано ' + x.n + ', потрачено ' + usdT(x.usd) : '';
+  $('#kSt').innerHTML = (k.has ? 'Ключ сохранён ✓ Один скриншот — примерно 0,2 цента.'
+    : k.joined ? 'Свой ключ не нужен: скриншоты читает программа друга.' : 'Без ключа новые скриншоты не читаются, готовые реплееры работают.') + row('Мои раздачи', s.me) + row('Раздачи друга', s.friend);
+  $('#kSet').textContent = k.has ? 'Сменить ключ' : 'Вставить ключ'; $('#kDel').hidden = !k.has;
+  $('#kShareL').hidden = !k.has; $('#kShare').checked = k.share;
+}
+$('#kSet').onclick = async () => { if (await askKey()) paintKey(); };
+$('#kDel').onclick = async () => { if (confirm('Удалить ключ Claude с этого компьютера?')) { await api.replaySetKey(''); paintKey(); } };
+$('#kShare').onchange = e => api.replayShare(e.target.checked);
+(async () => { for (const id of (await api.replayKey()).wait) { RP.wait.add(id); redrawBtn(id); } })();
 
 /* ---------- открыть / закрыть / шаги ---------- */
 /* реплеер один на всю программу: стоит в карточке раздачи вместо скриншота или раскрыт на весь экран */
@@ -187,10 +202,11 @@ $('#rpFull').onclick = () => { const on = !$('#rp').classList.contains('full'); 
 $('#rpEdit').onclick = () => { RP.edit = !RP.edit; stopPlay(); if (RP.edit) setFull(true); build(RP.i); $('#rpEdit').classList.toggle('on', RP.edit); };
 $('#rpShotBtn').onclick = () => { if ($('#rp').classList.contains('full')) $('#rp').classList.toggle('shot'); else closeReplay(); };
 $('#rpAgain').onclick = async () => {
-  if (!confirm('Прочитать скриншот заново? Ваши исправления в этой раздаче пропадут.')) return;
+  const k = await api.replayKey(), precise = k.has && RP.x.issues.length > 0;
+  if (!confirm('Прочитать скриншот заново? Ваши исправления в этой раздаче пропадут.' + (precise ? '\n\nРаз в прошлый раз не всё сошлось, прочитает самая точная модель — это около 5 центов.' : ''))) return;
   const id = RP.id; closeReplay();
-  if (!(await api.replayKey()).has && !await askKey()) return;
-  readShot(id);
+  if (!k.can && !await askKey()) return;
+  readShot(id, precise);
 };
 $('#rpFirst').onclick = () => { stopPlay(); go(0); };
 $('#rpPrev').onclick = () => { stopPlay(); go(RP.i - 1); };

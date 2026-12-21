@@ -256,6 +256,9 @@
   .dlg > label, #sFolderBlock > label { font-size:11.5px; font-weight:650; color:var(--mute); text-transform:uppercase; letter-spacing:.07em; margin-top:8px; }
   .dlg .box input { padding:10px 13px; font-weight:600; }
   #sColors { display:flex; gap:10px; }
+  .kshare { display:flex; align-items:center; gap:8px; font-size:13.5px; cursor:pointer; } .kshare input { width:auto; accent-color:var(--acc); }
+  .kshare[hidden], #kDel[hidden] { display:none; }
+  .dlg { max-height:94vh; overflow-y:auto; }
   #sFolderBlock { display:flex; flex-direction:column; gap:10px; }
   .sw { width:34px; height:34px; padding:0; border-radius:50%; background:var(--c); border:3px solid transparent; }
   .sw:hover { background:var(--c); border-color:rgba(255,255,255,.3); }
@@ -312,6 +315,7 @@
   .rpb svg { width:14px; height:14px; }
   .rpb.has { background:var(--acc); border-color:var(--acc); color:#04140d; }
   .rpb.has:hover { background:#4ee0a8; }
+  .rpb.wait { color:var(--gold); }
   .rpb.busy { cursor:default; color:var(--mute); animation:pulse 1.2s infinite; }
   #rp { height:min(660px, calc(100vh - 170px)); min-height:470px; background:var(--bg); display:flex; flex-direction:column; border-bottom:1px solid var(--line); animation:rpIn .28s ease-out; }
   #rp.full { position:fixed; inset:0; z-index:60; height:auto; }
@@ -489,7 +493,7 @@
 <div id="rk" hidden><div class="dlg">
   <h2>Ключ Claude</h2>
   <p class="sub">Скриншот читает Claude, для этого нужен ваш ключ. Он сохранится на этом компьютере в зашифрованном виде, другу не передаётся.</p>
-  <p class="sub">Чтение каждой раздачи платное, деньги списываются со счёта ключа. Скриншот вместе с никами игроков отправляется в Claude. Посмотреть готовый реплеер можно бесплатно и без интернета.</p>
+  <p class="sub">Чтение раздачи платное, примерно 0,2 цента, деньги списываются со счёта ключа. Скриншот вместе с никами игроков отправляется в Claude. Посмотреть готовый реплеер можно бесплатно и без интернета.</p>
   <p class="sub">Где взять: <b>platform.claude.com</b> → API keys → Create key.</p>
   <div class="box"><input id="rkIn" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"></div>
   <div class="row"><span id="rkErr"></span><button class="btn-ghost" id="rkNo">Отмена</button><button class="btn-acc" id="rkOk">Сохранить</button></div>
@@ -502,6 +506,12 @@
   <div class="box"><input id="sName" maxlength="24" placeholder="Например: Dimon"></div>
   <label>Ваш цвет</label>
   <div id="sColors"></div>
+  <div id="sKeyBlock" class="blk">
+  <label>Чтение скриншотов для реплеера</label>
+  <p class="sub" id="kSt"></p>
+  <label id="kShareL" class="kshare"><input type="checkbox" id="kShare">Читать скриншоты друга моим ключом (друг ключа не видит)</label>
+  <div class="yrow"><button id="kSet">Вставить ключ</button><button class="btn-ghost" id="kDel">Удалить ключ</button></div>
+  </div>
   <div id="sSyncBlock" class="blk">
   <label>Разбор вдвоём — связь с другом по IP</label>
   <div class="seg" id="lMode">
@@ -932,6 +942,7 @@ function setup(first) {
     $('#sHead').textContent = first ? 'Добро пожаловать' : 'Настройки';
     $('#sCancel').style.display = first ? 'none' : '';
     $('#sFolderBlock').style.display = 'none';   // папка хранения не выбирается: связь с другом по IP, раздачи лежат там же, где были
+    $('#sKeyBlock').style.display = first ? 'none' : ''; paintKey();
     $('#sSyncBlock').style.display = first ? 'none' : '';   // при первом запуске — только ник и цвет
     const y = (await api.syncGet()).cfg || {};
     link = { ...y };
