@@ -194,6 +194,13 @@ async function go(win) {
   await js("go(1); 1"); await wait(300); await js("document.querySelector('#rgGrid [data-h=\"A5s\"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); 1"); await wait(300);
   await js("$('#rgPop [data-c=\"Ah5h\"]').click(); 1"); await wait(400); ok('до флопа: убрали A♥5♥ — в записи три масти A5s', await js("['As5s', 'Ad5d', 'Ac5c'].every(c => rgCur().t.includes(c)) && !rgCur().t.includes('Ah5h') && !/A5s(?!-)/.test(rgCur().t.replace('A6s-A5s', ''))"), await js("rgCur().t"));
   await shot('RGPOP');
+  /* у героя на столе: сколько нужно для колла, с баунти — только если герой покрывает */
+  await js(`openReplay('${ids[4]}'); go(8); 1`); await wait(400);
+  const nd = await js(`(() => { const h = rgHero(), el = document.querySelector('#rpSeats [data-p="' + h + '"] .need'); return [el && !el.hidden, el?.innerText || ''] })()`);
+  ok('у героя: «Для колла нужно 36,4%» без баунти (MP перекрывает)', nd[0] && nd[1].includes('36,4%') && !nd[1].includes('баунти'), nd);
+  const nb = await js(`(() => { const h = rgHero(), b = (H(RP.id).bounty ||= {}); b[me.id] = { on: true, S: '10000', st: '50', k: '.25', N: '200', left: '100' }; const old = RP.x.start[h]; RP.x.start[h] = 60000; drawFrame(); const s = document.querySelector('#rpSeats [data-p="' + h + '"] .need').innerText, q = rgNeed(rgFace(8)); RP.x.start[h] = old; delete b[me.id]; drawFrame(); return [s, q.bn, q.need]; })()`);
+  ok('у героя: покрываем — баунти уменьшает нужные шансы', nb[0].includes('и баунти') && nb[1] > 0 && Math.abs(nb[2] - 10927 / (19097 + 10927 + nb[1])) < 1e-9 && nb[2] < .364, nb);
+  ok('нет ставки против героя — подсказки нет', await js(`go(2); (() => { const el = document.querySelector('#rpSeats [data-p="' + rgHero() + '"] .need'); return !el || el.hidden; })()`));
   await js(`$('#rgX').click(); 1`);
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();
 }

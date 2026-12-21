@@ -363,16 +363,20 @@
   .seat.won .plate { border-color:var(--acc); box-shadow:0 0 0 3px rgba(52,211,153,.25); }
   .seat.out { opacity:.38; }
   .seat .plate { position:relative; } .seat .bty { position:absolute; top:-9px; right:-10px; padding:1px 7px; border-radius:9px; background:linear-gradient(#fcd34d, #f59e0b); color:#2a1700; font-size:11.5px; font-weight:800; line-height:16px; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.45); z-index:2; }
+  .seat .need { position:absolute; right:100%; bottom:4px; margin-right:18px; padding:5px 10px; border-radius:9px; background:rgba(15,23,32,.92); border:1px solid #3b4b5c; font-size:12px; line-height:1.3; white-space:nowrap; text-align:left; } .seat .need[hidden] { display:none; } .seat .need b { color:var(--gold); font-size:14px; } .seat .need span { display:block; color:var(--mute); font-size:11px; }
   .seat .ps { font-size:10.5px; font-weight:700; color:var(--mute); }
   .say { position:absolute; top:100%; margin-top:16px; padding:3px 10px; border-radius:8px; font-size:12.5px; font-weight:700; white-space:nowrap; background:#334155; color:#fff; z-index:2; }
-  .seat.hero .say { top:auto; bottom:20px; left:100%; margin:0 0 0 10px; }
+  .say { left:50%; transform:translateX(-50%); }
+  .seat.hero .say { top:auto; bottom:20px; left:100%; margin:0 0 0 10px; transform:none; }
+  /* верхние места: ставка лежит ниже, к центру — подпись хода сбоку от таблички, к середине стола */
+  .seat.up .say { top:auto; bottom:22px; margin:0; transform:none; } .seat.up.l .say { left:100%; margin-left:8px; } .seat.up.r .say { left:auto; right:100%; margin-right:16px; }
   .say:empty { display:none; }
   @container (max-width:860px) { .seat { width:98px; } .plate .nm { font-size:12px; } .chip-bet { font-size:12px; } #rpBoard .cd { width:42px; height:60px; } }
   @container (max-height:500px) { .seat .cards { height:34px; } .seat .cd { height:38px; } .seat.hero .cards { height:46px; } .seat.hero .cd { width:38px; height:52px; } .plate { padding-top:3px; padding-bottom:3px; } #rpBoard { min-height:56px; } #rpBoard .cd { width:40px; height:56px; } #rpMid { gap:6px; } }
   .say.bet, .say.raise { background:var(--gold); color:#1c1404; } .say.call { background:#2563eb; } .say.win { background:var(--acc); color:#04140d; }
   .chip-bet { position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .chp { width:15px; height:15px; border-radius:50%; background:var(--gold); border:3px dashed #7c4a03; }
-  .dbtn { position:absolute; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:#fde047; color:#422006; font-size:12px; font-weight:800; display:grid; place-items:center; }
+  .dbtn { position:absolute; left:-11px; top:50%; transform:translateY(-50%); z-index:2; font-style:normal; width:22px; height:22px; border-radius:50%; background:#fde047; color:#422006; font-size:12px; font-weight:800; display:grid; place-items:center; }
   #rpCtl { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px 16px; }
   #rpCtl button { height:42px; min-width:42px; justify-content:center; padding:0 11px; line-height:1; }
   #rpPlay { width:56px; background:var(--acc); border-color:var(--acc); color:#04140d; }

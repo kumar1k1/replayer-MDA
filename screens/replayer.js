@@ -142,14 +142,23 @@ function drawSeats() {
   $('#rpSeats').innerHTML = P.map((p, i) => {
     const a = Math.PI / 2 + (i - me0) * 2 * Math.PI / n, cx = Math.cos(a), cy = Math.sin(a);
     const at = (kx, ky) => `left:${(50 + cx * kx).toFixed(2)}%;top:${(50 + cy * ky).toFixed(2)}%`;
-    return `<div class="seat ${p.hero ? 'hero' : ''}" data-p="${i}" style="${at(41, 38)}"><div class="cards"></div>
-        <div class="plate">${p.bounty > 0 ? `<span class="bty" title="Баунти игрока">${esc(RP.r.bountyCur || '$')}${String(+p.bounty).replace('.', ',')}</span>` : ''}<div class="nm">${esc(p.name || p.pos)}</div><div class="st"></div></div><span class="ps">${esc(p.pos)}</span></div>
-      <div class="chip-bet" data-b="${i}" style="${at(25, 21)}"></div>
-      ${p.pos === 'BTN' ? `<div class="dbtn" style="${at(31, 30)};margin-left:${cx > .1 ? -46 : 46}px">D</div>` : ''}`;
+    return `<div class="seat ${p.hero ? 'hero' : ''} ${cy < -.45 ? 'up ' + (cx > .05 ? 'r' : 'l') : ''}" data-p="${i}" style="${at(41, 38)}"><div class="cards"></div>
+        <div class="plate">${p.pos === 'BTN' ? '<i class="dbtn" title="Баттон">D</i>' : ''}${p.bounty > 0 ? `<span class="bty" title="Баунти игрока">${esc(RP.r.bountyCur || '$')}${String(+p.bounty).replace('.', ',')}</span>` : ''}<div class="nm">${esc(p.name || p.pos)}</div><div class="st"></div></div><span class="ps">${esc(p.pos)}</span></div>
+      <div class="chip-bet" data-b="${i}" style="${at(25, 21)}"></div>`;
   }).join('');
 }
+/* герою ставят — рядом с ним: сколько шансов нужно для колла (с баунти, если он покрывает того, кого выбивает) */
+function drawNeed(F) {
+  const h = P_hero(), el = h >= 0 && $(`#rpSeats [data-p="${h}"]`); if (!el) return;
+  let n = el.querySelector('.need'); if (!n) { n = document.createElement('div'); n.className = 'need'; el.append(n); }
+  const fc = typeof rgFace === 'function' && RP.x?.size !== 0 ? rgFace(RP.i) : null; if (!fc) { n.hidden = true; return; }
+  const { bn, need } = rgNeed(fc); n.hidden = false;
+  n.innerHTML = `Для колла нужно <b>${(need * 100).toFixed(1).replace('.', ',')}%</b><span>колл ${F(fc.call)} в банк ${F(fc.pot)}${bn > 0 ? ` и баунти ${F(bn)}` : ''}</span>`;
+}
+const P_hero = () => RP.r.players.findIndex(p => p.hero);
 function drawFrame() {
   const f = RP.x.frames[RP.i], F = RP.x.F, P = RP.r.players, end = f.k === 'end';
+  drawNeed(F);
   const open = RP.x.frames.slice(0, RP.i + 1).some(q => q.open);
   P.forEach((p, i) => {
     const el = $(`#rpSeats [data-p="${i}"]`), won = end && f.win.some(w => w.p === i);

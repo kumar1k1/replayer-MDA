@@ -2,7 +2,7 @@
 
 /* ---------- баунти ---------- */
 const rgNum = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return x > 0 && isFinite(x) ? x : 0; };
-const rgB = () => (H(RP.id).bounty || {})[RP.rg.who] || {};
+const rgB = () => (H(RP.id).bounty || {})[RP.rg?.who || me.id] || {};
 /* баунти — только в раздачах, где вся игра была префлоп (владелец 21.12.2026) */
 const rgPre = () => !RP.x.frames.some(f => f.k === 'act' && f.st > 0);
 const RG_STAGE = [['early', 'Ранняя (вышло до 25%)', .9], ['mid', 'Средняя, до пузыря', .5], ['bub', 'Пузырь', .17], ['itm', 'В призах', .08], ['ft', 'Финальный стол', 0], ['hu', 'Один на один', 0]];
@@ -58,6 +58,11 @@ function rgAsk(jobs, done) {
     done(ready());
   }, 90);
 }
+/* сколько шансов нужно для колла: колл / (банк + колл + баунти тех, кого выбиваем этим коллом, если мы их покрываем) */
+function rgNeed(fc) {
+  const f = RP.x.frames[fc.i], h = rgHero(), bn = fc.ai ? RP.r.players.reduce((s, p, i) => s + (i !== h && !f.folded[i] && (i === fc.by || f.stack[i] < .05) ? rgBounty(i).v : 0), 0) : 0;
+  return { bn, need: fc.call / (fc.pot + fc.call + bn) };
+}
 const rgJob = (hc, parts, board) => ({ key: board + '|' + hc + '|' + parts.map(({ list, w }) => list.map(c => c[0] * 52 + c[1] + '*' + w(c)).join()).join('/'), run: () => Range.equity(hc, parts, board, 150000) });
 const rgSign = v => `<b class="${v < 0 ? 'minus' : 'plus'}">${v < 0 ? '−' : '+'}${RP.x.F(Math.abs(v))}</b>`;
 function rgDrawEq(A, f) {
@@ -93,7 +98,7 @@ function rgDrawEq(A, f) {
     const a = R[0]; if (!a) return say('Эти руки невозможны вместе: карты уже у вас, на борде или у второго соперника.');
     let t = `Ваши шансы: <b class="big">${rgPc(a.eq)}</b><span class="sub">против ${use.map(x => esc(x.pos) + ' (комбинаций: ' + rgCnt(x.sumL(x.left)) + ')').join(use.length > 2 ? ', ' : ' и ').replace(/, ([^,]*)$/, ' и $1')}${a.tie > .005 ? ', ничья ' + rgPc(a.tie) : ''}</span>`;
     if (fc) {
-      const bn = fc.ai && bet ? ids.reduce((s, i) => s + (f.stack[i] < .05 || i === fc.by ? rgBounty(i).v : 0), 0) : 0, need = fc.call / (fc.pot + fc.call + bn), top = Math.max(...f.bet);
+      const { bn, need } = rgNeed(fc), top = Math.max(...f.bet);
       const pend = ids.some(i => i !== fc.by && f.stack[i] > .05 && f.bet[i] < Math.min(top, f.bet[i] + f.stack[i]) - .05), free = !fc.ai && st < 3;
       t += `<span class="sub">Колл ${F(fc.call)} в банк ${F(fc.pot)}${bn > 0 ? ' и баунти ' + F(bn) : ''}: нужно <b>${rgPc(need)}</b>${!bet ? '' : free ? '. Дальше ещё могут быть ставки, это ориентир' : pend ? '. Второй соперник ещё не ответил, это ориентир' : a.eq < need ? ' — не хватает' : ' — хватает'}</span>`;
       if (bet && fc.ai && !pend) t += `<span class="sub">Колл олл-ина: ${rgSign(a.eq * (fc.pot + fc.call + bn) - fc.call)} к фолду</span>`;

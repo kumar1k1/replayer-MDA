@@ -254,7 +254,7 @@ function rgDrawOdds() {
   $('#rgOdds').hidden = !rows.length;                    /* против героя не ставили — показывать нечего */
   rgSet($('#rgOdds'), '<div class="rhs"><span>Пот-оддсы: сколько шансов нужно для колла</span></div>' + Replay.ST.map((t, s) => {
     const r = rows.filter(q => q.st === s);
-    return r.map(q => `<div class="ro ${q.i === RP.i ? 'on' : ''}" data-i="${q.i}" title="Показать этот момент"><span>${t}</span><span>${esc(P[q.by].pos)}: колл ${F(q.call)} в банк ${F(q.pot)}</span><b>${rgPc(q.need)}</b></div>`).join('');
+    return r.map(q => { const { bn, need } = rgNeed(q); return `<div class="ro ${q.i === RP.i ? 'on' : ''}" data-i="${q.i}" title="Показать этот момент"><span>${t}</span><span>${esc(P[q.by].pos)}: колл ${F(q.call)} в банк ${F(q.pot)}${bn > 0 ? ' и баунти ' + F(bn) : ''}</span><b>${rgPc(need)}</b></div>`; }).join('');
   }).join('') + (rows.some(q => q.st) ? '<div class="rhs"><span>Столько же блефов нужно у соперника, если вы бьёте только блефы</span></div>' : ''));
 }
 $('#rgOdds').onclick = e => { const i = e.target.closest('.ro')?.dataset.i; if (i) go(+i); };
