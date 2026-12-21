@@ -71,11 +71,12 @@ function rgDrawEq(A, f) {
   const use = marked.filter(x => inPot.includes(x.pos)); if (!use.length) return say(inPot.map(esc).join(', ') + ': диапазон не отмечен.');
   /* отбор по строкам сильно меняет шансы — говорим о нём прямо и даём снять */
   const nm = Object.fromEntries([...Range.MADE, ...Range.DRAW]), cutBy = use.map(x => {
-    const q = Object.entries(x.cur.f || {}).filter(([s, k]) => +s <= st && k?.length); if (!q.length) return '';
-    return `<span class="cut"><span>${esc(x.pos)}: считаю только ${q.map(([s, k]) => k.map(c => '«' + nm[c] + '»').join(', ') + ' (' + Replay.ST[s].toLowerCase() + ')').join(', затем ')} — комбинаций ${rgCnt(x.sum(x.left))} из ${rgCnt(x.sum(x.base))}</span>${rgOwn() ? `<button data-unf="${esc(x.pos)}">Вернуть все руки</button>` : ''}</span>`;
+    const q = [1, 2, 3].filter(s => s <= st && (x.cur.f?.[s]?.length || Object.keys(x.cur.k?.[s] || {}).length)); if (!q.length) return '';
+    const by = s => [...(x.cur.f?.[s] || []).map(c => '«' + nm[c] + '»'), ...(Object.keys(x.cur.k?.[s] || {}).length ? ['руки из сетки'] : [])].join(', ') + ' (' + Replay.ST[s].toLowerCase() + ')';
+    return `<span class="cut"><span>${esc(x.pos)}: считаю только ${q.map(by).join(', затем ')} — комбинаций ${rgCnt(x.sumL(x.left))} из ${rgCnt(x.sum(x.base))}</span>${rgOwn() ? `<button data-unf="${esc(x.pos)}">Вернуть все руки</button>` : ''}</span>`;
   }).join(''); cutHtml = cutBy;
   const none = use.filter(x => !x.left.length); if (none.length) return say('После отбора рук не осталось: ' + none.map(x => esc(x.pos)).join(', ') + '.');
-  const board = use[0].board, ids = use.map(x => rgIdx(x.pos)), part = (x, list = x.left) => ({ list, w: x.wf }), notes = [];
+  const board = use[0].board, ids = use.map(x => rgIdx(x.pos)), part = (x, list = x.left) => ({ list, w: x.wl }), notes = [];
   const out = RP.rg.foes.filter(p => p && !use.some(x => x.pos === p) && (f.folded[rgIdx(p)] || inPot.includes(p)));
   for (const p of out) notes.push(f.folded[rgIdx(p)] ? `${esc(p)} уже сбросил, считаю без него.` : `${esc(p)}: диапазон не отмечен, считаю без него.`);
   const more = f.folded.filter((q, i) => !q && i !== h && !ids.includes(i)).length; if (more > out.length && st) notes.push(`В банке есть ещё игроки (${more}), их руки не учтены.`);
@@ -83,14 +84,14 @@ function rgDrawEq(A, f) {
   /* шансы отдельно против готовых и неготовых рук того, кто ставил */
   let blf = null;
   if (bet && st) {
-    const M = bet.left.filter(c => Range.ready(bet.hit(c))), U = bet.left.filter(c => !Range.ready(bet.hit(c))); blf = { share: bet.sum(U) / bet.sum(bet.left), m: -1, u: -1 };
+    const M = bet.left.filter(c => Range.ready(bet.hit(c))), U = bet.left.filter(c => !Range.ready(bet.hit(c))); blf = { share: bet.sumL(U) / bet.sumL(bet.left), m: -1, u: -1 };
     if (M.length) { blf.m = jobs.length; jobs.push(rgJob(hc, use.map(x => part(x, x === bet ? M : x.left)), board)); }
     if (U.length) { blf.u = jobs.length; jobs.push(rgJob(hc, use.map(x => part(x, x === bet ? U : x.left)), board)); }
   }
   el.hidden = false; if (!el._h) rgSet(el, 'Считаю…');
   rgAsk(jobs, R => {
     const a = R[0]; if (!a) return say('Эти руки невозможны вместе: карты уже у вас, на борде или у второго соперника.');
-    let t = `Ваши шансы: <b class="big">${rgPc(a.eq)}</b><span class="sub">против ${use.map(x => esc(x.pos) + ' (комбинаций: ' + rgCnt(x.sum(x.left)) + ')').join(use.length > 2 ? ', ' : ' и ').replace(/, ([^,]*)$/, ' и $1')}${a.tie > .005 ? ', ничья ' + rgPc(a.tie) : ''}</span>`;
+    let t = `Ваши шансы: <b class="big">${rgPc(a.eq)}</b><span class="sub">против ${use.map(x => esc(x.pos) + ' (комбинаций: ' + rgCnt(x.sumL(x.left)) + ')').join(use.length > 2 ? ', ' : ' и ').replace(/, ([^,]*)$/, ' и $1')}${a.tie > .005 ? ', ничья ' + rgPc(a.tie) : ''}</span>`;
     if (fc) {
       const bn = fc.ai && bet ? ids.reduce((s, i) => s + (f.stack[i] < .05 || i === fc.by ? rgBounty(i).v : 0), 0) : 0, need = fc.call / (fc.pot + fc.call + bn), top = Math.max(...f.bet);
       const pend = ids.some(i => i !== fc.by && f.stack[i] > .05 && f.bet[i] < Math.min(top, f.bet[i] + f.stack[i]) - .05), free = !fc.ai && st < 3;
@@ -107,4 +108,4 @@ function rgDrawEq(A, f) {
   });
 }
 
-$('#rgCut').onclick = e => { const p = e.target.closest('[data-unf]')?.dataset.unf; if (p) rgSave({ f: {} }, p); };
+$('#rgCut').onclick = e => { const p = e.target.closest('[data-unf]')?.dataset.unf; if (p) rgSave({ f: {}, k: {}, fw: {} }, p); };

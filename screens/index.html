@@ -375,7 +375,7 @@
   #rpCtl { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px 16px; }
   #rpCtl button { height:42px; min-width:42px; justify-content:center; padding:0 11px; line-height:1; }
   #rpPlay { width:56px; background:var(--acc); border-color:var(--acc); color:#04140d; }
-  #rg { width:clamp(530px, 50vw, 880px); flex:0 0 auto; border-left:1px solid var(--line); padding:10px 14px 12px; overflow:hidden; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  #rg { position:relative; width:clamp(530px, 50vw, 880px); flex:0 0 auto; border-left:1px solid var(--line); padding:10px 14px 12px; overflow:hidden; display:flex; flex-direction:column; gap:8px; font-size:13px; }
   /* две колонки без прокрутки: rgFit ужимает содержимое каждой, если окно низкое */
   #rgCols { flex:1 1 0; min-height:0; display:grid; grid-template-columns:minmax(0, 1.08fr) minmax(0, 1fr); gap:14px; } #rgL, #rgR { min-width:0; min-height:0; overflow:hidden; } #rgR.scroll { overflow-y:auto; } #rgL > div, #rgR > div { display:flex; flex-direction:column; gap:8px; } #rgL > div > *, #rgR > div > * { flex-shrink:0; }
   #rg[hidden] { display:none; }
@@ -408,6 +408,13 @@
   #rgTop { display:flex; align-items:center; gap:10px; } #rgPct { flex:1; accent-color:var(--acc); } #rgN { white-space:nowrap; font-weight:600; } #rgClear { padding:4px 9px; font-size:12.5px; }
   #rg .box { flex:0 0 auto; } #rgText { font-size:13px; padding:9px 12px; width:100%; } #rg .box.bad { border-color:var(--red); }
   #rgEq[hidden] { display:none; } #rgEq { padding:10px 13px; border-radius:11px; background:rgba(255,255,255,.04); line-height:1.5; } #rgEq b.big { font-size:19px; color:var(--acc); } #rgEq b.minus { color:var(--red); } #rgEq .sub { display:block; }
+  #rgHint { font-size:11.5px; color:var(--mute); line-height:1.35; } #rgHint:empty, #rgSum:empty { display:none; }
+  #rgSum table { width:100%; border-collapse:collapse; font-size:12px; } #rgSum th { font-weight:600; color:var(--mute); text-align:right; padding:2px 6px; } #rgSum tr th:first-child { text-align:left; color:var(--fg, #e5e7eb); }
+  #rgSum td { text-align:right; padding:2px 6px; white-space:nowrap; } #rgSum td b { font-weight:650; } #rgSum td i { display:block; font-style:normal; font-size:11px; } #rgSum s, .rhs s.g, .rhs s.o { text-decoration:none; color:var(--acc); } #rgSum s + s, .rhs s.o { color:#fb923c; }
+  #rgPop { position:absolute; z-index:30; width:250px; padding:8px 10px 10px; border-radius:11px; background:#12161c; border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.5); } #rgPop[hidden] { display:none; } #rgPop .rhs { margin:0 0 6px; } #rgPop .rhs button { padding:0 7px; }
+  #rgPop .pg { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; } #rgPop .pg button { position:relative; padding:5px 2px; font-size:12.5px; font-weight:700; border-radius:7px; background:#1b2129; border:1px solid transparent; color:#9ca3af; }
+  #rgPop .pg button span.red { color:#f87171; } #rgPop .pg button.on { background:color-mix(in srgb, var(--acc) 22%, #1b2129); border-color:var(--acc); color:#e5e7eb; } #rgPop .pg button.dead { opacity:.25; cursor:default; }
+  #rgPop .pg button em { position:absolute; right:2px; bottom:0; font-size:8.5px; font-style:normal; color:var(--acc); } .rh span s { margin-left:6px; font-size:10.5px; text-decoration:none; color:var(--acc); }
   #rgCut:empty { display:none; } #rgFoes.n3 { gap:5px; } #rgFoes.n3 .nk { display:none; } #rgFoes.n3 .fs .fn { font-size:11.5px; padding:5px 2px 5px 7px; } #rgFoes.n3 .fs .fn em { font-size:10.5px; } #rgFoes.n3 .fp { width:16px; } #rgFoes.n3 .fs .fx { padding:4px 6px 4px 1px; } #rgFoes.n3 .fadd { font-size:11.5px; padding:4px 6px; } #rgFoes.n3 .mu { float:none; gap:4px; margin-left:4px; }
   .cut { display:flex; align-items:center; gap:10px; margin-top:6px; padding:6px 9px; border-radius:8px; background:rgba(251,191,36,.1); color:#fcd34d; line-height:1.35; } .cut span { flex:1; } .cut button { padding:4px 9px; font-size:12px; white-space:nowrap; }
   #rgHits { display:flex; flex-direction:column; gap:1px; } #rgHits:empty { display:none; }
@@ -514,10 +521,11 @@
         <button id="rpNext" title="Шаг вперёд (→)"><svg class="i"><use href="#i-r"/></svg></button><button id="rpLast" title="В конец (End)">»</button>
         <input type="range" id="rpRange" min="0" value="0"></div>
     </div>
-    <aside id="rg" hidden>
+    <aside id="rg" hidden><div id="rgPop" hidden></div>
       <div id="rgHead"><span>Диапазон</span><div id="rgAuthors"></div><button class="btn-ghost" id="rgX" title="Закрыть диапазон (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div id="rgCols"><div id="rgL"><div>
       <div id="rgFoes"></div>
+      <div id="rgHint"></div>
       <div id="rgGrid"></div>
       <div id="rgMade"></div>
       <div id="rgTop"><input type="range" id="rgPct" min="0" max="100" step="1" value="0" title="Самые сильные руки"><b id="rgN"></b><button class="btn-ghost" id="rgClear">Очистить</button></div>
@@ -542,6 +550,7 @@
       <div id="rgOdds"></div>
       <div id="rgHits"></div>
       <div id="rgCut"></div>
+      <div id="rgSum"></div>
       </div></div></div>
     </aside>
   </div>

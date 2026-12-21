@@ -164,14 +164,36 @@ async function go(win) {
   await js(put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
   ok('панель без прокрутки', await js("[$('#rgL'), $('#rgR')].every(b => b.scrollHeight <= b.clientHeight + 1 && !b.classList.contains('scroll')) && $('#rg').scrollHeight <= $('#rg').clientHeight + 1 && [$('#rgGrid'), $('#rgL'), $('#rgR')].every(b => b.scrollWidth <= b.clientWidth + 1)"));
   /* закрашивание настоящей мышью: рывком вниз по столбцу, потом стираем обратно */
-  await js(`rgSave({ t: '', w: {}, f: {} }); 1`); await wait(200);
+  const fr0 = await js('RP.i'); await js(`go(0); rgSave({ t: '', w: {}, f: {} }); 1`); await wait(200);
   const at = async h => js(`(() => { const r = document.querySelector('#rgGrid [data-h="${h}"]').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
   const drag = async (a, b) => { const p = await at(a), q = await at(b), ev = (type, o) => win.webContents.sendInputEvent({ type, button: 'left', ...o }); ev('mouseMove', p); ev('mouseDown', { ...p, clickCount: 1 }); await wait(40); ev('mouseMove', { ...q, modifiers: ['leftButtonDown'] }); await wait(80); ev('mouseUp', { ...q, clickCount: 1 }); await wait(80); return js('rgCur().t'); };
   const d1 = await drag('A9s', '98s'), n1 = await js("document.querySelectorAll('#rgGrid .on').length"); ok('закрашивание: весь столбец одним движением', n1 === await js("(() => { const g = Range.grid, a = g.indexOf('A9s'), b = g.indexOf('98s'); return b % 13 === a % 13 ? (b - a) / 13 + 1 : -1; })()") || n1 >= 6, [d1, n1]);
   const d2 = await drag('AA', 'A2s'); ok('закрашивание: вся строка', await js("Range.grid.slice(0, 13).every(rgHas)"), d2);
   const d3 = await drag('AA', 'A2s'); ok('стирание: вся строка', await js("!Range.grid.slice(0, 13).some(rgHas)"), d3);
-  await js(put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
+  await js(`go(${fr0});` + put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
   await shot('RG2'); await js(`$('#rgMade [data-l="air"]').click(); 1`); ok('подсветка только неготовых', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`) === 'KQs,T8s,98s', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`));
+  /* отбор рук по сетке на улице, масти, вес строки, сводка */
+  await js(`openReplay('${ids[0]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['MP1', null, null]; RP.rg.k = 0; go(1); 1`); await wait(300);
+  await js(put('#rgText', '99-33, ATs-A2s, AJs:50') + '1'); await wait(300);
+  const fl = await js("RP.x.frames.findIndex(f => f.st === 1)"); await js(`go(${fl}); 1`); await wait(400);
+  const g0 = await js("rgX().sumL(rgX().left)"); await js("rgPick2(['99', '88', 'AJs'], 100); 1"); await wait(300);
+  ok('улица: отмечены руки в сетке — дальше только они', await js("rgX().sumL(rgX().left)") === 6 + 6 + 2 && g0 > 14, [g0, await js("rgX().sumL(rgX().left)")]);
+  await js("rgPick2(['AJs'], 50); 1"); await wait(300); ok('улица: вес руки — половина комбинаций', await js("rgX().sumL(rgX().left)") === 13, await js("rgX().sumL(rgX().left)"));
+  await js("document.querySelector('#rgGrid [data-h=\"A5s\"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); 1"); await wait(300);
+  await js("$('#rgPop [data-c=\"As5s\"]').click(); 1"); await wait(400);
+  ok('масти: одна комбинация A♠5♠ идёт дальше', await js("rgX().sumL(rgX().left)") === 14 && await js("!$('#rgPop').hidden && $('#rgPop .on').dataset.c === 'As5s'"), await js("JSON.stringify(rgCur().k)"));
+  await js("rgPick2(['88'], 0); 1"); await wait(300); ok('снять руку мышью', await js("rgX().sumL(rgX().left)") === 8, await js("rgX().sumL(rgX().left)"));
+  const sm = await js("$('#rgSum').innerText"); ok('сводка по улицам: префлоп и флоп', /MP1\s+[\d,]+\s+8\b/.test(sm) && sm.includes('Флоп'), sm);
+  ok('отбор по сетке виден у шансов', (await js("$('#rgCut').innerText")).includes('руки из сетки'), await js("$('#rgCut').innerText"));
+  await js("$('#rgHits [data-all]').click(); 1"); await wait(300); ok('«Все руки» снимает отбор по сетке', await js("rgX().sumL(rgX().left)") === g0 && await js("!Object.keys(rgCur().k || {}).length"), g0);
+  /* вес строки колёсиком */
+  await js("$('#rgHits .rh').click(); 1"); await wait(300);
+  const r1 = await js("rgX().sumL(rgX().left)"), rk = await js("$('#rgHits .rh.on').dataset.k"); await js(`for (let i = 0; i < 5; i++) $('#rgHits .rh.on').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); 1`); await wait(400);
+  ok('вес строки: 50% — вдвое меньше комбинаций', Math.abs(await js("rgX().sumL(rgX().left)") - r1 / 2) < 1e-9 && await js(`rgCur().fw[${fl ? 1 : 1}]['${rk}']`) === 50 && (await js("$('#rgHits .rh.on').innerText")).includes('50%'), [r1, await js("rgX().sumL(rgX().left)")]);
+  /* до флопа: масти правят сам диапазон */
+  await js("go(1); 1"); await wait(300); await js("document.querySelector('#rgGrid [data-h=\"A5s\"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); 1"); await wait(300);
+  await js("$('#rgPop [data-c=\"Ah5h\"]').click(); 1"); await wait(400); ok('до флопа: убрали A♥5♥ — в записи три масти A5s', await js("['As5s', 'Ad5d', 'Ac5c'].every(c => rgCur().t.includes(c)) && !rgCur().t.includes('Ah5h') && !/A5s(?!-)/.test(rgCur().t.replace('A6s-A5s', ''))"), await js("rgCur().t"));
+  await shot('RGPOP');
   await js(`$('#rgX').click(); 1`);
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();
 }

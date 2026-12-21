@@ -92,25 +92,70 @@ function rgPaint(x, y) {
     if (c >= 0 && c < 13 && r >= 0 && r < 13) hs.add(Range.grid[r * 13 + c]);
   }
   d.x = x; d.y = y;
+  if (rgSt()) { const todo = [...hs].filter(h => rgGoes(h) !== d.on && rgX().here.some(c => Range.cellOf(c) === h)); if (todo.length) rgPick2(todo, d.on ? 100 : 0); return; }
   const p = rgParse(), w = { ...rgCur().w }, has = h => p.set.has(h) || p.solo.some(c => Range.cellOf(c) === h), todo = [...hs].filter(h => has(h) !== d.on); if (!todo.length) return;
   for (const h of todo) { delete w[h]; if (d.on) p.set.add(h); else { p.set.delete(h); p.solo = p.solo.filter(c => Range.cellOf(c) !== h); } }
   rgSave({ t: Range.format(p.set, p.solo), w });
 }
 $('#rgGrid').onmousedown = e => { document.activeElement?.blur?.(); e.preventDefault(); };
-$('#rgGrid').onpointerdown = e => { const h = e.target.dataset.h; if (!h || !rgOwn() || e.button) return; rgDrag = { on: !rgHas(h), x: e.clientX, y: e.clientY }; rgPaint(e.clientX, e.clientY); };
+$('#rgGrid').onpointerdown = e => { const h = e.target.dataset.h; if (!h || !rgOwn() || e.button) return; rgPopClose(); rgDrag = { on: !(rgSt() ? rgGoes(h) : rgHas(h)), x: e.clientX, y: e.clientY }; rgPaint(e.clientX, e.clientY); };
 window.addEventListener('pointermove', e => { if (!rgDrag) return; if (!RP.rg || !(e.buttons & 1)) { rgDrag = null; return; } rgPaint(e.clientX, e.clientY); });
 window.addEventListener('pointerup', () => { rgDrag = null; });
 $('#rgGrid').addEventListener('wheel', e => {
   const h = e.target.dataset.h; if (!h || !rgOwn() || !e.deltaY) return; e.preventDefault();
   if (Math.sign(rgWheel) !== Math.sign(e.deltaY)) rgWheel = 0;
   rgWheel += e.deltaY; if (Math.abs(rgWheel) < 50) return;
-  const up = rgWheel < 0, v = rgHas(h) ? rgCur().w?.[h] || 100 : 0; rgWheel = 0;
-  if (!v && !up) return;
-  const to = up ? Math.min(100, Math.floor(v / 10) * 10 + 10) : Math.ceil(v / 10) * 10 - 10; if (to !== v) rgWeight(h, to);
+  const s = rgSt(), up = rgWheel < 0, v = s ? (rgGoes(h) ? rgCur().k?.[s]?.[h] ?? 100 : 0) : rgHas(h) ? rgCur().w?.[h] || 100 : 0; rgWheel = 0;
+  if (!v && !up || s && !rgX().here.some(c => Range.cellOf(c) === h)) return;
+  const to = up ? Math.min(100, Math.floor(v / 10) * 10 + 10) : Math.ceil(v / 10) * 10 - 10; if (to !== v) s ? rgPick2([h], to) : rgWeight(h, to);
+}, { passive: false });
+/* ---------- отбор на улице прямо по сетке: cur.k[улица] = { клетка или комбинация: вес 0..100 } ---------- */
+const rgSt = () => RP.x.frames[RP.i].st;
+const rgX = () => rgHands(rgPos(), RP.x.frames[RP.i]);
+const rgGoes = h => { const x = rgX(); return x.left.some(c => Range.cellOf(c) === h); };
+function rgPick2(hs, v) {
+  const s = rgSt(), x = rgX(), k = { ...(rgCur().k || {}) }, m = { ...(k[s] || {}) };
+  for (const h of hs) {
+    for (const q of Object.keys(m)) if (q.length === 4 && Range.cellOf([Range.card(q.slice(0, 2)), Range.card(q.slice(2))]) === h) delete m[q];
+    /* сняли руку, которую держит строка, — ставим 0, иначе просто убираем отметку */
+    if (v > 0) m[h] = v; else if (x.here.some(c => Range.cellOf(c) === h && x.cat(c, s) > 0)) m[h] = 0; else delete m[h];
+  }
+  if (Object.keys(m).length) k[s] = m; else delete k[s]; rgSave({ k });
+}
+/* правая кнопка: масти руки — какие комбинации в диапазоне (до флопа) или идут дальше (на улице) */
+function rgPopClose() { $('#rgPop').hidden = true; }
+function rgPop(h, el) {
+  const s = rgSt(), x = rgX(), dead = new Set([...x.board, ...(rgHC() || [])]), sym = { s: '♠', h: '♥', d: '♦', c: '♣' }, nm = c => Range.name(c[0]) + Range.name(c[1]);
+  const val = c => s ? (x.here.includes(c) ? Math.round(x.wl(c) / (x.wf(c) || 1) * 100) : -1) : (x.p.set.has(h) || x.p.solo.some(q => q[0] === c[0] && q[1] === c[1]) ? 100 : 0);
+  const list = Range.COMBOS[h].map(c => x.here.find(q => q[0] === c[0] && q[1] === c[1]) || c);
+  const card = n => `<span class="${'hd'.includes(n[1]) ? 'red' : ''}">${n[0]}${sym[n[1]]}</span>`;
+  $('#rgPop').innerHTML = `<div class="rhs"><span>${h}: ${s ? 'какие масти идут дальше' : 'какие масти в диапазоне'}</span><button class="btn-ghost" data-close>×</button></div><div class="pg">`
+    + list.map(c => { const n = nm(c), v = dead.has(c[0]) || dead.has(c[1]) ? -2 : val(c); return `<button data-c="${n}" class="${v > 0 ? 'on' : ''} ${v < 0 ? 'dead' : ''}" ${v < 0 ? 'disabled' : ''} title="${v === -2 ? 'Карта уже на столе или у вас' : v === -1 ? 'Эта рука не дошла до этой улицы' : 'Нажмите, чтобы ' + (v > 0 ? 'убрать' : 'добавить') + (s ? '. Колёсико — вес' : '')}">${card(n.slice(0, 2))}${card(n.slice(2))}${s && v > 0 && v < 100 ? `<em>${v}%</em>` : ''}</button>`; }).join('') + '</div>';
+  const r = el.getBoundingClientRect(), box = $('#rg').getBoundingClientRect(), pop = $('#rgPop'); pop.hidden = false; pop.dataset.h = h;
+  pop.style.left = Math.max(4, Math.min(r.left - box.left, box.width - pop.offsetWidth - 4)) + 'px'; pop.style.top = (r.bottom - box.top + 4) + 'px';
+}
+function rgCombo(n, to) {
+  const s = rgSt(), h = $('#rgPop').dataset.h, c = [Range.card(n.slice(0, 2)), Range.card(n.slice(2))];
+  if (s) { const x = rgX(), on = x.wl(x.here.find(q => q[0] === c[0] && q[1] === c[1]) || c) > 0, k = { ...(rgCur().k || {}) }, m = { ...(k[s] || {}) }; m[n] = to ?? (on ? 0 : 100); k[s] = m; rgSave({ k }); }
+  else { const p = rgParse(), w = { ...rgCur().w }; let solo = p.solo.filter(q => Range.cellOf(q) !== h), mine = p.set.has(h) ? Range.COMBOS[h].map(q => [...q]) : p.solo.filter(q => Range.cellOf(q) === h);
+    p.set.delete(h); mine = mine.some(q => q[0] === c[0] && q[1] === c[1]) ? mine.filter(q => !(q[0] === c[0] && q[1] === c[1])) : [...mine, c];
+    if (mine.length === Range.COMBOS[h].length) p.set.add(h); else solo = [...solo, ...mine]; if (!mine.length) delete w[h];
+    rgSave({ t: Range.format(p.set, solo), w }); }
+  setTimeout(() => { const el = $(`#rgGrid [data-h="${h}"]`); if (el && RP.rg) rgPop(h, el); }, 30);
+}
+$('#rgGrid').oncontextmenu = e => { const h = e.target.dataset.h; e.preventDefault(); if (!h || !rgOwn()) return; rgPop(h, e.target); };
+$('#rgPop').onclick = e => { if (e.target.closest('[data-close]')) return rgPopClose(); const b = e.target.closest('[data-c]'); if (b && !b.disabled) rgCombo(b.dataset.c); };
+$('#rgPop').addEventListener('wheel', e => { const b = e.target.closest('[data-c]'); if (!b || b.disabled || !rgSt()) return; e.preventDefault(); const v = parseInt(b.querySelector('em')?.textContent) || (b.classList.contains('on') ? 100 : 0), to = Math.max(0, Math.min(100, v + (e.deltaY < 0 ? 10 : -10))); if (to !== v) rgCombo(b.dataset.c, to); }, { passive: false });
+document.addEventListener('pointerdown', e => { if (!$('#rgPop').hidden && !e.target.closest('#rgPop, #rgGrid')) rgPopClose(); });
+/* колёсико над выбранной строкой — её вес */
+$('#rgHits').addEventListener('wheel', e => {
+  const k = e.target.closest('.rh.on')?.dataset.k, s = rgSt(); if (!k || !rgOwn()) return; e.preventDefault();
+  const fw = { ...(rgCur().fw || {}) }, m = { ...(fw[s] || {}) }, v = m[k] ?? 100, to = Math.max(10, Math.min(100, v + (e.deltaY < 0 ? 10 : -10))); if (to === v) return;
+  if (to === 100) delete m[k]; else m[k] = to; if (Object.keys(m).length) fw[s] = m; else delete fw[s]; rgSave({ fw });
 }, { passive: false });
 $('#rgPct').onchange = () => { rgSlide = false; };
 $('#rgPct').oninput = e => { rgSlide = true; rgSave({ t: Range.format(Range.top(+e.target.value)), w: {} }); };
-$('#rgClear').onclick = () => rgSave({ t: '', w: {}, f: {} });
+$('#rgClear').onclick = () => rgSave({ t: '', w: {}, f: {}, k: {}, fw: {} });
 $('#rgText').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); };
 $('#rgText').oninput = e => e.target.parentNode.classList.toggle('bad', !!Range.parse(e.target.value).bad.length);
 $('#rgText').onchange = e => { const p = Range.parse(e.target.value); e.target.parentNode.classList.remove('bad'); rgSave({ t: Range.format(p.set, p.solo), w: p.w }); if (p.bad.length) toast('Не понял: ' + p.bad.join(', ')); };
@@ -121,15 +166,19 @@ function rgHands(pos, f) {
   const cur = rgOf(pos), p = Range.parse(cur.t), st = f.st, board = RP.r.board.slice(0, f.board).map(Range.card), w = cur.w || {};
   const wf = c => Math.min(100, Math.max(1, +w[Range.cellOf(c)] || 100)) / 100, hits = new Map();
   const hit = (c, n = board.length) => { const k = (c[0] * 52 + c[1]) * 6 + n; let d = hits.get(k); if (!d) hits.set(k, d = Range.hit(c, board.slice(0, n))); return d; };
-  const keep = (list, s) => { const q = cur.f?.[s], n = Replay.NB[s]; return q?.length && board.length >= n ? list.filter(c => q.some(k => Range.has(hit(c, n), k))) : list; };
-  const base = Range.combos(p, [...board, ...(rgHC() || [])]); let here = base; for (let s = 1; s < st; s++) here = keep(here, s);
-  return { pos, cur, p, w, wf, hit, board, base, here, left: st ? keep(here, st) : here, sum: l => l.reduce((a, c) => a + wf(c), 0) };
+  /* какая доля руки идёт дальше на улице s: отмечена в сетке (комбинация или клетка) — её вес; иначе отмеченные строки — их вес; ничего не отмечено — все руки */
+  const cat = (c, s) => { let m = 0; for (const q of cur.f?.[s] || []) if (Range.has(hit(c, Replay.NB[s]), q)) m = Math.max(m, (cur.fw?.[s]?.[q] ?? 100) / 100); return m; };
+  const go = (c, s) => { const k = cur.k?.[s] || {}; if (board.length < Replay.NB[s] || !(cur.f?.[s]?.length || Object.keys(k).length)) return 1; const v = k[Range.name(c[0]) + Range.name(c[1])] ?? k[Range.cellOf(c)]; return v !== undefined ? v / 100 : cat(c, s); };
+  const base = Range.combos(p, [...board, ...(rgHC() || [])]), here = [], W = new Map(), L = new Map();
+  for (const c of base) { let v = wf(c); for (let s = 1; s < st && v > 0; s++) v *= go(c, s); if (v <= 0) continue; here.push(c); W.set(c, v); const l = st ? v * go(c, st) : v; if (l > 0) L.set(c, l); }
+  const wh = c => W.get(c) ?? wf(c), wl = c => L.get(c) || 0;
+  return { pos, cur, p, w, wf: wh, wl, cat, hit, board, base, here, left: here.filter(c => L.has(c)), sum: l => l.reduce((a, c) => a + wh(c), 0), sumL: l => l.reduce((a, c) => a + wl(c), 0) };
 }
 
 /* готовые и неготовые среди рук, дошедших до этой улицы; km, ku — сколько из них оставлено отбором */
 function rgMU(x) {
-  const o = { m: 0, u: 0, km: 0, ku: 0, dr: 0 }, left = new Set(x.left);
-  for (const c of x.here) { const d = x.hit(c), v = x.wf(c), r = Range.ready(d) ? 'm' : 'u'; o[r] += v; if (left.has(c)) o['k' + r] += v; if (r === 'u' && (d.fd || d.oesd || d.gut)) o.dr += v; }
+  const o = { m: 0, u: 0, km: 0, ku: 0, dr: 0 };
+  for (const c of x.here) { const d = x.hit(c), v = x.wf(c), r = Range.ready(d) ? 'm' : 'u'; o[r] += v; o['k' + r] += x.wl(c); if (r === 'u' && (d.fd || d.oesd || d.gut)) o.dr += v; }
   return o;
 }
 
@@ -143,16 +192,18 @@ function rgDraw() {
   if (!M || !(RP.rg.hl === 'made' ? M.m : M.u)) RP.rg.hl = null;      /* подсвечивать нечего — показываем всё */
   const hl = RP.rg.hl;
   /* сетка: снизу вверх — готовые, неготовые; тусклые — убраны отбором на этой улице; тёмное — нет (вес, прошлые улицы, занятые карты) */
-  const all = {}, md = {}, un = {}, cm = {}, cu = {}, left = new Set(x.left), add = (o, h, v) => { o[h] = (o[h] || 0) + v; };
+  const all = {}, md = {}, un = {}, cm = {}, cu = {}, add = (o, h, v) => { o[h] = (o[h] || 0) + v; };
   for (const c of x.base) add(all, Range.cellOf(c), 1);
-  for (const c of x.here) add(!st || Range.ready(x.hit(c)) ? left.has(c) ? md : cm : left.has(c) ? un : cu, Range.cellOf(c), x.wf(c));
+  for (const c of x.here) { const h = Range.cellOf(c), r = !st || Range.ready(x.hit(c)), l = x.wl(c); add(r ? md : un, h, l); add(r ? cm : cu, h, x.wf(c) - l); }
+  const kk = st ? x.cur.k?.[st] || {} : {};
   $('#rgGrid').classList.toggle('ro', !own);
   for (const el of $('#rgGrid').children) {
     const h = el.dataset.h, on = x.p.set.has(h) || x.p.solo.some(c => Range.cellOf(c) === h), n = all[h] || 0, m = hl === 'air' ? 0 : md[h] || 0, u = hl === 'made' ? 0 : un[h] || 0, a = hl === 'air' ? 0 : cm[h] || 0, b = hl === 'made' ? 0 : cu[h] || 0, w = on && x.w[h] || 0;
     el.classList.toggle('on', on); el.classList.toggle('off', on && !(m + u)); el.classList.toggle('wt', !!w);
     [['--m', m], ['--u', m + u], ['--a', m + u + a], ['--b', m + u + a + b]].forEach(([q, v]) => el.style.setProperty(q, n ? Math.round(v / n * 100) + '%' : '0%'));
-    if (w) el.dataset.w = w; else delete el.dataset.w;
-    el.title = on ? `${h}: вес ${w || 100}%` + (st ? `, готовых ${rgCnt((md[h] || 0) + (cm[h] || 0))}, неготовых ${rgCnt((un[h] || 0) + (cu[h] || 0))}` : '') + (own ? '\nКолёсико мыши — вес' : '') : h;
+    const kl = (md[h] || 0) + (un[h] || 0), kw = kk[h];
+    if (st && on && kl > .001) { el.dataset.w = kw > 0 && kw < 100 ? kw + '%' : rgCnt(kl); el.classList.add('wt'); } else if (w && !st) el.dataset.w = w; else { delete el.dataset.w; el.classList.remove('wt'); }
+    el.title = on ? `${h}: вес ${w || 100}%` + (st ? `\nДальше: ${rgCnt(kl)} из ${rgCnt((md[h] || 0) + (un[h] || 0) + (cm[h] || 0) + (cu[h] || 0))} комб. (готовых ${rgCnt(md[h] || 0)}, неготовых ${rgCnt(un[h] || 0)})` + (kw !== undefined ? `, вес на этой улице ${kw}%` : '') : '') + (own ? '\nКолёсико — вес, правая кнопка — масти' : '') : h;
   }
   const pre = Range.combos(x.p).reduce((a, c) => a + x.wf(c), 0), pct = pre / 13.26;
   $('#rgN').textContent = pre ? pct.toFixed(1).replace('.', ',') + '% рук' : 'пусто'; if (!rgSlide) $('#rgPct').value = Math.round(pct);
@@ -161,22 +212,31 @@ function rgDraw() {
   /* готовые / неготовые */
   const sa = M ? M.m + M.u : 0, cut = !!M && M.km + M.ku < sa - .01, box = (l, c, name, tip, n, k, dr) => `<button data-l="${l}" class="${RP.rg.hl === l ? 'on' : ''}" style="--c:${c}" title="${tip}. Нажмите, чтобы подсветить только их"><i></i><span>${name}</span><b>${rgPc(n / sa)}</b><em>комбинаций: ${rgCnt(n)}${cut ? ', оставлено ' + rgCnt(k) : dr ? ', дро ' + rgCnt(dr) : ''}</em></button>`;
   rgSet($('#rgMade'), sa ? box('made', 'var(--acc)', 'Готовые', 'Пара или лучше', M.m, M.km) + box('air', '#fb923c', 'Неготовые', 'Без пары: дро, туз-хай, пусто', M.u, M.ku, M.dr) : '');
-  rgDrawOdds(); rgDrawB(); rgDrawEq(A, f);
+  rgSet($('#rgHint'), !own ? '' : st ? `${Replay.ST[st]}: отметьте руки, с которыми ${esc(x.pos)} играет дальше — мышью по сетке или строками справа. Колёсико — вес, правая кнопка — масти.` : 'Мышью по сетке — руки диапазона, колёсико — вес, правая кнопка — масти.');
+  if (!$('#rgPop').hidden && !$(`#rgGrid [data-h="${$('#rgPop').dataset.h}"]`)?.classList.contains('on') && !st) rgPopClose();
+  rgDrawSum(A, st); rgDrawOdds(); rgDrawB(); rgDrawEq(A, f);
   /* попадания */
   const tot = x.sum(x.here);
   if (!st || !tot) { rgSet($('#rgHits'), ''); return; }
-  const on = x.cur.f?.[st] || [], row = ([k, t], d) => { const n = x.sum(x.here.filter(c => Range.has(x.hit(c), k))); if (!n && !on.includes(k)) return '';
-    const v = n / tot * 100; return `<div class="rh ${d ? 'dr' : ''} ${on.includes(k) ? 'on' : ''}" data-k="${k}"><span>${t}</span><u><i style="width:${v.toFixed(1)}%"></i></u><b>${v.toFixed(1).replace('.', ',')}%</b><em>${rgCnt(n)}</em></div>`; };
+  const on = x.cur.f?.[st] || [], fw = x.cur.fw?.[st] || {}, picked = on.length || Object.keys(x.cur.k?.[st] || {}).length, row = ([k, t], d) => { const n = x.sum(x.here.filter(c => Range.has(x.hit(c), k))); if (!n && !on.includes(k)) return '';
+    const v = n / tot * 100, wq = on.includes(k) && fw[k] < 100 ? `<s title="Вес строки: колёсико мыши">${fw[k]}%</s>` : ''; return `<div class="rh ${d ? 'dr' : ''} ${on.includes(k) ? 'on' : ''}" data-k="${k}"><span>${t}${wq}</span><u><i style="width:${v.toFixed(1)}%"></i></u><b>${v.toFixed(1).replace('.', ',')}%</b><em>${rgCnt(n)}</em></div>`; };
   const dro = x.board.length < 5 ? Range.DRAW.map(q => row(q, true)).join('') : '';
-  rgSet($('#rgHits'), `<div class="rhs"><span>${on.length ? 'Оставлено ' + rgCnt(x.sum(x.left)) + ' из ' + rgCnt(tot) : 'Нажмите на строки, с которыми соперник играет дальше'}</span>${on.length && own ? '<button class="btn-ghost" data-all>Все руки</button>' : ''}</div>`
+  rgSet($('#rgHits'), `<div class="rhs"><span>${picked ? 'Оставлено ' + rgCnt(x.sumL(x.left)) + ' из ' + rgCnt(tot) : 'Нажмите на строки или руки в сетке, с которыми соперник играет дальше'}</span>${picked && own ? '<button class="btn-ghost" data-all>Все руки</button>' : ''}</div>`
     + Range.MADE.map(q => row(q)).join('') + (dro ? '<div class="rhs"><span>Дро (могут быть и вместе с парой)</span></div>' + dro : ''));
+}
+/* сводка: сколько рук осталось у каждого соперника по улицам, готовые и неготовые */
+function rgDrawSum(A, st) {
+  const xs = A.filter(x => x && x.cur.t); if (!st || !xs.length) return rgSet($('#rgSum'), '');
+  const cols = Replay.ST.slice(0, st + 1), cell = (pos, s) => { const y = rgHands(pos, { st: s, board: Replay.NB[s] }); if (!s) return `<td><b>${rgCnt(y.sumL(y.left))}</b></td>`; const m = rgMU(y); return `<td><b>${rgCnt(m.km + m.ku)}</b><i><s>${rgCnt(m.km)}</s> · <s>${rgCnt(m.ku)}</s></i></td>`; };
+  rgSet($('#rgSum'), `<div class="rhs"><span>Сколько рук осталось: <s class="g">готовые</s> · <s class="o">неготовые</s></span></div><table><tr><th></th>${cols.map(t => `<th>${t}</th>`).join('')}</tr>`
+    + xs.map(x => `<tr><th>${esc(x.pos)}</th>${cols.map((_, s) => cell(x.pos, s)).join('')}</tr>`).join('') + '</table>');
 }
 $('#rgMade').onclick = e => { const l = e.target.closest('button')?.dataset.l; if (l) { RP.rg.hl = RP.rg.hl === l ? null : l; rgDraw(); } };
 $('#rgAuthors').onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = RP.rg.foes, r = H(RP.id).ranges?.[b.dataset.a] || {}; if (was.some(p => p && r[p])) RP.rg.who = b.dataset.a; else rgPick(b.dataset.a); rgDraw(); };
 $('#rgHits').onclick = e => {
   if (!rgOwn()) return;
   const st = RP.x.frames[RP.i].st, f = { ...(rgCur().f || {}) }, k = e.target.closest('.rh')?.dataset.k;
-  if (e.target.closest('[data-all]')) delete f[st]; else if (k) { const s = new Set(f[st] || []); s.has(k) ? s.delete(k) : s.add(k); if (s.size) f[st] = [...s]; else delete f[st]; } else return;
+  if (e.target.closest('[data-all]')) { delete f[st]; const kk = { ...(rgCur().k || {}) }, fw = { ...(rgCur().fw || {}) }; delete kk[st]; delete fw[st]; return rgSave({ f, k: kk, fw }); } else if (k) { const s = new Set(f[st] || []); s.has(k) ? s.delete(k) : s.add(k); if (s.size) f[st] = [...s]; else delete f[st]; } else return;
   rgSave({ f });
 };
 
