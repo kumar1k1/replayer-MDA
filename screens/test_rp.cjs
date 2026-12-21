@@ -83,6 +83,16 @@ async function go(win) {
   await js(`openReplay('${ids[0]}'); 1`); ok('не сошлось — видно замечание', await js(`!$('#rpWarn').hidden`));
   answer = [HANDS[0]]; await js(`window.confirm = () => true; $('#rpAgain').click(); 1`); ok('прочитать заново — исправилось', await until(`!$('#rp').hidden && $('#rpWarn').hidden`) && seen.at(-1).body.model === 'claude-opus-5-5', seen.at(-1).body.model);
   await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('Esc закрывает', await js(`$('#rp').hidden`));
+  /* банк: ставки прибавляются только после торгов */
+  for (let i = 0; i < 6; i++) { await js(`openReplay('${ids[i]}'); 1`);
+    const r = await js(`(() => { const N = t => +t.replace(/[^\\d,]/g, '').replace(',', '.'), bad = []; let prev = null, st = -1;
+      RP.x.frames.forEach((f, k) => { go(k); const p = N($('#rpPot').textContent), front = [...document.querySelectorAll('.chip-bet')].reduce((a, e) => a + N(e.textContent || '0'), 0);
+        if (f.st === st && f.k !== 'end' && p !== prev) bad.push(k + ' банк изменился посреди торгов');
+        if (Math.abs(p + front - f.total) > .35) bad.push(k + ' банк ' + p + ' + ставки ' + front + ' ≠ ' + f.total);
+        if (f.k === 'deal' && front) bad.push(k + ' ставки не собраны'); prev = p; st = f.st; }); return bad; })()`);
+    ok(HANDS[i].title + ': банк растёт только между улицами', !r.length, r); }
+  await js(`openReplay('${ids[0]}'); go(RP.x.frames.findIndex(f => f.st === 2 && f.a === 'bet')); 1`);
+  ok('KK, тёрн: банк 29,4, ставка 40,9 перед героем', await js(`$('#rpPot').textContent`) === 'Банк 29,4 BB' && await js(`document.querySelector('[data-b="0"]').textContent`) === '40,9 BB', await js(`$('#rpPot').textContent`)); await shot('RPPOT');
   /* фишки ↔ блайнды */
   const box = p => `document.querySelector('#rpSeats [data-p="${p}"] .plate')`, st = p => js(`${box(p)}.querySelector('.st').textContent`);
   await js(`openReplay('${ids[1]}'); go(3); 1`); const c0 = await st(0), c3 = await st(3), pot0 = await js(`$('#rpPot').textContent`);

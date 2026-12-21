@@ -165,7 +165,9 @@ function drawFrame() {
   const extra = end ? RP.r.board.slice(f.board).map(c => cardH(c, 'ghost')).join('') : '';
   $('#rpBoard').innerHTML = RP.r.board.slice(0, f.board).map(c => cardH(c)).join('') + extra;
   $('#rpBoard').title = extra ? 'Бледные карты не раздавались: рум показал, что вышло бы дальше' : '';
-  $('#rpPot').innerHTML = `Банк <b>${F(f.total)}</b>`;
+  /* в банке — только собранное с прошлых улиц; ставки этой улицы лежат перед игроками, пока торги не кончились */
+  $('#rpPot').innerHTML = `Банк <b>${F(f.pot)}</b>`;
+  $('#rpPot').style.visibility = f.pot > 0 ? '' : 'hidden';
   $('#rpCap').textContent = Replay.ST[f.st] + (f.k === 'act' ? ' · ' + (P[f.p].name || P[f.p].pos) + ': ' + low(f.text) : f.k === 'back' ? ' · ' + low(f.text) : end ? ' · ' + f.text : '');
   $('#rpRange').max = RP.x.frames.length - 1; $('#rpRange').value = RP.i;
   document.querySelectorAll('#rpSt button').forEach(b => { const s = +b.dataset.s; b.disabled = !RP.x.frames.some(q => q.st === s); b.classList.toggle('on', s === f.st); });
