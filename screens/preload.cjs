@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
   loadAll: () => call('loadAll'),
   addHand: o => call('addHand', o),
   setTitle: (id, t) => call('setTitle', id, t),
+  setTag: (id, t) => call('setTag', id, t),
   setNote: (id, t) => call('setNote', id, t),
   setSeen: (id, ts) => call('setSeen', id, ts),
   addMedia: (kind, id, o) => call('addMedia', kind, id, o),

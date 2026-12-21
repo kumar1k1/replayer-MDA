@@ -37,20 +37,24 @@
   ::-webkit-scrollbar-track { background:transparent; }
 
   /* шапка */
-  header { height:64px; display:flex; align-items:center; gap:14px; padding:0 22px;
+  header { height:64px; display:flex; align-items:center; gap:10px; padding:0 20px; white-space:nowrap;
            background:rgba(10,12,15,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
-  .logo { display:flex; align-items:center; gap:11px; }
+  /* всё в одну строку и одной высоты; сжимается только поиск, на узком окне лишние подписи скрываются */
+  header > * { flex:0 0 auto; }
+  header > button { height:38px; padding:0 13px; font-size:14px; line-height:1; }
+  .logo { display:flex; align-items:center; gap:11px; margin-right:8px; }
   .logo .mk { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:18px;
               background:linear-gradient(135deg, #34d399, #0ea5e9); color:#06120d; box-shadow:0 4px 14px rgba(52,211,153,.25); }
-  .logo h1 { font-size:16px; margin:0; font-weight:650; letter-spacing:-.01em; }
-  .logo small { display:block; color:var(--mute); font-size:12px; margin-top:-2px; }
-  .search { margin-left:auto; display:flex; align-items:center; gap:9px; width:320px; height:38px; padding:0 12px;
+  .logo h1 { font-size:16px; line-height:1.3; margin:0; font-weight:650; letter-spacing:-.01em; }
+  .logo small { display:block; color:var(--mute); font-size:12px; line-height:1.3; }
+  header .search { flex:1 1 200px; min-width:120px; max-width:380px; margin-left:auto; }
+  .search { display:flex; align-items:center; gap:9px; height:38px; padding:0 12px;
             background:var(--surface); border:1px solid var(--line); border-radius:10px; color:var(--mute);
             transition:border-color .15s, background .15s; }
   .search:focus-within { border-color:rgba(52,211,153,.55); background:var(--surface2); }
-  .search input { font-size:14px; }
+  .search input { font-size:14px; min-width:0; text-overflow:ellipsis; }
   #count { color:var(--mute); font-size:12.5px; white-space:nowrap; font-variant-numeric:tabular-nums;
-           padding:3px 10px; border:1px solid var(--line); border-radius:20px; }
+           padding:0 4px; }
   #warn { background:rgba(251,191,36,.1); color:#fcd34d; border-bottom:1px solid rgba(251,191,36,.2);
           font-size:13px; padding:7px 22px; display:none; }
 
@@ -198,6 +202,22 @@
   .hand .pic { position:relative; }
   .hx { position:absolute; top:10px; right:10px; width:34px; height:34px; padding:0; justify-content:center; border-radius:10px;
         background:rgba(10,12,15,.78); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.14); color:#fca5a5; }
+  /* тег раздачи: кнопка слева от крестика */
+  .tg { position:absolute; top:10px; right:52px; }
+  .tg.solo { right:10px; }
+  .tgb { height:34px; padding:0 12px; font-size:13px; font-weight:600; line-height:1; border-radius:10px; white-space:nowrap;
+         background:rgba(10,12,15,.78); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.14); color:var(--text2); }
+  .tgb i { width:8px; height:8px; border-radius:50%; background:var(--tc, var(--mute)); }
+  .tg.pre { --tc:#60a5fa; } .tg.post { --tc:#c084fc; }
+  .tg.pre .tgb, .tg.post .tgb { color:var(--tc); border-color:color-mix(in srgb, var(--tc) 55%, transparent); }
+  .tg.solo .tgb { cursor:default; }
+  .tgm { position:absolute; top:40px; right:0; z-index:5; display:none; flex-direction:column; gap:2px; padding:5px; min-width:150px;
+         background:var(--surface2); border:1px solid var(--line2); border-radius:12px; box-shadow:var(--sh); }
+  .tg.open .tgm { display:flex; }
+  .tgm button { border-color:transparent; background:transparent; font-size:13.5px; padding:8px 10px; border-radius:8px; }
+  .tgm button:hover { background:var(--surface3); }
+  .tgm button i { width:8px; height:8px; border-radius:50%; background:var(--tc); }
+  .tgm button.on { background:var(--surface3); color:var(--tc); font-weight:600; }
   .hx:hover { background:#dc2626; border-color:#dc2626; color:#fff; }
   .hx svg { width:17px; height:17px; stroke-width:2.4; }
   .lblby { text-transform:none; letter-spacing:0; font-weight:600; color:var(--text2); margin-left:6px; display:inline-flex; align-items:center; gap:6px; }
@@ -236,7 +256,7 @@
   #sRoot { flex:1; font-size:13px; word-break:break-all; }
   .dlg .row { display:flex; align-items:center; gap:10px; margin-top:12px; }
   #sErr { flex:1; color:var(--red); font-size:13px; }
-  .cnt { font-size:13px; padding:6px 11px; color:var(--mute); }
+  .cnt { color:var(--mute); }
   .cnt b { font-variant-numeric:tabular-nums; margin-left:2px; }
   .cnt.has.cnew { color:#fde68a; border-color:rgba(251,191,36,.45); background:rgba(251,191,36,.1); }
   .cnt.has.cwait { color:#fdba74; border-color:rgba(251,146,60,.4); background:rgba(251,146,60,.08); }
@@ -268,7 +288,11 @@
   #yRes.ok { color:var(--acc); } #yRes.bad { color:var(--red); }
   .steps { padding-left:20px; display:flex; flex-direction:column; gap:6px; }
   .steps a { color:var(--acc); }
-  #syncBtn { font-size:13px; }
+  @media (max-width:1500px) { .logo small, .cnt .w, #count { display:none; } }
+  @media (max-width:1300px) { #impBtn span { display:none; } }
+  @media (max-width:1180px) { #syncTxt { display:none; } }
+  @media (max-width:1020px) { .logo h1 { display:none; } }
+  @media (max-width:940px) { #meName { display:none; } }
   #syncBtn.sy-ok { color:var(--acc); }
   #syncBtn.sy-busy { color:var(--text2); }
   #syncBtn.sy-busy svg { animation:pulse 1s infinite; }
@@ -303,11 +327,11 @@
 <header>
   <div class="logo"><div class="mk">♠</div><div><h1>Разбор раздач</h1><small>скрины и заметки</small></div></div>
   <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Добавить раздачу</button>
-  <button id="impBtn" title="Все скриншоты из папки — каждый станет отдельной раздачей"><svg class="i"><use href="#i-folder"/></svg>Загрузить папку</button>
+  <button id="impBtn" title="Все скриншоты из папки — каждый станет отдельной раздачей"><svg class="i"><use href="#i-folder"/></svg><span>Загрузить папку</span></button>
   <span id="count"></span>
   <button class="cnt cnew" id="cNew" title="Раздачи и комментарии других, которые вы ещё не открывали">Новые <b>0</b></button>
-  <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария">Без моего комментария <b>0</b></button>
-  <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск по названию и комментариям"></label>
+  <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария"><span>Без <span class="w">моего </span>комментария</span> <b>0</b></button>
+  <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск" title="Поиск по названию и комментариям"></label>
   <button class="btn-ghost sy-off" id="syncBtn"><svg class="i"><use href="#i-cloud"/></svg><span id="syncTxt"></span></button>
   <button class="btn-ghost" id="meBtn" title="Ник, цвет и связь с другом"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
@@ -473,6 +497,30 @@ function setCap(h) {
   const el = document.querySelector(`.hand[data-id="${h.id}"] .cap`); if (!el) return;
   const c = capHtml(h); if (el._sig !== c) { el.innerHTML = c; el._sig = c; }
 }
+/* ---------- тег: префлоп / постфлоп ---------- */
+const TAGS = { pre: 'Префлоп', post: 'Постфлоп' };
+function drawTag(h, el) {
+  const mine = h.author === me.id, t = TAGS[h.tag] ? h.tag : '', sig = h.id + t + mine;
+  if (el._tag === sig) return;
+  el._tag = sig;
+  el.querySelector('.tg')?.remove();
+  if (!mine && !t) return;
+  const d = document.createElement('div');
+  d.className = 'tg ' + t + (mine ? '' : ' solo');
+  const item = (k, name, c) => '<button data-t="' + k + '" class="' + (t === k && k ? 'on' : '') + '" style="--tc:' + c + '"><i></i>' + name + '</button>';
+  d.innerHTML = '<button class="tgb" title="' + (mine ? 'Тег раздачи: префлоп или постфлоп' : 'Тег поставил автор раздачи') + '"><i></i>' + (t ? TAGS[t] : 'Тег') + '</button>'
+    + (mine ? '<div class="tgm">' + item('pre', 'Префлоп', '#60a5fa') + item('post', 'Постфлоп', '#c084fc') + (t ? item('', 'Без тега', 'var(--mute)') : '') + '</div>' : '');
+  el.querySelector('.pic').append(d);
+}
+const closeTags = keep => document.querySelectorAll('.tg.open').forEach(e => { if (e !== keep) e.classList.remove('open'); });
+async function putTag(h, t) {
+  if (!await api.setTag(h.id, t)) return toast('Не удалось сохранить тег');
+  const o = H(h.id) || h;
+  if (t) o.tag = t; else delete o.tag;
+  const el = document.querySelector('.hand[data-id="' + h.id + '"]'); if (el) drawTag(o, el);
+  filter();
+}
+document.addEventListener('click', e => closeTags(e.target.closest('.tg')));
 function renderFeed() {
   const box = $('#feedIn');
   let prev = $('#addZone');
@@ -492,7 +540,7 @@ function renderFeed() {
     }
     if (prev.nextElementSibling !== el) prev.after(el);
     el.classList.toggle('sel', h.id === cur);
-    setCap(h);
+    setCap(h); drawTag(h, el);
     prev = el;
   }
   filter();
@@ -539,7 +587,7 @@ function filter() {
   const q = $('#q').value.trim().toLowerCase();
   let shown = 0;
   for (const h of hands) {
-    const txt = [h.title, ...h.notes.map(n => n.text), ...h.notes.map(n => nameOf(n.author))].join('\n').toLowerCase();
+    const txt = [h.title, TAGS[h.tag] || '', ...h.notes.map(n => n.text), ...h.notes.map(n => nameOf(n.author))].join('\n').toLowerCase();
     const ok = (!q || txt.includes(q)) && (h.id === cur || inMode(h));
     const el = document.querySelector(`.hand[data-id="` + h.id + `"]`);
     if (el) el.style.display = ok ? '' : 'none';
@@ -690,6 +738,13 @@ $('#feedIn').onclick = e => {
   if (e.target.closest('#addZone')) { $('#fileNew').click(); return; }
   const el = e.target.closest('.hand'); if (!el) return;
   const h = H(el.dataset.id);
+  const tg = e.target.closest('.tg');
+  if (tg) {
+    const b = e.target.closest('.tgm button');
+    if (b) { tg.classList.remove('open'); if (b.dataset.t !== (h.tag || '')) putTag(h, b.dataset.t); }
+    else if (h.author === me.id && e.target.closest('.tgb')) tg.classList.toggle('open');
+    return;
+  }
   if (e.target.closest('.hx')) { delHand(h.id); return; }
   if (cur === h.id && e.target.closest('.pic')) openLb([h.imgUrl, ...h.att.map(a => a.url)], 0, h.title || 'Раздача #' + numOf(h));
   else select(h.id);
@@ -751,6 +806,7 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'ArrowRight') { lbI++; showLb(); }
     return;
   }
+  if (e.key === 'Escape' && document.querySelector('.tg.open')) { closeTags(); return; }
   if (e.key === 'Escape' && cur && $('#setup').hidden) select(null);
 });
 
@@ -836,13 +892,13 @@ let syncState = { state: 'off' };
 function showSync(x) {
   syncState = x || { state: 'off' };
   const st = syncState, hm = t => new Date(t || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  const b = $('#syncBtn'), t = st.state === 'off' ? 'Без связи с другом' : st.state === 'busy' ? 'Синхронизация…'
-    : st.state === 'err' ? (st.mode === 'host' ? 'Связь не включена' : 'Нет связи с главной программой')
-    : st.state === 'host' ? 'Жду подключения друга'
-    : st.mode === 'host' ? 'Друг на связи · ' + hm(st.at) : 'Синхронизировано · ' + hm(st.at);
+  const b = $('#syncBtn'), t = st.state === 'off' ? 'Без связи' : st.state === 'busy' ? 'Синхронизация…'
+    : st.state === 'err' ? (st.mode === 'host' ? 'Связь не включена' : 'Нет связи')
+    : st.state === 'host' ? 'Жду друга'
+    : st.mode === 'host' ? 'Друг на связи · ' + hm(st.at) : 'Обновлено · ' + hm(st.at);
   $('#syncTxt').textContent = t;
   b.className = 'btn-ghost sy-' + (st.state === 'host' ? 'busy' : st.state);
-  b.title = st.state === 'err' ? st.msg : st.state === 'off' ? 'Включить разбор вдвоём' : st.mode === 'host' ? 'Ваша программа главная' : 'Нажмите, чтобы синхронизировать сейчас';
+  b.title = st.state === 'err' ? st.msg : st.state === 'off' ? 'Связи с другом нет — нажмите, чтобы включить разбор вдвоём' : st.mode === 'host' ? 'Ваша программа главная' : 'Нажмите, чтобы синхронизировать сейчас';
 }
 $('#syncBtn').onclick = async () => {
   if (syncState.state === 'off' || syncState.mode === 'host' || (syncState.state === 'err' && syncState.code === 401)) { $('#meBtn').click(); return; }

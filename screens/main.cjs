@@ -111,6 +111,7 @@ ipcMain.handle('loadAll', () => {
 });
 ipcMain.handle('addHand', (_, o) => store.addHand({ ...o, author: settings.me.id }));
 ipcMain.handle('setTitle', (_, id, t) => store.setTitle(id, t, settings.me.id));
+ipcMain.handle('setTag', (_, id, t) => store.setTag(id, t, settings.me.id));
 ipcMain.handle('setSeen', (_, id, ts) => store.setSeen(id, settings.me.id, ts));
 ipcMain.handle('setNote', (_, id, t) => store.setNote(id, settings.me.id, t));
 ipcMain.handle('addMedia', (_, kind, id, o) => store.addMedia(kind === 'voice' ? 'voice' : 'att', id, { ...o, author: settings.me.id }));

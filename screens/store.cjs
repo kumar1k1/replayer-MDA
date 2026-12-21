@@ -2,7 +2,7 @@
 /* Хранилище «Разбора раздач» — обычная папка на диске (её можно сделать общей через облачную папку).
    <папка>/razbor.json                     — метка
    <папка>/people/<автор>.json             — { id, name, color }
-   <папка>/hands/<раздача>/hand.json       — { id, created, author, title, titleBy, img }
+   <папка>/hands/<раздача>/hand.json       — { id, created, author, title, titleBy, img, tag }   (tag: pre | post)
                          /<img>             — скрин раздачи
                          /notes/<автор>.json — { author, text, updated }   (каждый пишет только свой файл)
                          /att/<id>.json + файл   — прикреплённые скрины { id, author, created, file }
@@ -86,6 +86,12 @@ function setTitle(id, title, author) {
   h.title = title; h.titleBy = author;
   writeJson(p, h); return true;
 }
+function setTag(id, tag, author) {
+  const p = path.join(hdir(id), 'hand.json'), h = readJson(p);
+  if (!h || h.author !== author) return false;   // тег, как и название, ставит автор раздачи
+  if (tag === 'pre' || tag === 'post') h.tag = tag; else delete h.tag;
+  writeJson(p, h); return true;
+}
 function setNote(id, author, text) {
   const p = path.join(hdir(id), 'notes', okId(author) + '.json');
   if (!(text || '').trim()) { try { fs.unlinkSync(p); } catch {} return true; }
@@ -149,5 +155,5 @@ function copyFrom(dir) {
   }
   return n;
 }
-module.exports = { countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setNote, addMedia, delMedia, delHand,
+module.exports = { countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };
