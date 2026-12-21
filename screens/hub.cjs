@@ -129,12 +129,4 @@ class Hub {
   stop() { try { this.server?.close(); } catch {} }
 }
 
-/* адреса этого компьютера в домашней сети */
-function localIps() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
-    if (a.family === 'IPv4' && !a.internal && !/^169\.254\./.test(a.address)) out.push(a.address);
-  return out;
-}
-
-module.exports = { Hub, localIps };
+module.exports = { Hub };

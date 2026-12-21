@@ -24,7 +24,7 @@
       "replay.js",
       "replayer.js",
       "read.cjs",
-      "textform.cjs",
+      "textform.cjs", "net.cjs",
       "icon.png"
     ],
     "directories": {

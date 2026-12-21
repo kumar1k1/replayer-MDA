@@ -10,7 +10,8 @@ const fs = require('fs'), path = require('path');
 const { pathToFileURL } = require('url');
 const store = require('./store.cjs');
 const { Sync } = require('./sync.cjs');
-const { Hub, localIps } = require('./hub.cjs');
+const { Hub } = require('./hub.cjs');
+const { sortIps, extAddr } = require('./net.cjs');
 
 app.setAppUserModelId('local.razbor.razdach');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -90,7 +91,7 @@ async function startSync() {
     onStatus: sendSync, onPeer, onPulled: () => win?.webContents.send('changed') });
   sync.start(15000);
 }
-const pubLink = () => { const l = settings.link || {}; return { mode: l.mode || 'off', port: l.port || DEF_PORT, addr: l.addr || '', hasPass: !!l.pass, ips: localIps() }; };
+const pubLink = () => { const l = settings.link || {}; return { mode: l.mode || 'off', port: l.port || DEF_PORT, addr: l.addr || '', hasPass: !!l.pass, ips: sortIps().home, shared: sortIps().shared }; };
 ipcMain.handle('syncGet', () => ({ cfg: pubLink(), st: syncSt }));
 ipcMain.handle('syncSave', async (_, c) => {
   const old = settings.link || {};
@@ -106,7 +107,7 @@ ipcMain.handle('syncCheck', async (_, c) => {
     return r.status === 207 ? { ok: true } : { ok: false, msg: 'Ответ ' + r.status + ' — это не программа «Разбор раздач»?' };
   } catch { return { ok: false, msg: 'Нет связи: программа друга закрыта, неверный адрес или порт не открыт в роутере' }; }
 });
-ipcMain.handle('extIp', async () => { try { return (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(6000) })).text()).trim(); } catch { return ''; } });
+ipcMain.handle('extIp', () => extAddr().catch(() => ({ ip: '', vpn: false })));
 ipcMain.handle('syncNow', () => { sync?.run(); return true; });
 
 /* ---------- запросы окна ---------- */

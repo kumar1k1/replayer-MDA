@@ -518,6 +518,7 @@
       <div class="box"><input id="lPort" inputmode="numeric" placeholder="Порт"></div>
     </div>
     <div class="addr"><span class="sub">Адрес для друга:</span> <b id="lAddr">—</b><button class="btn-ghost" id="lCopy">Скопировать</button></div>
+    <p class="sub" id="lVpn"></p>
     <p class="sub" id="lLocal"></p>
     <button class="btn-ghost lhelp" id="lHelpH">Что настроить в роутере?</button>
     <ol class="sub steps" id="lStepsH" hidden>
@@ -990,13 +991,18 @@ function paintLink() {
   $('#lJoin').style.display = link.mode === 'join' ? '' : 'none';
   const port = +$('#lPort').value || 47800;
   document.querySelectorAll('.pp').forEach(e => e.textContent = port);
-  $('#lAddr').textContent = link.ext ? link.ext + ':' + port : 'узнаю…';
+  const sh = (link.shared || [])[0];
+  const known = link.ext !== undefined;
+  $('#lAddr').textContent = sh ? sh + ':' + port : link.ext ? link.ext + ':' + port : known ? 'не удалось узнать' : 'узнаю…';
+  $('#lCopy').disabled = !sh && !link.ext;
+  $('#lVpn').textContent = sh ? 'Это адрес в общей виртуальной сети: друг должен быть в ней же. Роутер настраивать не нужно.'
+    : link.vpn ? (link.ext ? 'У вас включён VPN. Здесь ваш настоящий адрес, а не адрес VPN.' : 'У вас включён VPN, настоящий адрес за ним не виден. Выключите VPN и откройте настройки снова.') : '';
   $('#lExt2').textContent = link.ext || '—';
   $('#lLan').textContent = (link.ips || []).join(', ') || '—';
   $('#lLocal').textContent = (link.ips || []).length ? 'Если друг в той же домашней сети: ' + link.ips.map(i => i + ':' + port).join(', ') : '';
   if (link.mode === 'host' && !link.ext && !link.extAsked) {
     link.extAsked = true;
-    api.extIp().then(ip => { link.ext = ip || ''; if (!ip) $('#lAddr').textContent = 'не удалось узнать — посмотрите на 2ip.ru'; else paintLink(); });
+    api.extIp().then(r => { link.ext = r?.ip || ''; link.vpn = !!r?.vpn; paintLink(); });
   }
 }
 $('#lMode').onclick = e => { const b = e.target.closest('button'); if (b) { link.mode = b.dataset.m; paintLink(); } };
