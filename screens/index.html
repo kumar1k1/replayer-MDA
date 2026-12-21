@@ -133,7 +133,9 @@
   #title { padding:10px 13px; font-weight:600; }
   #note { display:block; min-height:260px; resize:vertical; padding:12px 13px; line-height:1.6; color:var(--text); }
   #att { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; padding:4px 12px 12px; }
-  #att:empty { display:none; }
+  #att:empty, .oa:empty { display:none; }
+  .oa { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px; margin-top:10px; }
+  #sideBody.fr2 #note { min-height:150px; }
   .th { position:relative; aspect-ratio:16/10; border-radius:9px; overflow:hidden; background:#050607; cursor:zoom-in;
         border:1px solid var(--line2); transition:border-color .15s; }
   .th:hover { border-color:var(--acc); }
@@ -435,6 +437,7 @@
       <div id="sideBody">
         <div class="field"><label for="title">Название <span class="lblby" id="titleBy"></span></label>
           <div class="box"><input id="title" placeholder="Например: AKo, 3-бет с BTN, 25 бб"></div></div>
+        <div class="field" id="othersF"><label>Комментарий друга</label><div id="others"></div></div>
         <div class="field"><label for="note">Мой комментарий <span class="lblby" id="myWho"></span></label>
           <div class="box mine" id="noteBox">
             <textarea id="note" placeholder="Что думаю об этой раздаче…"></textarea>
@@ -444,7 +447,6 @@
           </div>
           <div class="hintline">Скрин к комментарию: перетащите сюда или <kbd>Ctrl</kbd>+<kbd>V</kbd>, когда курсор в комментарии.</div>
         </div>
-        <div class="field" id="othersF"><label>Комментарии других</label><div id="others"></div></div>
       </div>
       <div id="sideFoot"><span id="created"></span>
         <button class="btn-ghost" id="delBtn"><svg class="i"><use href="#i-trash"/></svg>Удалить</button></div>
@@ -784,18 +786,21 @@ function setSaved(st) {
   el.className = st === 'ok' ? 'ok' : '';
   el.innerHTML = st === 'ok' ? ico('check') + 'Сохранено' : st === 'wait' ? 'Сохраняю…' : '';
 }
-function renderAtt(h) {
-  $('#att').innerHTML = h.att.map((a, i) =>
-    `<div class="th" data-i="${i}" style="--c:${colorOf(a.author)}" title="Прикрепил: ${esc(nameOf(a.author))}">
-      <img src="${a.url}" alt="" loading="lazy"><span class="who">${esc(nameOf(a.author))}</span>
-      ${a.author === me.id ? `<button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button>` : ''}</div>`).join('');
-}
+/* скрины стоят в комментарии того, кто их прикрепил */
+const thumbs = (h, mine) => h.att.map((a, i) => mine(a) ? `<div class="th" data-i="${i}" style="--c:${colorOf(a.author)}" title="Нажмите, чтобы увеличить">
+      <img src="${a.url}" alt="" loading="lazy">
+      ${a.author === me.id ? `<button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button>` : ''}</div>` : '').join('');
+function renderAtt(h) { $('#att').innerHTML = thumbs(h, a => a.author === me.id); }
 function renderOthers(h) {
-  const o = h.notes.filter(n => n.author !== me.id).sort((a, b) => a.updated - b.updated);
+  const by = {};                                 // текст и скрины каждого; бывает и только скрин, без текста
+  for (const n of h.notes) if (n.author !== me.id) by[n.author] = { author: n.author, text: n.text, at: n.updated };
+  for (const a of h.att) if (a.author !== me.id) { const o = by[a.author] ||= { author: a.author, text: '', at: 0 }; o.at = Math.max(o.at, a.created); }
+  const o = Object.values(by).sort((a, b) => a.at - b.at);
   $('#othersF').style.display = o.length ? '' : 'none';
+  $('#sideBody').classList.toggle('fr2', !!o.length);
   $('#others').innerHTML = o.map(n => `<div class="oc" style="--c:${colorOf(n.author)}">
-      <div class="oh"><i class="pdot"></i><b>${esc(nameOf(n.author))}</b><span>${fmtS(n.updated)}</span></div>
-      <div class="ot">${esc(n.text)}</div></div>`).join('');
+      <div class="oh"><i class="pdot"></i><b>${esc(nameOf(n.author))}</b><span>${fmtS(n.at)}</span></div>
+      ${n.text ? `<div class="ot">${esc(n.text)}</div>` : ''}<div class="oa">${thumbs(h, a => a.author === n.author)}</div></div>`).join('');
 }
 
 /* сохранение своего названия и комментария (через полсекунды после ввода) */
@@ -830,6 +835,7 @@ $('#title').oninput = () => { queue('title'); showTitle(); };
 $('#note').oninput = () => queue('note');
 $('#sideClose').onclick = () => select(null);
 $('#attBtn').onclick = () => $('#fileAtt').click();
+$('#others').onclick = e => { const h = H(cur), th = e.target.closest('.th'); if (h && th) openLb(h.att.map(a => a.url), +th.dataset.i, (h.title || 'Раздача #' + numOf(h)) + ' · прикреплённые скрины'); };
 $('#att').onclick = async e => {
   const h = H(cur);
   const x = e.target.closest('.x');

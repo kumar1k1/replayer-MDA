@@ -83,6 +83,11 @@ async function go(win) {
   await js(`openReplay('${ids[0]}'); 1`); ok('не сошлось — видно замечание', await js(`!$('#rpWarn').hidden`));
   answer = [HANDS[0]]; await js(`window.confirm = () => true; $('#rpAgain').click(); 1`); ok('прочитать заново — исправилось', await until(`!$('#rp').hidden && $('#rpWarn').hidden`) && seen.at(-1).body.model === 'claude-opus-5-5', seen.at(-1).body.model);
   await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('Esc закрывает', await js(`$('#rp').hidden`));
+  /* раздача, записанная текстом */
+  const RAW = require('./test_text.cjs').RAW; answer = [{ ...RAW[4], shown: [], streets: RAW[4].streets.map(s => ({ ...s, cards: [] })) }];
+  await js(`openReplay('${ids[5]}'); RP.x.issues = []; window.confirm = () => true; $('#rpAgain').click(); 1`); await wait(1500);
+  ok('текстовый вид: прочитан, герой первый и внизу, банк сходится', await until(`!$('#rp').hidden && RP.r.bbChips === 2000 && RP.r.players[0].hero && $('#rpWarn').hidden`), await js(`JSON.stringify([RP.r?.bbChips, RP.x?.issues])`)); await js('go(1e9);1'); await shot('RPTEXT');
+  store.setReplay(ids[5], HANDS[5], 'userAAA1'); await js('closeReplay(); reload()');
   /* банк: ставки прибавляются только после торгов */
   for (let i = 0; i < 6; i++) { await js(`openReplay('${ids[i]}'); 1`);
     const r = await js(`(() => { const N = t => +t.replace(/[^\\d,]/g, '').replace(',', '.'), bad = []; let prev = null, st = -1;
