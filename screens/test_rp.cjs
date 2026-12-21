@@ -115,10 +115,28 @@ async function go(win) {
   /* диапазон соперника */
   await js(`openReplay('${ids[4]}'); $('#rgBtn').click(); $('#rgText').value = '77+, ATs+, AQo+'; $('#rgText').dispatchEvent(new Event('change')); 1`); await wait(300);
   ok('диапазон: панель открыта на всё окно, клетки отмечены', await js(`$('#rp').classList.contains('full') && !$('#rg').hidden && document.querySelectorAll('#rgGrid .on').length`) === 14, await js(`document.querySelectorAll('#rgGrid .on').length`));
-  const od = await js(`(async () => { const o = []; for (let k = 0; k < RP.x.frames.length; k++) { go(k); await new Promise(r => setTimeout(r, 130)); const t = $('#rgEq').textContent; if (t.includes('Для колла')) o.push(t); if (/NaN|undefined/.test(t + $('#rgHits').textContent)) o.push('мусор'); } return o; })()`);
-  ok('диапазон: доплата 10 927 в банк 19 097 — нужно 36,4%', od.length === 2 && od[1].includes('Для колла 10 927 в банк 19 097 нужно 36,4% — не хватает') && od[0].includes('ориентир'), od);
+  const od = await js(`(async () => { const o = []; for (let k = 0; k < RP.x.frames.length; k++) { go(k); await new Promise(r => setTimeout(r, 130)); const t = $('#rgEq').textContent; if (t.includes(': нужно ')) o.push(t); if (/NaN|undefined/.test(t + $('#rgHits').textContent)) o.push('мусор'); } return o; })()`);
+  ok('диапазон: доплата 10 927 в банк 19 097 — нужно 36,4%', od.length === 2 && od[1].includes('Колл 10 927 в банк 19 097: нужно 36,4% — не хватает') && od[0].includes('ориентир'), od);
   await js(`$('#rgX').click(); 1`); await wait(300); const rf = path.join(root, 'hands', ids[4], 'ranges', 'userAAA1.json');
   ok('диапазон: сохранён в раздаче, панель закрыта', fs.existsSync(rf) && Object.values(JSON.parse(fs.readFileSync(rf, 'utf8')).r)[0].t === '77+, ATs+, AQo+' && await js(`$('#rg').hidden && !$('#rp').hidden`));
   await js(`reload()`); await js(`$('#rgBtn').click(); 1`); ok('диапазон: после обновления на месте', await js(`$('#rgText').value`) === '77+, ATs+, AQo+'); await js(`$('#rgX').click(); 1`);
+  /* два соперника, вес, блефы, пуш, баунти */
+  const put = (q, v) => `(() => { const e = $('${q}'); e.value = '${v}'; e.dispatchEvent(new Event('change', { bubbles: true })); })();`;
+  await js(`openReplay('${ids[5]}'); $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 0; go(RP.x.frames.findIndex((f, i) => RP.x.frames[i + 1]?.p === rgHero()));` + put('#rgText', '77+, ATs+, AQo+:50') + 'RP.rg.k = 1;' + put('#rgText', '22+, A2s+, A7o+') + '1'); await wait(900);
+  const two = await js(`[$('#rgEq').innerText, $('#rgPush').innerText, document.querySelectorAll('#rgPush input').length, $('#rgPush').hidden]`);
+  ok('два соперника: шансы против обоих и пуш', two[0].includes('против SB') && two[0].includes(' и BB') && /Пуш: [+−]/.test(two[1]) && two[2] === 2 && !two[3], two);
+  const ev0 = two[1].match(/Пуш: (\S[\d ]*)/)[1];
+  await js(`rgSave({ t: '22+, A2s+, A7o+, K9s' })`); await js('reload()'); ok('обновление ленты не затирает свежую правку', await js(`rgCur().t.includes('K9s') && $('#rgText').value.includes('K9s')`)); await js(`rgSave({ t: '22+, A2s+, A7o+' })`); await wait(900);
+  await js("$('#bOn').click();" + put('#bS', '20000') + put('#bSt', '50') + put('#bN', '1000') + put('#bStage', 'mid') + put('#bM', '10') + '1'); await wait(500);
+  const bt = await js(`[$('#bSum').innerText, $('#bLeft').value, $('#rgPush').innerText]`); ok('баунти: перекрывают — надбавки нет, пуш тот же', bt[0].includes('SB перекрывает') && bt[1] === '500' && bt[2].includes(ev0), [bt, ev0]);
+  await js(`document.querySelector('#rgGrid [data-h="AA"]').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); 1`); await wait(900);
+  const dsk = JSON.parse(fs.readFileSync(path.join(root, 'hands', ids[5], 'ranges', 'userAAA1.json'), 'utf8')); ok('вес колёсиком и баунти на диске', dsk.r.BB.w?.AA === 90 && dsk.r.SB.w.AQo === 50 && dsk.b?.S === 20000 && dsk.b.on, dsk);
+  await js(`RP.rg.foes = ['BTN', null]; RP.rg.k = 0; go(RP.x.frames.findIndex((f, i) => f.st === 2 && rgFace(i)));` + put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(700);
+  const bl = await js(`[$('#rgEq').innerText, $('#rgMade').innerText, $('#rgOdds').innerText]`);
+  ok('блефы: нужная доля и сколько сейчас', /блефов \(неготовых рук\) у BTN нужно от [\d,]+%, сейчас [\d,]+%/.test(bl[0]) && bl[1].includes('Неготовые') && bl[2].includes('28,6%'), bl);
+  /* при найденной доле блефов шансы ровно равны нужным */
+  ok('блефы: доля верна — проверка обратным счётом', await js(`(() => { const f = RP.x.frames[RP.i], x = rgHands('BTN', f), hc = rgHC(), M = x.left.filter(c => Range.ready(x.hit(c))), U = x.left.filter(c => !Range.ready(x.hit(c))), q = +$('#rgEq').innerText.match(/нужно от ([\\d,]+)%/)[1].replace(',', '.') / 100, k = q / (1 - q) * M.length / U.length, S = new Set(U); return Math.abs(Range.equity(hc, [{ list: x.left, w: c => S.has(c) ? k : 1 }], x.board).eq - rgFace(RP.i).need); })()`) < .002);
+  await shot('RG2'); await js(`$('#rgMade [data-l="air"]').click(); 1`); ok('подсветка только неготовых', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`) === 'KQs,T8s,98s', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`));
+  await js(`$('#rgX').click(); 1`);
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();
 }

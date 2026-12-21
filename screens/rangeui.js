@@ -1,96 +1,164 @@
-/* Диапазон соперника рядом со столом: сетка рук, во что попал на борде, шансы героя. Расчёт — range.js.
-   RP.rg = { pos — чей диапазон, who — чей разбор смотрим (мой или друга) }; хранится в раздаче: h.ranges[автор][позиция] = { t: запись, f: { улица: [что оставить] } } */
-let rgTimer = null, rgDrag = null, rgEqKey = '', rgCache = {}, rgSlide = false;
-const rgMine = () => (H(RP.id).ranges ||= {})[me.id] ||= {};
-const rgCur = () => (H(RP.id).ranges?.[RP.rg.who] || {})[RP.rg.pos] || { t: '', f: {} };
+/* Диапазоны соперников рядом со столом: сетка рук с весами, готовые и неготовые руки, шансы героя против одного или двух, пот-оддсы.
+   Расчёт — range.js, олл-ин и баунти — rangepush.js. RP.rg = { foes: [позиция, вторая или null], k: чей диапазон правим (0|1), who: чей разбор смотрим, hl: null|'made'|'air' }.
+   В раздаче: h.ranges[автор][позиция] = { t: руки, w: { рука: вес 1..99 }, f: { улица: [что оставить] }, fold: % }; h.bounty[автор] = { on, k, S, bb, st, b: { позиция: баунти }, own, N, left, m } */
+let rgTimer = null, rgDrag = null, rgCache = {}, rgSlide = false, rgWheel = 0, rgWait = '';
+const rgOf = pos => (H(RP.id).ranges?.[RP.rg.who] || {})[pos] || { t: '', f: {} };
+const rgPos = () => RP.rg.foes[RP.rg.k];
+const rgCur = () => rgOf(rgPos());
 const rgOwn = () => RP.rg.who === me.id;
-function rgSave(change) {
-  const r = rgMine(), was = r[RP.rg.pos] || { t: '', f: {} }, now = { t: was.t, f: { ...was.f }, ...change };
-  if (now.t) r[RP.rg.pos] = now; else delete r[RP.rg.pos];
-  const id = RP.id, copy = JSON.parse(JSON.stringify(r)); clearTimeout(rgTimer);
-  const go = async () => { rgTimer = null; rgSave.now = null; await api.setRanges(id, copy); };
-  rgSave.now = go; rgTimer = setTimeout(go, 700); rgDraw();
+const rgIdx = pos => RP.r.players.findIndex(p => p.pos === pos);
+const rgHero = () => RP.r.players.findIndex(p => p.hero);
+const rgPc = v => (v * 100).toFixed(1).replace('.', ',') + '%';
+const rgCnt = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+/* лента обновилась, а правка ещё не записана — оставляем правку */
+function rgKeep(h) { const o = rgStore.pend; if (!o || o.id !== h.id) return; (h.ranges ||= {})[me.id] = JSON.parse(JSON.stringify(o.r)); if (o.b) (h.bounty ||= {})[me.id] = JSON.parse(JSON.stringify(o.b)); }
+function rgStore() {
+  const h = H(RP.id), id = RP.id, r = JSON.parse(JSON.stringify(h.ranges?.[me.id] || {})), b = JSON.parse(JSON.stringify(h.bounty?.[me.id] || null)); clearTimeout(rgTimer);
+  const o = rgStore.pend = { id, r, b }, save = async () => { rgTimer = null; rgStore.now = null; await api.setRanges(id, r, b); if (rgStore.pend === o) rgStore.pend = null; };
+  rgStore.now = save; rgTimer = setTimeout(save, 700); rgDraw();
+}
+function rgSave(change, pos = rgPos()) {
+  const r = (H(RP.id).ranges ||= {})[me.id] ||= {}, was = r[pos] || { t: '', f: {} }, now = { ...was, f: { ...was.f }, ...change };
+  if (now.w && !Object.keys(now.w).length) delete now.w;
+  if (now.t) r[pos] = now; else delete r[pos];
+  rgStore();
+}
+/* соперники в порядке «кто дошёл с героем дальше» */
+function rgFoes() { const f = RP.x.frames, hero = rgHero(); return RP.r.players.map((p, i) => ({ p, i, n: f.filter(q => !q.folded[i]).length })).filter(x => x.i !== hero).sort((a, b) => b.n - a.n); }
+function rgPick(who) {
+  const all = rgFoes().map(x => x.p.pos), r = H(RP.id).ranges?.[who] || {}, has = all.filter(p => r[p]);
+  RP.rg.who = who; RP.rg.k = 0; RP.rg.foes = [has[0] || all[0], has[1] || null];
 }
 function rgToggle(on) {
-  if (!on) { rgClose(); if (RP.id) { setFull(tight(cardOf(RP.id))); } return; }
-  const P = RP.r.players, hero = P.findIndex(p => p.hero), f = RP.x.frames, last = f.at(-1);
-  /* сначала тот, кто дошёл с героем дальше всех */
-  const foes = P.map((p, i) => ({ p, i, n: f.filter(q => !q.folded[i]).length })).filter(x => x.i !== hero).sort((a, b) => b.n - a.n);
-  $('#rgWho').innerHTML = foes.map(x => `<option value="${esc(x.p.pos)}">${esc(x.p.pos)} · ${esc(x.p.name || '')}${last.folded[x.i] ? '' : ' · до конца'}</option>`).join('');
-  RP.rg = { pos: foes[0].p.pos, who: me.id }; rgEqKey = '';
-  const rs = H(RP.id).ranges || {}, a = [me.id, ...Object.keys(rs).filter(k => k !== me.id)].find(k => rs[k] && Object.keys(rs[k]).length);
-  if (a) { RP.rg.who = a; if (!rs[a][RP.rg.pos]) RP.rg.pos = Object.keys(rs[a])[0]; }
-  $('#rgWho').value = RP.rg.pos; $('#rg').hidden = false; $('#rgBtn').classList.add('on'); setFull(true); rgDraw();
+  if (!on) { rgClose(); if (RP.id) setFull(tight(cardOf(RP.id))); return; }
+  RP.rg = { hl: null };
+  const rs = H(RP.id).ranges || {}; rgPick([me.id, ...Object.keys(rs).filter(k => k !== me.id)].find(k => rs[k] && Object.keys(rs[k]).length) || me.id);
+  $('#rg').hidden = false; $('#rgBtn').classList.add('on'); setFull(true); rgDraw();
 }
-function rgClose() { rgSave.now?.(); clearTimeout(rgTimer); RP.rg = null; $('#rg').hidden = true; $('#rgBtn').classList.remove('on'); }
+function rgClose() { rgStore.now?.(); clearTimeout(rgTimer); RP.rg = null; $('#rg').hidden = true; $('#rgBtn').classList.remove('on'); }
 $('#rgBtn').onclick = () => rgToggle(!RP.rg);
 $('#rgX').onclick = () => rgToggle(false);
-$('#rgWho').onchange = e => { RP.rg.pos = e.target.value; rgDraw(); };
 
-/* ---------- сетка ---------- */
+/* ---------- кто в расчёте: один или два соперника ---------- */
+const rgSet = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+function rgDrawFoes() {
+  const all = rgFoes(), name = pos => { const p = RP.r.players[rgIdx(pos)]; return esc(pos) + (p.name && p.name !== pos ? ' · ' + esc(p.name) : ''); };
+  rgSet($('#rgFoes'), RP.rg.foes.map((pos, k) => {
+    if (!pos) return all.length > 1 ? '<button class="fadd btn-ghost" data-add title="Считать против двух соперников сразу">+ второй соперник</button>' : '';
+    const p = Range.parse(rgOf(pos).t), w = rgOf(pos).w || {}, n = Range.combos(p).reduce((a, c) => a + (w[Range.cellOf(c)] || 100) / 100, 0);
+    const opt = all.filter(x => x.p.pos === pos || !RP.rg.foes.includes(x.p.pos)).map(x => `<option value="${esc(x.p.pos)}" ${x.p.pos === pos ? 'selected' : ''}>${name(x.p.pos)}</option>`).join('');
+    return `<div class="fs ${k === RP.rg.k ? 'on' : ''}" data-k="${k}"><button class="fn" title="Показать его диапазон">${name(pos)}<em>${n ? (n / 13.26).toFixed(1).replace('.', ',') + '% рук' : 'не отмечен'}</em></button><span class="fp" title="Выбрать другого игрока">▾<select>${opt}</select></span>${k ? '<button class="fx" data-del title="Считать против одного">×</button>' : ''}</div>`;
+  }).join(''));
+}
+$('#rgFoes').onclick = e => {
+  const g = RP.rg, k = e.target.closest('.fs')?.dataset.k;
+  if (e.target.closest('[data-add]')) { const x = rgFoes().find(x => x.p.pos !== g.foes[0]); g.foes[1] = x.p.pos; g.k = 1; }
+  else if (e.target.closest('[data-del]')) { g.foes[1] = null; g.k = 0; }
+  else if (e.target.closest('.fn')) g.k = +k; else return;
+  rgDraw();
+};
+$('#rgFoes').onchange = e => { const k = +e.target.closest('.fs').dataset.k; RP.rg.foes[k] = e.target.value; RP.rg.k = k; rgDraw(); };
+
+/* ---------- сетка: нажатие — отметить, колёсико — вес ---------- */
 $('#rgGrid').innerHTML = Range.grid.map(h => `<i data-h="${h}" class="${h.length === 2 ? 'p' : ''}">${h}</i>`).join('');
 const rgParse = () => Range.parse(rgCur().t);
-function rgPaint(h) { const p = rgParse(); if (p.set.has(h) === rgDrag) return; if (rgDrag) p.set.add(h); else p.set.delete(h); p.solo = p.solo.filter(c => Range.cellOf(c) !== h); rgSave({ t: Range.format(p.set, p.solo) }); }
-$('#rgGrid').onpointerdown = e => { const h = e.target.dataset.h; if (!h || !rgOwn()) return; rgDrag = !rgParse().set.has(h); rgPaint(h); };
-$('#rgGrid').onpointerover = e => { const h = e.target.dataset.h; if (h && rgDrag !== null && e.buttons & 1) rgPaint(h); };
+function rgWeight(h, v) {
+  const p = rgParse(), w = { ...rgCur().w }, solo = !p.set.has(h) && p.solo.some(c => Range.cellOf(c) === h);
+  if (v <= 0) { p.set.delete(h); p.solo = p.solo.filter(c => Range.cellOf(c) !== h); delete w[h]; }
+  else { if (!solo) p.set.add(h); if (v >= 100) delete w[h]; else w[h] = v; }
+  rgSave({ t: Range.format(p.set, p.solo), w });
+}
+const rgHas = h => { const p = rgParse(); return p.set.has(h) || p.solo.some(c => Range.cellOf(c) === h); };
+$('#rgGrid').onpointerdown = e => { const h = e.target.dataset.h; if (!h || !rgOwn() || e.button) return; rgDrag = !rgHas(h); rgWeight(h, rgDrag ? 100 : 0); };
+$('#rgGrid').onpointerover = e => { const h = e.target.dataset.h; if (h && rgDrag !== null && e.buttons & 1 && rgHas(h) !== rgDrag) rgWeight(h, rgDrag ? 100 : 0); };
 window.addEventListener('pointerup', () => { rgDrag = null; });
+$('#rgGrid').addEventListener('wheel', e => {
+  const h = e.target.dataset.h; if (!h || !rgOwn() || !e.deltaY) return; e.preventDefault();
+  if (Math.sign(rgWheel) !== Math.sign(e.deltaY)) rgWheel = 0;
+  rgWheel += e.deltaY; if (Math.abs(rgWheel) < 50) return;
+  const up = rgWheel < 0, v = rgHas(h) ? rgCur().w?.[h] || 100 : 0; rgWheel = 0;
+  if (!v && !up) return;
+  const to = up ? Math.min(100, Math.floor(v / 10) * 10 + 10) : Math.ceil(v / 10) * 10 - 10; if (to !== v) rgWeight(h, to);
+}, { passive: false });
 $('#rgPct').onchange = () => { rgSlide = false; };
-$('#rgPct').oninput = e => { rgSlide = true; rgSave({ t: Range.format(Range.top(+e.target.value)) }); };
-$('#rgClear').onclick = () => rgSave({ t: '', f: {} });
+$('#rgPct').oninput = e => { rgSlide = true; rgSave({ t: Range.format(Range.top(+e.target.value)), w: {} }); };
+$('#rgClear').onclick = () => rgSave({ t: '', w: {}, f: {} });
 $('#rgText').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); };
 $('#rgText').oninput = e => e.target.parentNode.classList.toggle('bad', !!Range.parse(e.target.value).bad.length);
-$('#rgText').onchange = e => { const p = Range.parse(e.target.value); e.target.parentNode.classList.remove('bad'); rgSave({ t: Range.format(p.set, p.solo) }); if (p.bad.length) toast('Не понял: ' + p.bad.join(', ')); };
+$('#rgText').onchange = e => { const p = Range.parse(e.target.value); e.target.parentNode.classList.remove('bad'); rgSave({ t: Range.format(p.set, p.solo), w: p.w }); if (p.bad.length) toast('Не понял: ' + p.bad.join(', ')); };
 
-/* ---------- всё сразу: сетка, шансы, попадания ---------- */
+/* ---------- руки соперника к этому моменту: с учётом карт на столе и отбора по улицам ---------- */
+const rgHC = () => { const p = RP.r.players[rgHero()]; return p?.cards?.length === 2 ? p.cards.map(Range.card) : null; };
+function rgHands(pos, f) {
+  const cur = rgOf(pos), p = Range.parse(cur.t), st = f.st, board = RP.r.board.slice(0, f.board).map(Range.card), w = cur.w || {};
+  const wf = c => Math.min(100, Math.max(1, +w[Range.cellOf(c)] || 100)) / 100, hits = new Map();
+  const hit = (c, n = board.length) => { const k = (c[0] * 52 + c[1]) * 6 + n; let d = hits.get(k); if (!d) hits.set(k, d = Range.hit(c, board.slice(0, n))); return d; };
+  const keep = (list, s) => { const q = cur.f?.[s], n = Replay.NB[s]; return q?.length && board.length >= n ? list.filter(c => q.some(k => Range.has(hit(c, n), k))) : list; };
+  const base = Range.combos(p, [...board, ...(rgHC() || [])]); let here = base; for (let s = 1; s < st; s++) here = keep(here, s);
+  return { pos, cur, p, w, wf, hit, board, base, here, left: st ? keep(here, st) : here, sum: l => l.reduce((a, c) => a + wf(c), 0) };
+}
+
+/* ---------- всё сразу ---------- */
 function rgDraw() {
-  const cur = rgCur(), own = rgOwn(), P = RP.r.players, f = RP.x.frames[RP.i], st = f.st, hero = P.findIndex(p => p.hero), foe = P.findIndex(p => p.pos === RP.rg.pos);
-  const board = RP.r.board.slice(0, f.board).map(Range.card), hc = P[hero]?.cards?.length === 2 ? P[hero].cards.map(Range.card) : null;
-  const rs = H(RP.id).ranges || {}, au = Object.keys(rs).filter(k => k !== me.id && Object.keys(rs[k]).length);
-  $('#rgAuthors').innerHTML = au.length ? [me.id, ...au].map(k => `<button data-a="${esc(k)}" class="${k === RP.rg.who ? 'on' : ''}" style="--c:${colorOf(k)}">${k === me.id ? 'Мой' : esc(nameOf(k))}</button>`).join('') : '';
-  const p = rgParse(), dead = [...board, ...(hc || [])], base = Range.combos(p, dead), hits = new Map();
-  const hit = (c, n) => { const k = c[0] * 52 + c[1] + ':' + n; return hits.get(k) || hits.set(k, Range.hit(c, board.slice(0, n))).get(k); };
-  /* руки, прошедшие отбор на прошлых улицах, и на этой */
-  const keep = (list, s) => { const w = cur.f?.[s], n = Replay.NB[s]; return w?.length && board.length >= n ? list.filter(c => w.some(k => Range.has(hit(c, n), k))) : list; };
-  let here = base; for (let s = 1; s < st; s++) here = keep(here, s); const left = st ? keep(here, st) : here;
-  const cnt = {}, tot = {}; for (const c of base) { const k = Range.cellOf(c); tot[k] = (tot[k] || 0) + 1; } for (const c of left) { const k = Range.cellOf(c); cnt[k] = (cnt[k] || 0) + 1; }
+  const own = rgOwn(), f = RP.x.frames[RP.i], st = f.st, rs = H(RP.id).ranges || {}, au = Object.keys(rs).filter(k => k !== me.id && Object.keys(rs[k]).length);
+  rgSet($('#rgAuthors'), au.length ? [me.id, ...au].map(k => `<button data-a="${esc(k)}" class="${k === RP.rg.who ? 'on' : ''}" style="--c:${colorOf(k)}">${k === me.id ? 'Мой' : esc(nameOf(k))}</button>`).join('') : '');
+  rgDrawFoes();
+  const A = RP.rg.foes.map(pos => pos && rgHands(pos, f)), x = A[RP.rg.k], hl = st ? RP.rg.hl : null;
+  /* сетка: снизу вверх — готовые, неготовые; тёмное — не осталось (вес, отбор, занятые карты) */
+  const all = {}, md = {}, un = {}, add = (o, h, v) => { o[h] = (o[h] || 0) + v; };
+  for (const c of x.base) add(all, Range.cellOf(c), 1);
+  for (const c of x.left) add(!st || Range.ready(x.hit(c)) ? md : un, Range.cellOf(c), x.wf(c));
   $('#rgGrid').classList.toggle('ro', !own);
-  for (const el of $('#rgGrid').children) { const h = el.dataset.h, on = p.set.has(h) || p.solo.some(c => Range.cellOf(c) === h); el.classList.toggle('on', on); el.classList.toggle('off', on && !cnt[h]); el.style.setProperty('--k', on && tot[h] ? Math.round((cnt[h] || 0) / tot[h] * 100) + '%' : '0%'); el.title = on ? h + ': осталось ' + (cnt[h] || 0) + ' из ' + Range.COMBOS[h].length : h; }
-  const pre = Range.combos(p).length, pct = pre / 13.26;
+  for (const el of $('#rgGrid').children) {
+    const h = el.dataset.h, on = x.p.set.has(h) || x.p.solo.some(c => Range.cellOf(c) === h), n = all[h] || 0, m = hl === 'air' ? 0 : md[h] || 0, u = hl === 'made' ? 0 : un[h] || 0, w = on && x.w[h] || 0;
+    el.classList.toggle('on', on); el.classList.toggle('off', on && !(m + u)); el.classList.toggle('wt', !!w);
+    el.style.setProperty('--m', n ? Math.round(m / n * 100) + '%' : '0%'); el.style.setProperty('--u', n ? Math.round((m + u) / n * 100) + '%' : '0%');
+    if (w) el.dataset.w = w; else delete el.dataset.w;
+    el.title = on ? `${h}: вес ${w || 100}%` + (st ? `, готовых ${rgCnt(md[h] || 0)}, неготовых ${rgCnt(un[h] || 0)}` : '') + (own ? '\nКолёсико мыши — вес' : '') : h;
+  }
+  const pre = Range.combos(x.p).reduce((a, c) => a + x.wf(c), 0), pct = pre / 13.26;
   $('#rgN').textContent = pre ? pct.toFixed(1).replace('.', ',') + '% рук' : 'пусто'; if (!rgSlide) $('#rgPct').value = Math.round(pct);
   for (const q of ['#rgPct', '#rgClear', '#rgText']) $(q).disabled = !own;
-  if (document.activeElement !== $('#rgText')) $('#rgText').value = cur.t;
-  rgEquity(left, board, hc, f, hero, foe);
+  if (document.activeElement !== $('#rgText')) $('#rgText').value = Range.format(x.p.set, x.p.solo, x.w);
+  /* готовые / неготовые */
+  const U = st ? x.left.filter(c => !Range.ready(x.hit(c))) : [], su = x.sum(U), sa = st ? x.sum(x.left) : 0, sm = sa - su;
+  const dr = x.sum(U.filter(c => { const d = x.hit(c); return d.fd || d.oesd || d.gut; }));
+  rgSet($('#rgMade'), sa ? `<button data-l="made" class="${RP.rg.hl === 'made' ? 'on' : ''}" style="--c:var(--acc)" title="Пара или лучше. Нажмите, чтобы подсветить только их"><i></i><span>Готовые</span><b>${rgPc(sm / sa)}</b><em>комбинаций: ${rgCnt(sm)}</em></button>`
+    + `<button data-l="air" class="${RP.rg.hl === 'air' ? 'on' : ''}" style="--c:#fb923c" title="Без пары: дро, туз-хай, пусто. Нажмите, чтобы подсветить только их"><i></i><span>Неготовые</span><b>${rgPc(su / sa)}</b><em>комбинаций: ${rgCnt(su)}${dr ? ', дро ' + rgCnt(dr) : ''}</em></button>` : '');
+  rgDrawOdds(); rgDrawB(); rgDrawEq(A, f);
   /* попадания */
-  if (!st || !here.length) { $('#rgHits').innerHTML = pre && !st ? '<div class="rhs"><span>Попадания появятся с флопа</span></div>' : ''; return; }
-  const on = cur.f?.[st] || [], row = ([k, t], dr) => { const n = here.filter(c => Range.has(hit(c, board.length), k)).length; if (!n && !on.includes(k)) return '';
-    const v = n / here.length * 100; return `<div class="rh ${dr ? 'dr' : ''} ${on.includes(k) ? 'on' : ''}" data-k="${k}"><span>${t}</span><u><i style="width:${v.toFixed(1)}%"></i></u><b>${v.toFixed(1).replace('.', ',')}%</b><em>${n}</em></div>`; };
-  const dr = board.length < 5 ? Range.DRAW.map(x => row(x, true)).join('') : '';
-  $('#rgHits').innerHTML = `<div class="rhs"><span>${on.length ? 'Оставлено ' + left.length + ' из ' + here.length : 'Нажмите на строки, с которыми соперник играет дальше'}</span>${on.length && own ? '<button class="btn-ghost" data-all>Все руки</button>' : ''}</div>`
-    + Range.MADE.map(x => row(x)).join('') + (dr ? '<div class="rhs"><span>Дро (могут быть и вместе с парой)</span></div>' + dr : '');
+  const tot = x.sum(x.here);
+  if (!st || !tot) { rgSet($('#rgHits'), pre && !st ? '<div class="rhs"><span>Попадания появятся с флопа</span></div>' : ''); return; }
+  const on = x.cur.f?.[st] || [], row = ([k, t], d) => { const n = x.sum(x.here.filter(c => Range.has(x.hit(c), k))); if (!n && !on.includes(k)) return '';
+    const v = n / tot * 100; return `<div class="rh ${d ? 'dr' : ''} ${on.includes(k) ? 'on' : ''}" data-k="${k}"><span>${t}</span><u><i style="width:${v.toFixed(1)}%"></i></u><b>${v.toFixed(1).replace('.', ',')}%</b><em>${rgCnt(n)}</em></div>`; };
+  const dro = x.board.length < 5 ? Range.DRAW.map(q => row(q, true)).join('') : '';
+  rgSet($('#rgHits'), `<div class="rhs"><span>${on.length ? 'Оставлено ' + rgCnt(x.sum(x.left)) + ' из ' + rgCnt(tot) : 'Нажмите на строки, с которыми соперник играет дальше'}</span>${on.length && own ? '<button class="btn-ghost" data-all>Все руки</button>' : ''}</div>`
+    + Range.MADE.map(q => row(q)).join('') + (dro ? '<div class="rhs"><span>Дро (могут быть и вместе с парой)</span></div>' + dro : ''));
 }
-$('#rgAuthors').onclick = e => { const b = e.target.closest('button'); if (b) { RP.rg.who = b.dataset.a; const r = H(RP.id).ranges?.[b.dataset.a]; if (b.dataset.a !== me.id && r && !r[RP.rg.pos]) $('#rgWho').value = RP.rg.pos = Object.keys(r)[0]; rgDraw(); } };
+$('#rgMade').onclick = e => { const l = e.target.closest('button')?.dataset.l; if (l) { RP.rg.hl = RP.rg.hl === l ? null : l; rgDraw(); } };
+$('#rgAuthors').onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = RP.rg.foes, r = H(RP.id).ranges?.[b.dataset.a] || {}; if (r[was[0]] || r[was[1]]) RP.rg.who = b.dataset.a; else rgPick(b.dataset.a); rgDraw(); };
 $('#rgHits').onclick = e => {
-  if (!rgOwn()) return; const st = RP.x.frames[RP.i].st, f = { ...(rgCur().f || {}) }, k = e.target.closest('.rh')?.dataset.k;
+  if (!rgOwn()) return;
+  const st = RP.x.frames[RP.i].st, f = { ...(rgCur().f || {}) }, k = e.target.closest('.rh')?.dataset.k;
   if (e.target.closest('[data-all]')) delete f[st]; else if (k) { const s = new Set(f[st] || []); s.has(k) ? s.delete(k) : s.add(k); if (s.size) f[st] = [...s]; else delete f[st]; } else return;
   rgSave({ f });
 };
-/* сколько герою доплатить и сколько он при этом разыгрывает с этим соперником */
-function rgOdds(f, hero, foe) {
-  const top = Math.max(...f.bet), call = Math.min(top - f.bet[hero], f.stack[hero]); if (call < .01 || f.folded[hero] || f.folded[foe] || f.k === 'end' || f.k === 'post') return null;
-  const mine = f.bet[hero] + call, pot = f.pot + f.bet.reduce((a, b, i) => a + (i === hero ? b : Math.min(b, mine)), 0); return { call, pot, need: call / (pot + call) };
+
+/* ---------- пот-оддсы ---------- */
+/* ход героя против ставки: { call — доплатить, pot — банк со ставкой, need, by — кто ставил, ai }; чужие фишки сверх стека героя не в счёт */
+function rgFace(i) {
+  const F = RP.x.frames, f = F[i], nx = F[i + 1], h = rgHero(); if (!f || nx?.k !== 'act' || nx.p !== h || nx.st !== f.st) return null;
+  const by = F.slice(0, i + 1).filter(q => q.st === f.st && q.k === 'act' && (q.a === 'bet' || q.a === 'raise')).at(-1); if (!by || by.p === h) return null;
+  const call = Math.min(Math.max(...f.bet) - f.bet[h], f.stack[h]); if (call < .01) return null;
+  const mine = f.bet[h] + call, pot = f.pot + f.bet.reduce((a, b, j) => a + (j === h ? b : Math.min(b, mine)), 0);
+  return { i, st: f.st, call, pot, need: call / (pot + call), by: by.p, ai: f.stack[by.p] < .05 || f.stack[h] - call < .05 };
 }
-function rgEquity(list, board, hc, f, hero, foe) {
-  const el = $('#rgEq'); if (!hc) { el.textContent = 'Карты героя не прочитаны, шансы посчитать нельзя.'; return; }
-  if (!list.length) { el.innerHTML = rgCur().t ? 'После отбора рук не осталось.' : rgOwn() ? 'Отметьте руки соперника: мышкой по сетке, ползунком или записью.' : 'Для этого соперника диапазон не отмечен.'; return; }
-  const key = board + '|' + hc + '|' + list.map(c => c[0] * 52 + c[1]).join(), a = rgCache[key];
-  const more_ = o => f.st < 3 && f.stack[hero] - o.call > .05 && f.stack[foe] > .05;
-  const show = a => {
-    const nx = RP.x.frames[RP.i + 1], bt = RP.x.frames.slice(0, RP.i + 1).filter(q => q.st === f.st && q.k === 'act' && (q.a === 'bet' || q.a === 'raise')).at(-1), o = bt?.p === foe && nx?.k === 'act' && nx.p === hero ? rgOdds(f, hero, foe) : null, x = v => (v * 100).toFixed(1).replace('.', ',') + '%', more = f.folded.filter((q, i) => !q && i !== hero && i !== foe).length;
-    el.innerHTML = a ? `Ваши шансы: <b class="big ${o && !more_(o) && a.eq < o.need ? 'minus' : ''}">${x(a.eq)}</b> <span class="sub">против ${esc(RP.rg.pos)}, комбинаций: ${list.length}${a.tie > .005 ? ', ничья ' + x(a.tie) : ''}</span>`
-      + (o ? `<span class="sub">Для колла ${RP.x.F(o.call)} в банк ${RP.x.F(o.pot)} нужно <b>${x(o.need)}</b>${more_(o) ? '. Дальше ещё могут быть ставки, это ориентир' : a.eq < o.need ? ' — не хватает' : ' — хватает'}</span>` : '')
-      + (more ? `<span class="sub">В банке есть ещё игроки (${more}), их руки не учтены.</span>` : '') : 'Эти руки невозможны: карты уже у вас или на борде.';
-  };
-  if (a !== undefined) { rgEqKey = key; return show(a); }
-  if (rgEqKey === key) return; rgEqKey = key; if (!el.innerHTML) el.textContent = 'Считаю…';
-  setTimeout(() => { if (rgEqKey !== key || !RP.rg) return; const v = Range.equity(hc, list, board, 150000); if (Object.keys(rgCache).length > 200) rgCache = {}; rgCache[key] = v; rgDraw(); }, rgDrag === null ? 0 : 120);
+function rgDrawOdds() {
+  const F = RP.x.F, P = RP.r.players, rows = RP.x.frames.map((_, i) => rgFace(i)).filter(Boolean), last = Math.max(...RP.x.frames.filter(q => q.k === 'act').map(q => q.st));
+  rgSet($('#rgOdds'), '<div class="rhs"><span>Пот-оддсы: сколько шансов нужно для колла</span></div>' + Replay.ST.map((t, s) => {
+    if (s > last) return '';
+    const r = rows.filter(q => q.st === s);
+    return r.length ? r.map(q => `<div class="ro ${q.i === RP.i ? 'on' : ''}" data-i="${q.i}" title="Показать этот момент"><span>${t}</span><span>${esc(P[q.by].pos)}: колл ${F(q.call)} в банк ${F(q.pot)}</span><b>${rgPc(q.need)}</b></div>`).join('') : `<div class="ro no"><span>${t}</span><span>ставки против вас не было</span><b></b></div>`;
+  }).join('') + (rows.some(q => q.st) ? '<div class="rhs"><span>Столько же блефов нужно у соперника, если вы бьёте только блефы</span></div>' : ''));
 }
+$('#rgOdds').onclick = e => { const i = e.target.closest('.ro')?.dataset.i; if (i) go(+i); };

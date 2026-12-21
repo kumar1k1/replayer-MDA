@@ -11,15 +11,18 @@
   const COMBOS = {}; for (const h of grid) COMBOS[h] = [];
   for (let a = 1; a < 52; a++) for (let b = 0; b < a; b++) COMBOS[cellOf([a, b])].push([a, b]);
 
-  /* ---------- запись диапазона: «99-22, AQs-A2s, KTo+, AhKh» ---------- */
+  /* ---------- запись диапазона: «99-22, AQs-A2s, KTo+, AhKh»; вес после двоеточия — «A5s:50» (или 0.5); w = { рука: 1..99 }, полного веса в w нет ---------- */
   function parse(text) {
-    const set = new Set(), solo = [], bad = [];
-    for (const raw of String(text || '').split(/[\s,;]+/).filter(Boolean)) {
-      const t = raw.replace(/10/g, 'T'); let m;
-      if ((m = /^([2-9tjqka])([shdc])([2-9tjqka])([shdc])$/i.exec(t))) { const a = card(m[1].toUpperCase() + m[2].toLowerCase()), b = card(m[3].toUpperCase() + m[4].toLowerCase()); if (a !== b) { solo.push([Math.max(a, b), Math.min(a, b)]); continue; } }
+    const set = new Set(), solo = [], bad = [], w = {};
+    for (const raw of String(text || '').replace(/\s*:\s*/g, ':').split(/[\s,;]+/).filter(Boolean)) {
+      const [head, tail] = raw.split(':'); let m, v = 100;
+      if (tail !== undefined) { v = /^\d+(\.\d+)?%?$/.test(tail) ? parseFloat(tail) : NaN; if (v <= 1) v *= 100; v = Math.round(v); if (!(v >= 1 && v <= 100)) { bad.push(raw); continue; } }
+      const put = h => { if (v < 100) w[h] = v; else delete w[h]; };
+      const t = head.replace(/10/g, 'T');
+      if ((m = /^([2-9tjqka])([shdc])([2-9tjqka])([shdc])$/i.exec(t))) { const a = card(m[1].toUpperCase() + m[2].toLowerCase()), b = card(m[3].toUpperCase() + m[4].toLowerCase()); if (a !== b) { solo.push([Math.max(a, b), Math.min(a, b)]); put(cellOf(solo.at(-1))); continue; } }
       if ((m = /^([2-9tjqka])([2-9tjqka])([so]?)(\+|-([2-9tjqka])([2-9tjqka])([so]?))?$/i.exec(t))) {
         let x = RK.indexOf(m[1].toUpperCase()), y = RK.indexOf(m[2].toUpperCase()); if (x < y) [x, y] = [y, x];
-        const kinds = x === y ? [''] : m[3] ? [m[3].toLowerCase()] : ['s', 'o'], add = (p, q) => kinds.forEach(k => set.add(cell(p, q, k)));
+        const kinds = x === y ? [''] : m[3] ? [m[3].toLowerCase()] : ['s', 'o'], add = (p, q) => kinds.forEach(k => { const h = cell(p, q, k); set.add(h); put(h); });
         if (!m[4]) { add(x, y); continue; }
         if (m[4] === '+') { if (x === y) for (let i = x; i < 13; i++) add(i, i); else for (let i = y; i < x; i++) add(x, i); continue; }
         let u = RK.indexOf(m[5].toUpperCase()), v = RK.indexOf(m[6].toUpperCase()); if (u < v) [u, v] = [v, u];
@@ -29,13 +32,16 @@
       }
       bad.push(raw);
     }
-    return { set, solo: solo.filter(c => !set.has(cellOf(c))), bad };
+    return { set, solo: solo.filter(c => !set.has(cellOf(c))), bad, w };
   }
-  function format(set, solo = []) {
+  function format(set, solo = [], w = {}) {
+    /* у каждого веса — своя запись */
+    const vs = [...new Set([...set, ...solo.map(cellOf)].map(h => w[h] || 100))].sort((a, b) => b - a);
+    if (vs.length > 1 || (vs[0] && vs[0] < 100)) return vs.map(v => { const t = format(new Set([...set].filter(h => (w[h] || 100) === v)), solo.filter(c => (w[cellOf(c)] || 100) === v)); return v === 100 ? t : t.split(', ').map(x => x + ':' + v).join(', '); }).join(', ');
     const out = [], runs = (list, w) => { let i = 0; while (i < list.length) { if (!set.has(list[i])) { i++; continue; } let j = i; while (j + 1 < list.length && set.has(list[j + 1])) j++; out.push(w(list[i], list[j], i === 0, i === j)); i = j + 1; } };
-    const w = (a, b, top, one) => one ? a : top ? b + '+' : a + '-' + b;
-    runs([...RK].reverse().map(r => r + r), w);
-    for (const k of ['s', 'o']) for (let x = 12; x > 0; x--) runs(Array.from({ length: x }, (_, i) => cell(x, x - 1 - i, k)), w);
+    const wr = (a, b, top, one) => one ? a : top ? b + '+' : a + '-' + b;
+    runs([...RK].reverse().map(r => r + r), wr);
+    for (const k of ['s', 'o']) for (let x = 12; x > 0; x--) runs(Array.from({ length: x }, (_, i) => cell(x, x - 1 - i, k)), wr);
     return [...out, ...solo.map(c => name(c[0]) + name(c[1]))].join(', ');
   }
   function combos({ set, solo = [] }, dead = []) {
@@ -105,31 +111,66 @@
   }
   const has = (d, k) => d.made === k || d[k] === true;
 
-  /* ---------- шансы руки против комбинаций: { eq, win, tie, n }; на флопе и дальше — полный перебор, до флопа — выборка ---------- */
-  function equity(hero, list, board, samples = 300000) {
+  /* ---------- шансы руки против одного или двух соперников: { eq, win, tie, n } ----------
+     foes = [{ list: [комбинации], w: комбинация → вес 0..1 }]; пара рук двух соперников берётся с весом w1·w2, общие карты исключены.
+     Доля банка: один лучший — всё, ничья вдвоём — половина, втроём — треть. На флопе и дальше — полный перебор, до флопа — выборка. */
+  function equity(hero, foes, board, samples = 300000) {
     const dead = new Uint8Array(52); for (const c of [...hero, ...board]) dead[c] = 1;
-    const L = list.filter(c => !dead[c[0]] && !dead[c[1]]); if (!L.length) return null;
+    const F = foes.map(({ list, w }) => { const L = list.filter(c => !dead[c[0]] && !dead[c[1]] && (!w || w(c) > 0)); return { L, W: Float64Array.from(L, c => w ? w(c) : 1), S: new Int8Array(L.length) }; });
+    if (F.some(f => !f.L.length)) return null;
     const deck = []; for (let c = 0; c < 52; c++) if (!dead[c]) deck.push(c);
     const A = new Uint8Array(7), V = new Uint8Array(7), need = 5 - board.length; A[0] = hero[0]; A[1] = hero[1]; board.forEach((c, i) => { A[2 + i] = V[2 + i] = c; });
-    let w = 0, t = 0, n = 0;
-    const vs = (x, y) => { const a = score(A, 7); for (const [p, q] of L) { if (p === x || q === x || p === y || q === y) continue; V[0] = p; V[1] = q; const b = score(V, 7); if (a > b) w++; else if (a === b) t++; n++; } };
+    let n = 0, win = 0, tie = 0, share = 0;
+    /* суммы весов слабее нас / вровень с нами: всего и по каждой карте; пары без общих карт — включением-исключением */
+    const T = F.map(() => [0, 0, 0]), K = F.map(() => [new Float64Array(52), new Float64Array(52), new Float64Array(52)]), same = new Map();
+    if (F.length === 2) F[1].L.forEach((c, i) => same.set(c[0] * 52 + c[1], i));
+    const pairs = (x, y) => { let s = T[0][x] * T[1][y]; const a = K[0][x], b = K[1][y]; for (let c = 0; c < 52; c++) s -= a[c] * b[c]; const f = F[0], g = F[1]; for (let i = 0; i < f.L.length; i++) if (f.S[i] === x) { const j = same.get(f.L[i][0] * 52 + f.L[i][1]); if (j !== undefined && g.S[j] === y) s += f.W[i] * g.W[j]; } return s; };
+    const vs = (x, y) => {
+      const a = score(A, 7);
+      F.forEach((f, k) => {
+        T[k].fill(0); for (const z of K[k]) z.fill(0);
+        for (let i = 0; i < f.L.length; i++) { const p = f.L[i][0], q = f.L[i][1]; if (p === x || q === x || p === y || q === y) { f.S[i] = -1; continue; } V[0] = p; V[1] = q; const b = score(V, 7), s = f.S[i] = b < a ? 0 : b === a ? 1 : 2, w = f.W[i]; T[k][s] += w; K[k][s][p] += w; K[k][s][q] += w; }
+      });
+      if (F.length === 1) { const [l, e, g] = T[0]; n += l + e + g; win += l; tie += e; share += l + e / 2; return; }
+      const ll = pairs(0, 0), le = pairs(0, 1) + pairs(1, 0), ee = pairs(1, 1), lose = pairs(0, 2) + pairs(1, 2) + pairs(2, 0) + pairs(2, 1) + pairs(2, 2);
+      n += ll + le + ee + lose; win += ll; tie += le + ee; share += ll + le / 2 + ee / 3;
+    };
     if (need === 0) vs(-1, -1);
     else if (need === 1) for (const x of deck) { A[6] = V[6] = x; vs(x, -1); }
     else if (need === 2) for (let i = 1; i < deck.length; i++) for (let j = 0; j < i; j++) { A[5] = V[5] = deck[i]; A[6] = V[6] = deck[j]; vs(deck[i], deck[j]); }
     else {
-      let s = 123456789; const rnd = k => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % k; };
-      const D = Uint8Array.from(deck);
+      let s = 123456789; const rnd = k => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % k; }, rf = () => rnd(1 << 30) / (1 << 30);
+      const cum = F.map(f => { let a = 0; return f.W.map(w => (a += w)); }), D = Uint8Array.from(deck);
+      const pick = k => { const c = cum[k], v = rf() * c[c.length - 1]; let lo = 0, hi = c.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (c[m] > v) hi = m; else lo = m + 1; } return F[k].L[lo]; };
       for (let k = 0; k < samples; k++) {
-        const [p, q] = L[rnd(L.length)]; V[0] = p; V[1] = q; let i = 0;
-        for (let g = 0; i < need; g++) { const j = g + rnd(D.length - g), c = D[j]; D[j] = D[g]; D[g] = c; if (c === p || c === q) continue; A[2 + board.length + i] = V[2 + board.length + i] = c; i++; }
-        const a = score(A, 7), b = score(V, 7); if (a > b) w++; else if (a === b) t++; n++;
+        const [p, q] = pick(0), [u, t] = F[1] ? pick(1) : [-1, -1]; if (p === u || p === t || q === u || q === t) continue;
+        for (let i = 0, g = 0; i < need; g++) { const j = g + rnd(D.length - g), c = D[j]; D[j] = D[g]; D[g] = c; if (c === p || c === q || c === u || c === t) continue; A[2 + board.length + i] = V[2 + board.length + i] = c; i++; }
+        const a = score(A, 7); V[0] = p; V[1] = q; let b = score(V, 7), eqs = b === a ? 1 : 0, lost = b > a; if (F[1] && !lost) { V[0] = u; V[1] = t; b = score(V, 7); lost = b > a; if (b === a) eqs++; }
+        n++; if (lost) continue; if (eqs) tie++; else win++; share += 1 / (eqs + 1);
       }
     }
-    return n ? { eq: (w + t / 2) / n, win: w / n, tie: t / n, n } : null;
+    return n > 1e-9 ? { eq: share / n, win: win / n, tie: tie / n, n } : null;
   }
+  /* ---------- надбавка за баунти, в фишках: то же правило, что в умном реплеере (engine_v8.js bountyBB) ----------
+     Прямой баунти в фишках = прямые деньги × S / (P + B − (1 − r)·0,59·B). Здесь то же через k — сколько стартового стека стоит прямой стартовый баунти
+     (бай-ин пополам, P = B → 1/4; доля баунти в бай-ине = 2k). m — баунти соперника / стартовый, r — доля оставшихся, hu — остались двое: весь баунти соперника и свой. */
+  function bounty({ k, S, m = 1, r = 1, hu = false, own = 1 }) { const part = Math.min(1, 2 * k); return k * S * (hu ? 2 * (m + own) : m) / (1 - (1 - r) * .59 * part); }
+  /* ---------- пуш префлоп: прибавка к фолду ---------- */
+  /* все сбросили — банк наш; кто-то заколлировал — шансы против его рук. fold — как часто сбрасывает; E = [против первого, против второго, против обоих] */
+  function pushEV({ pot, bets, stacks, h, ids, fold, E, bn }) {
+    const tot = i => bets[i] + stacks[i], eff = ids.map(i => Math.min(tot(h), tot(i))), dead = (skip, e) => pot + bets.reduce((a, b, j) => a + (j === h || skip.includes(j) ? 0 : Math.min(b, e)), 0);
+    const take = dead([], tot(h)) + bets[h];          // своя ставка тоже возвращается: при фолде она потеряна
+    const one = k => E[k].eq * (dead([ids[k]], eff[k]) + 2 * eff[k] + bn[k]) - (eff[k] - bets[h]);
+    if (ids.length === 1) return fold[0] * take + (1 - fold[0]) * one(0);
+    /* колл двоих при разных стеках: общий банк на троих и побочный с тем, у кого фишек больше */
+    const lo = Math.min(...eff), hi = Math.max(...eff), big = eff[0] >= eff[1] ? 0 : 1, both = E[2] ? E[2].eq * (dead(ids, lo) + 3 * lo + bn[0] + bn[1]) + E[big].eq * 2 * (hi - lo) - (hi - bets[h]) : 0;
+    return fold[0] * fold[1] * take + (1 - fold[0]) * fold[1] * one(0) + fold[0] * (1 - fold[1]) * one(1) + (1 - fold[0]) * (1 - fold[1]) * both;
+  }
+  /* готовая рука — пара или лучше своими картами; остальное (дро, туз-хай, пусто) — неготовая */
+  const ready = d => d.made !== 'ace' && d.made !== 'air';
   /* руки от сильной к слабой — по шансам против случайной руки (посчитано этим же движком) */
   const ORDER = 'AA KK QQ JJ TT 99 88 AKs 77 AQs AJs AKo ATs AQo AJo 66 KQs A9s ATo KJs A8s KTs KQo A7s KJo A9o 55 QJs A6s A5s A8o KTo K9s QTs A7o A4s K8s QJo A3s K9o A5o Q9s JTs A2s A6o K7s QTo 44 A4o K6s K8o A3o Q8s K5s J9s Q9o JTo K7o A2o K4s K3s K6o Q7s J8s T9s Q6s 33 Q8o K5o J9o K2s Q5s J7s K4o T8s Q7o Q4s K3o J8o T9o Q6o Q3s 98s J6s 22 K2o T7s Q2s Q5o J5s J7o T8o 97s T6s Q4o J4s Q3o J3s 98o T7o J6o 87s J2s Q2o T5s 96s J5o T4s 97o 86s T6o J4o T3s 95s 76s J3o 87o T2s J2o 96o 85s T5o 94s 75s T4o 93s 65s 86o 84s 95o 92s T3o 76o 74s T2o 54s 85o 64s 83s 94o 75o 82s 65o 73s 93o 53s 63s 84o 92o 74o 72s 43s 54o 52s 64o 62s 83o 42s 82o 73o 53o 63o 32s 43o 72o 52o 62o 42o 32o'.split(' ');
   function top(pct) { const set = new Set(); let n = 0; for (const h of ORDER) { if (n + COMBOS[h].length / 2 > pct * 13.26) break; set.add(h); n += COMBOS[h].length; } return set; }
-  root.Range = { ORDER, top, RK, card, name, grid, cellOf, COMBOS, parse, format, combos, score, hit, has, equity, MADE, DRAW };
+  root.Range = { ORDER, top, RK, card, name, grid, cellOf, COMBOS, parse, format, combos, score, hit, has, ready, bounty, pushEV, equity, MADE, DRAW };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Range;
 })(typeof window !== 'undefined' ? window : globalThis);
