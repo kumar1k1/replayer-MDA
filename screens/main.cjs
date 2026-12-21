@@ -173,6 +173,7 @@ ipcMain.handle('setSeen', (_, id, ts) => store.setSeen(id, settings.me.id, ts));
 ipcMain.handle('setRanges', (_, id, r, b) => store.setRanges(id, settings.me.id, r, b));
 ipcMain.handle('setNote', (_, id, t) => store.setNote(id, settings.me.id, t));
 ipcMain.handle('addMedia', (_, kind, id, o) => store.addMedia(kind === 'voice' ? 'voice' : 'att', id, { ...o, author: settings.me.id }));
+ipcMain.handle('setAttCap', (_, id, mid, cap) => store.setAttCap(id, mid, settings.me.id, cap));
 ipcMain.handle('delMedia', (_, kind, id, mid) => store.delMedia(kind === 'voice' ? 'voice' : 'att', id, mid, settings.me.id));
 ipcMain.handle('delHand', (_, id) => store.delHand(id, settings.me.id));
 ipcMain.handle('importFolder', async () => {

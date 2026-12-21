@@ -25,6 +25,8 @@ let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log((v ? 'да   '
   on('C', C, 'Петя'); await sC.run(); store.setNote(h1, C, 'текст Пети'); g.st.race = 2;
   await Promise.all([sB.run(), sC.run()]); ok('одновременная запись — ничего не потеряно', last.B.state === 'ok' && last.C.state === 'ok' && g.files().filter(f => f.startsWith(`hands/${h1}/notes/`)).length === 2, [last.B, last.C]);
   await sA.run(); store.setRoot(dir('A')); let h = store.loadAll().hands.find(x => x.id === h1); ok('А видит оба комментария и скрин', h.notes.length === 2 && h.att.length === 1 && h.notes.some(n => n.text === 'текст Саши: ёж «кавычки»'), h.notes);
+  store.setRoot(dir('B')); { const m = store.loadAll().hands.find(x => x.id === h1).att[0]; store.setAttCap(h1, m.id, B, 'подпись Саши к скрину'); } await sB.run(); await sA.run(); store.setRoot(dir('A'));
+  ok('подпись к скрину дошла до А', store.loadAll().hands.find(x => x.id === h1).att[0].cap === 'подпись Саши к скрину');
   store.delHand(h1, A); await sA.run(); await sB.run(); store.setRoot(dir('B')); ok('удалённая раздача пропала у Б', !store.loadAll().hands.some(x => x.id === h1));
   await sB.run(); await sA.run(); const n0 = g.commits.size, c0 = g.st.calls, m0 = g.st.n304; await sA.run(); ok('без правок — ни одной записи, ответы «не изменилось»', g.commits.size === n0 && g.st.calls - c0 <= 2 && g.st.n304 - m0 === g.st.calls - c0, [g.commits.size - n0, g.st.calls - c0, g.st.n304 - m0]);
   ok('видно, кто в сети', last.Ap.filter(p => p.on).length === 2, last.Ap); await sB.leave(); await sA.run(); ok('Б вышел — не в сети', last.Ap.find(p => p.id === B).on === false, last.Ap);

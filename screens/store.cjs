@@ -120,6 +120,12 @@ function delMedia(kind, id, mid, author) {   // только своё
   if (m && m.file) try { fs.unlinkSync(path.join(d, path.basename(m.file))); } catch {}
   return true;
 }
+function setAttCap(id, mid, author, cap) {   // подпись к своему скрину
+  const p = path.join(hdir(id), 'att', okId(mid) + '.json'), m = readJson(p);
+  if (!m || m.author !== author) return false;
+  const t = String(cap || '').slice(0, 500); if (t.trim()) m.cap = t; else delete m.cap;
+  writeJson(p, m); return true;
+}
 function setRanges(id, author, r, b) {      // диапазоны соперников: у каждого свои
   const p = path.join(hdir(id), 'ranges', okId(author) + '.json');
   if ((!r || !Object.keys(r).length) && !b) { try { fs.unlinkSync(p); } catch {} return true; }
@@ -168,5 +174,5 @@ function copyFrom(dir) {
   }
   return n;
 }
-module.exports = { setRanges, countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
+module.exports = { setAttCap, setRanges, countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };

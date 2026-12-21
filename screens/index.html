@@ -134,6 +134,11 @@
   #note { display:block; min-height:260px; resize:vertical; padding:12px 13px; line-height:1.6; color:var(--text); }
   #att { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; padding:4px 12px 12px; }
   #att:empty, .oa:empty { display:none; }
+  .tw { display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .tw .cap { width:100%; resize:none; overflow:hidden; font:inherit; font-size:13px; line-height:1.35; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,.04); border:1px solid var(--line2); color:var(--fg, #e5e7eb); min-height:32px; }
+  .tw .cap:focus { outline:none; border-color:var(--acc); } .tw .cap::placeholder { color:var(--mute); }
+  .tw .capt { font-size:13px; line-height:1.35; padding:2px 3px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  #lbCap { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); max-width:min(900px, 90vw); padding:9px 16px; border-radius:11px; background:rgba(10,12,16,.88); border:1px solid var(--line2); font-size:15px; line-height:1.45; white-space:pre-wrap; text-align:center; z-index:3; } #lbCap:empty { display:none; } #lb.full #lbCap { display:none; }
   .oa { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px; margin-top:10px; }
   #sideBody.fr2 #note { min-height:150px; }
   .th { position:relative; aspect-ratio:16/10; border-radius:9px; overflow:hidden; background:#050607; cursor:zoom-in;
@@ -510,6 +515,7 @@
     <span class="keys">клик — полный размер · <kbd>←</kbd><kbd>→</kbd> листать · <kbd>Esc</kbd> закрыть</span>
     <button class="btn-ghost" id="lbClose"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div id="lbWrap"><img id="lbImg" alt=""></div>
+  <div id="lbCap"></div>
   <button class="nav" id="prev"><svg class="i"><use href="#i-l"/></svg></button>
   <button class="nav" id="next"><svg class="i"><use href="#i-r"/></svg></button>
 </div>
@@ -781,7 +787,7 @@ function filter() {
   const q = $('#q').value.trim().toLowerCase();
   let shown = 0;
   for (const h of hands) {
-    const txt = [h.title, TAGS[h.tag] || '', ...h.notes.map(n => n.text), ...h.notes.map(n => nameOf(n.author))].join('\n').toLowerCase();
+    const txt = [h.title, TAGS[h.tag] || '', ...h.att.map(a => a.cap || ''), ...h.notes.map(n => n.text), ...h.notes.map(n => nameOf(n.author))].join('\n').toLowerCase();
     const ok = (!q || txt.includes(q)) && (h.id === cur || inMode(h));
     const el = document.querySelector(`.hand[data-id="` + h.id + `"]`);
     if (el) el.style.display = ok ? '' : 'none';
@@ -815,7 +821,8 @@ async function attach(files) {
   const id = cur;
   for (const f of files) await api.addMedia('att', id, { buf: await f.arrayBuffer(), ext: extOf(f) });
   await reload();
-  toast(files.length > 1 ? `Прикреплено скринов: ${files.length}` : 'Скрин прикреплён');
+  if (cur === id) { const c = [...document.querySelectorAll('#att .cap')].at(-1); if (c) { c.focus(); c.scrollIntoView({ block: 'nearest' }); } }
+  toast(files.length > 1 ? `Прикреплено скринов: ${files.length}` : 'Скрин прикреплён — можно подписать');
 }
 
 /* ---------- панель раздачи ---------- */
@@ -861,10 +868,20 @@ function setSaved(st) {
   el.innerHTML = st === 'ok' ? ico('check') + 'Сохранено' : st === 'wait' ? 'Сохраняю…' : '';
 }
 /* скрины стоят в комментарии того, кто их прикрепил */
-const thumbs = (h, mine) => h.att.map((a, i) => mine(a) ? `<div class="th" data-i="${i}" style="--c:${colorOf(a.author)}" title="Нажмите, чтобы увеличить">
+/* у каждого скрина — короткая подпись: свою пишем прямо под ним, чужую читаем */
+const thumbs = (h, mine) => h.att.map((a, i) => mine(a) ? `<div class="tw"><div class="th" data-i="${i}" style="--c:${colorOf(a.author)}" title="Нажмите, чтобы увеличить">
       <img src="${a.url}" alt="" loading="lazy">
-      ${a.author === me.id ? `<button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button>` : ''}</div>` : '').join('');
-function renderAtt(h) { $('#att').innerHTML = thumbs(h, a => a.author === me.id); }
+      ${a.author === me.id ? `<button class="x" data-id="${a.id}" title="Открепить">${ico('x')}</button>` : ''}</div>`
+      + (a.author === me.id ? `<textarea class="cap" data-id="${a.id}" rows="1" maxlength="500" placeholder="Подпись к скрину…">${esc(capOf(h, a))}</textarea>` : a.cap ? `<div class="capt">${esc(a.cap)}</div>` : '') + '</div>' : '').join('');
+const capOf = (h, a) => pend['cap' + a.id]?.val ?? a.cap ?? '';
+function renderAtt(h) {
+  const el = $('#att'), sig = h.id + '|' + h.att.filter(a => a.author === me.id).map(a => a.id).join();
+  if (el._sig === sig && el.contains(document.activeElement)) return;      /* пишут подпись — не перерисовываем под рукой */
+  el._sig = sig; el.innerHTML = thumbs(h, a => a.author === me.id); el.querySelectorAll('.cap').forEach(fitCap);
+}
+const fitCap = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+$('#att').addEventListener('input', e => { const t = e.target.closest('.cap'); if (!t || !cur) return; fitCap(t); const k = 'cap' + t.dataset.id, p = pend[k]; if (p) clearTimeout(p.t); const o = pend[k] = { id: cur, mid: t.dataset.id, val: t.value }; o.t = setTimeout(() => flush(k), 500); setSaved('wait'); });
+$('#att').addEventListener('keydown', e => { if (e.target.closest('.cap') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); } });
 function renderOthers(h) {
   const by = {};                                 // текст и скрины каждого; бывает и только скрин, без текста
   for (const n of h.notes) if (n.author !== me.id) by[n.author] = { author: n.author, text: n.text, at: n.updated };
@@ -891,6 +908,7 @@ function keepPending(h) {             // пока своё не записано
   const pt = pend.title, pn = pend.note;
   if (pt && pt.id === h.id) h.title = pt.val;
   if (pn && pn.id === h.id) setMine(h, pn.val);
+  for (const a of h.att) { const p = pend['cap' + a.id]; if (p) a.cap = p.val; }
   if (typeof rgKeep === 'function') rgKeep(h);
 }
 function setMine(h, val) {
@@ -900,23 +918,24 @@ function setMine(h, val) {
 async function flush(kind) {
   const o = pend[kind]; if (!o) return;
   clearTimeout(o.t); delete pend[kind];
+  if (kind.startsWith('cap')) { await api.setAttCap(o.id, o.mid, o.val); const a = H(o.id)?.att.find(x => x.id === o.mid); if (a) { if (o.val.trim()) a.cap = o.val; else delete a.cap; } filter(); if (!Object.keys(pend).length && cur === o.id) setSaved('ok'); return; }
   if (kind === 'note') await api.setNote(o.id, o.val); else await api.setTitle(o.id, o.val);
   const h = H(o.id);
   if (h) { if (kind === 'title') { h.title = o.val; h.titleBy = me.id; } else setMine(h, o.val); setCap(h); filter(); }
-  if (!pend.note && !pend.title && cur === o.id) setSaved('ok');
+  if (!Object.keys(pend).length && cur === o.id) setSaved('ok');
 }
-const flushAll = window.flushAll = () => Promise.all([flush('note'), flush('title'), typeof rgStore === 'function' && rgStore.now?.()]);
+const flushAll = window.flushAll = () => Promise.all([...Object.keys(pend).filter(k => k.startsWith('cap')).map(flush), flush('note'), flush('title'), typeof rgStore === 'function' && rgStore.now?.()]);
 $('#title').oninput = () => { queue('title'); showTitle(); };
 $('#note').oninput = () => queue('note');
 $('#sideClose').onclick = () => select(null);
 $('#attBtn').onclick = () => $('#fileAtt').click();
-$('#others').onclick = e => { const h = H(cur), th = e.target.closest('.th'); if (h && th) openLb(h.att.map(a => a.url), +th.dataset.i, (h.title || 'Раздача #' + numOf(h)) + ' · прикреплённые скрины'); };
+$('#others').onclick = e => { const h = H(cur), th = e.target.closest('.th'); if (h && th) openLb(h.att.map(a => a.url), +th.dataset.i, (h.title || 'Раздача #' + numOf(h)) + ' · прикреплённые скрины', h.att.map(a => a.cap || '')); };
 $('#att').onclick = async e => {
   const h = H(cur);
   const x = e.target.closest('.x');
   if (x) { if (!confirm('Открепить этот скрин?')) return; await api.delMedia('att', cur, x.dataset.id); await reload(); return; }
   const th = e.target.closest('.th');
-  if (th) openLb(h.att.map(a => a.url), +th.dataset.i, (h.title || 'Раздача #' + numOf(h)) + ' · прикреплённые скрины');
+  if (th) openLb(h.att.map(a => a.url), +th.dataset.i, (h.title || 'Раздача #' + numOf(h)) + ' · прикреплённые скрины', h.att.map(a => a.cap || ''));
 };
 async function delHand(id) {
   const h = H(id); if (!h || h.author !== me.id) return;
@@ -942,7 +961,7 @@ $('#feedIn').onclick = e => {
     return;
   }
   if (e.target.closest('.hx')) { delHand(h.id); return; }
-  if (cur === h.id && e.target.closest('.pic')) openLb([h.imgUrl, ...h.att.map(a => a.url)], 0, h.title || 'Раздача #' + numOf(h));
+  if (cur === h.id && e.target.closest('.pic')) openLb([h.imgUrl, ...h.att.map(a => a.url)], 0, h.title || 'Раздача #' + numOf(h), ['', ...h.att.map(a => a.cap || '')]);
   else select(h.id);
 };
 $('#fab').onclick = () => $('#fileNew').click();
@@ -980,12 +999,12 @@ document.addEventListener('drop', e => {
 });
 
 /* ---------- просмотр скрина ---------- */
-let lbList = null, lbI = 0;
-function openLb(list, i, title) { lbList = list; lbI = i; $('#lbTitle').textContent = title; $('#lb').hidden = false; showLb(); }
+let lbList = null, lbI = 0, lbCaps = [];
+function openLb(list, i, title, caps = []) { lbList = list; lbCaps = caps; lbI = i; $('#lbTitle').textContent = title; $('#lb').hidden = false; showLb(); }
 function showLb() {
   const n = lbList.length; lbI = (lbI + n) % n;
   $('#lb').classList.remove('full');
-  $('#lbImg').src = lbList[lbI];
+  $('#lbImg').src = lbList[lbI]; $('#lbCap').textContent = lbCaps[lbI] || '';
   $('#lbNum').textContent = n > 1 ? `${lbI + 1} / ${n}` : '';
   $('#prev').style.display = $('#next').style.display = n > 1 ? '' : 'none';
 }

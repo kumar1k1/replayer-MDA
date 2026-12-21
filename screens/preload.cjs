@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', {
   setSeen: (id, ts) => call('setSeen', id, ts),
   addMedia: (kind, id, o) => call('addMedia', kind, id, o),
   delMedia: (kind, id, mid) => call('delMedia', kind, id, mid),
+  setAttCap: (id, mid, cap) => call('setAttCap', id, mid, cap),
   delHand: id => call('delHand', id),
   importFolder: () => call('importFolder'),
   setMigrated: () => call('setMigrated'),
