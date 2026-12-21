@@ -15,7 +15,6 @@ contextBridge.exposeInMainWorld('api', {
   replaySetKey: k => call('replaySetKey', k),
   replayShare: v => call('replayShare', v),
   replayRead: (id, precise) => call('replayRead', id, precise),
-  replaySave: (id, r) => call('replaySave', id, r),
   setNote: (id, t) => call('setNote', id, t),
   setSeen: (id, ts) => call('setSeen', id, ts),
   addMedia: (kind, id, o) => call('addMedia', kind, id, o),

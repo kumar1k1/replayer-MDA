@@ -5,6 +5,7 @@ const path = require('path'), os = require('os'), fs = require('fs'), http = req
 const { HANDS } = require('./test_replay.cjs');
 const T = path.join(os.tmpdir(), 'razbor-rp'), root = path.join(T, 'root');
 fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(path.join(T, 'user'), { recursive: true });
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');   // иначе окно за экраном не перерисовывается
 app.setPath('userData', path.join(T, 'user'));
 const sf = path.join(T, 'user', 'settings.json');
 fs.writeFileSync(sf, JSON.stringify({ me: { id: 'userAAA1', name: 'Kumar1k', color: '#34d399' }, root, migrated: true }));
@@ -73,15 +74,15 @@ async function go(win) {
   ok('с комментарием места не налезают', await js(clash) === 0, await js(clash)); await shot('RPSIDE');
   await js(`$('#note').focus(); $('#note').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); 1`); ok('стрелки в комментарии реплеер не двигают', await js('RP.i') === 8);
   await js(`reload()`); ok('обновление ленты реплеер не сбивает', await js(`!$('#rp').hidden && RP.i === 8`));
-  await js(`select(null); $('#rpFull').click(); 1`); ok('на весь экран', await js(`$('#rp').offsetWidth === innerWidth`)); await js(`$('#rpFull').click(); 1`);
-  /* правка */
-  await js(`$('#rpEdit').click(); 1`);
-  await js(`(() => { const e = document.querySelector('#rpForm [data-s="1"][data-a="1"] [data-k=v]'); e.value = '5'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(300);
-  ok('правка сохранена и сверка ругается', disk(ids[0]).replay.streets[1].acts[1].v === 5 && await js(`!$('#rpWarn').hidden`)); await shot('RPE');
-  await js(`(() => { const e = document.querySelector('#rpForm [data-s="1"][data-a="1"] [data-k=v]'); e.value = '6,6'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(300);
-  ok('исправил обратно — замечаний нет', disk(ids[0]).replay.streets[1].acts[1].v === 6.6 && await js(`$('#rpWarn').hidden`));
-  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('Esc — из полного экрана в ленту', await js(`!$('#rp').hidden && !$('#rp').classList.contains('full') && !RP.edit`));
-  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('ещё Esc закрывает', await js(`$('#rp').hidden`));
+  await js(`select(null)`); await wait(400); const [W0, H0] = win.getSize();
+  win.setSize(900, 600); ok('окно уменьшили — на всё окно', await until(`$('#rp').classList.contains('full') && $('#rp').offsetWidth === innerWidth`)); await shot('RPSMALL');
+  win.setSize(W0, H0); ok('окно увеличили — снова в ленте', await until(`!$('#rp').classList.contains('full') && RP.i === 8`));
+  ok('сверху только «назад» и «Прочитать заново»', await js(`[...document.querySelectorAll('#rpTop button')].map(b => b.id).join()`) === 'rpBack,rpAgain'); await shot('RPTOP');
+  await js(`$('#rpBack').click(); 1`); ok('стрелка назад возвращает скриншот', await js(`$('#rp').hidden && getComputedStyle(document.querySelector('.hand[data-id="${ids[0]}"] .pic')).display !== 'none'`));
+  const wr = JSON.parse(JSON.stringify(HANDS[0])); wr.streets[1].acts[1].v = 5; store.setReplay(ids[0], wr, 'userAAA1'); await js(`reload()`);
+  await js(`openReplay('${ids[0]}'); 1`); ok('не сошлось — видно замечание', await js(`!$('#rpWarn').hidden`));
+  answer = [HANDS[0]]; await js(`window.confirm = () => true; $('#rpAgain').click(); 1`); ok('прочитать заново — исправилось', await until(`!$('#rp').hidden && $('#rpWarn').hidden`) && seen.at(-1).body.model === 'claude-opus-5-5', seen.at(-1).body.model);
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('Esc закрывает', await js(`$('#rp').hidden`));
   await js(`api.setTag('${ids[0]}', 'post')`); ok('тег не стирает реплеер', !!disk(ids[0]).replay);
   ok('кнопка готового реплеера зелёная', await js(`${btn(ids[0])}.classList.contains('has')`)); await wait(1200); await shot('FEED');
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();

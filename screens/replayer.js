@@ -1,11 +1,10 @@
 /* Окно реплеера: стол, ходы, кнопки, исправление прочитанного. Движок — replay.js, чтение скриншота — read.cjs (главный процесс).
    Подключается после основного скрипта окна: пользуется $, api, me, H, hands, esc, ico, toast. */
 'use strict';
-const RP = { id: null, r: null, x: null, i: 0, timer: null, edit: false, busy: new Set(), wait: new Set() };
+const RP = { id: null, r: null, x: null, i: 0, timer: null, busy: new Set(), wait: new Set() };
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const cardH = (c, cls = '') => Replay.okCard(c) ? `<span class="cd ${'hd'.includes(c[1]) ? 'red' : ''} ${cls}"><b>${c[0] === 'T' ? '10' : c[0]}</b><i>${SUIT[c[1]]}</i></span>` : `<span class="cd back ${cls}"></span>`;
 const low = t => t[0].toLowerCase() + t.slice(1);
-const cardT = c => (c[0] === 'T' ? '10' : c[0]) + SUIT[c[1]];
 
 /* ---------- кнопка на раздаче ---------- */
 function drawReplayBtn(h, el) {
@@ -69,17 +68,15 @@ $('#kShare').onchange = e => api.replayShare(e.target.checked);
 (async () => { for (const id of (await api.replayKey()).wait) { RP.wait.add(id); redrawBtn(id); } })();
 
 /* ---------- открыть / закрыть / шаги ---------- */
-/* реплеер один на всю программу: стоит в карточке раздачи вместо скриншота или раскрыт на весь экран */
+/* реплеер один на всю программу: стоит в карточке раздачи вместо скриншота или, если тесно, занимает всё окно */
 const cardOf = id => document.querySelector('.hand[data-id="' + id + '"]');
 function openReplay(id) {
   const h = H(id); if (!h?.replay) return;
   if (RP.id) closeReplay();
-  RP.id = id; RP.edit = false; RP.r = h.replay;
+  RP.id = id; RP.r = h.replay;
   $('#rpTitle').textContent = h.title || RP.r.title || 'Раздача #' + numOf(h);
-  $('#rpShot').src = h.imgUrl;
-  $('#rpEdit').style.display = $('#rpAgain').style.display = h.author === me.id ? '' : 'none';
-  $('#rpEdit').classList.remove('on');
-  $('#rp').hidden = false; $('#rp').classList.remove('shot');
+  $('#rpAgain').style.display = h.author === me.id ? '' : 'none';
+  $('#rp').hidden = false;
   const small = tight(cardOf(id));
   setFull(small);
   build(0);
@@ -92,8 +89,8 @@ new ResizeObserver(() => {
   const win = innerWidth !== rpWinW || innerHeight !== rpWinH; rpWinW = innerWidth; rpWinH = innerHeight;
   if (!RP.id) return;
   const el = cardOf(RP.id), small = tight(el), full = $('#rp').classList.contains('full');
-  $('#rpFull').hidden = full && small;
-  if (full || !small) return;
+  if (full === small) return;
+  if (full) return setFull(false);                 // места снова хватает — обратно в ленту
   if (win) setFull(true); else closeReplay();      // окно уменьшили — на всё окно; открыли комментарий — вернуть скриншот
 }).observe($('#feed'));
 function setFull(on) {
@@ -101,22 +98,18 @@ function setFull(on) {
   rp.classList.toggle('full', on);
   if (on) document.body.append(rp); else el.insertBefore(rp, el.querySelector('.cap'));
   el?.classList.toggle('playing', !on);
-  $('#rpFull').textContent = on ? 'Свернуть' : 'На весь экран';
-  $('#rpFull').hidden = on && tight(el);
 }
 function closeReplay() {
   stopPlay();
   document.querySelector('.hand.playing')?.classList.remove('playing');
   document.body.append($('#rp'));       // карточку могут удалить — реплеер должен остаться
-  $('#rp').hidden = true; $('#rp').classList.remove('full', 'edit', 'shot'); RP.id = null; RP.edit = false;
+  $('#rp').hidden = true; $('#rp').classList.remove('full'); RP.id = null;
 }
 function build(i) {
   RP.x = Replay.run(RP.r);
-  $('#rp').classList.toggle('edit', RP.edit);
   $('#rpWarn').hidden = !RP.x.issues.length;
   $('#rpWarn').innerHTML = '<b>Проверьте раздачу:</b> ' + RP.x.issues.map(esc).join('; ') + '.';
   drawSeats();
-  if (RP.edit) drawEdit();
   go(i);
 }
 function go(i) {
@@ -169,54 +162,11 @@ function drawFrame() {
   document.querySelectorAll('#rpSt button').forEach(b => { const s = +b.dataset.s; b.disabled = !RP.x.frames.some(q => q.st === s); b.classList.toggle('on', s === f.st); });
 }
 
-/* ---------- исправление ---------- */
-const ACTS = Object.entries(Replay.ACT);
-const inp = (k, v, w, ph = '') => `<input data-k="${k}" value="${esc(String(v ?? ''))}" style="width:${w}px" placeholder="${ph}">`;
-function drawEdit() {
-  const r = RP.r, opt = (list, v) => list.map(([a, t]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${t}</option>`).join('');
-  const poss = r.players.map(p => [p.pos, p.pos]);
-  $('#rpForm').innerHTML = `<h4>Игроки <span>по часовой стрелке, первый — вы</span></h4>` +
-    r.players.map((p, i) => `<div class="er" data-pl="${i}">${inp('pos', p.pos, 62)}${inp('name', p.name, 124, 'ник')}${inp('stack', p.stack, 78, 'стек')}${inp('cards', (p.cards || []).map(cardT).join(' '), 74, 'карты')}</div>`).join('') +
-    `<h4>Общее</h4><div class="er"><label>МБ</label>${inp('sb', r.sb, 58)}<label>ББ</label>${inp('bb', r.bb, 58)}<label>Все анте</label>${inp('ante', r.ante, 62)}</div>
-     <div class="er"><label>Борд</label>${inp('board', r.board.map(cardT).join(' '), 180, '6♠ 4♥ 7♠')}</div>
-     ${r.win.map((w, i) => `<div class="er" data-w="${i}"><label>Выиграл</label><select data-k="pos">${opt(poss, w.pos)}</select>${inp('v', w.v, 80)}</div>`).join('')}` +
-    [0, 1, 2, 3].map(s => `<h4>${Replay.ST[s]} <button data-add="${s}">+ ход</button></h4>` + (r.streets[s]?.acts || []).map((a, i) =>
-      `<div class="er" data-s="${s}" data-a="${i}"><select data-k="pos">${opt(poss, a.pos)}</select><select data-k="a">${opt(ACTS, a.a)}</select>${inp('v', a.v, 72)}
-       <label class="ck"><input type="checkbox" data-k="ai" ${a.ai ? 'checked' : ''}>олл-ин</label><button class="btn-ghost" data-del title="Убрать ход">${ico('x')}</button></div>`).join('')).join('') +
-    `<p class="hintline">Карты пишите латиницей: Kd 10h 6s (s ♠, h ♥, d ♦, c ♣) или значками.</p>`;
-}
-const numV = t => { const v = parseFloat(String(t).replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
-$('#rpForm').onchange = e => {
-  const k = e.target.dataset.k, row = e.target.closest('.er'); if (!k) return;
-  const r = RP.r, v = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
-  if (row.dataset.pl != null) {
-    const p = r.players[row.dataset.pl], old = p.pos;
-    p[k] = k === 'stack' ? numV(v) : k === 'cards' ? Replay.parseCards(v) : k === 'pos' ? v.toUpperCase() : v;
-    if (k === 'pos') { for (const s of r.streets) for (const a of s.acts) if (a.pos === old) a.pos = p.pos; for (const w of r.win) if (w.pos === old) w.pos = p.pos; }
-  } else if (row.dataset.w != null) r.win[row.dataset.w][k] = k === 'v' ? numV(v) || 0 : v;
-  else if (row.dataset.s != null) { const a = r.streets[row.dataset.s].acts[row.dataset.a]; a[k] = k === 'v' ? numV(v) : v; if (k === 'a' && (v === 'fold' || v === 'check')) a.v = null; }
-  else if (k === 'board') r.board = Replay.parseCards(v); else r[k] = numV(v) || 0;
-  saveEdit();
-};
-$('#rpForm').onclick = e => {
-  const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]');
-  if (add) { const s = RP.r.streets[add.dataset.add]; s.acts.push({ pos: s.acts.at(-1)?.pos || RP.r.players[0].pos, a: 'fold', v: null, ai: false }); saveEdit(); }
-  if (del) { const w = del.closest('.er').dataset; RP.r.streets[w.s].acts.splice(w.a, 1); saveEdit(); }
-};
-$('#rpForm').onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); };
-async function saveEdit() {
-  const y = $('#rpForm').scrollTop; build(RP.i); $('#rpForm').scrollTop = y;
-  if (!await api.replaySave(RP.id, RP.r)) toast('Не удалось сохранить исправление');
-}
-
 /* ---------- кнопки ---------- */
-$('#rpClose').onclick = closeReplay;
-$('#rpFull').onclick = () => { const on = !$('#rp').classList.contains('full'); if (!on && RP.edit) $('#rpEdit').click(); setFull(on); };
-$('#rpEdit').onclick = () => { RP.edit = !RP.edit; stopPlay(); if (RP.edit) setFull(true); build(RP.i); $('#rpEdit').classList.toggle('on', RP.edit); };
-$('#rpShotBtn').onclick = () => { if ($('#rp').classList.contains('full')) $('#rp').classList.toggle('shot'); else closeReplay(); };
+$('#rpBack').onclick = closeReplay;
 $('#rpAgain').onclick = async () => {
   const k = await api.replayKey(), precise = k.has && RP.x.issues.length > 0;
-  if (!confirm('Прочитать скриншот заново? Ваши исправления в этой раздаче пропадут.' + (precise ? '\n\nРаз в прошлый раз не всё сошлось, прочитает самая точная модель — это около 5 центов.' : ''))) return;
+  if (!confirm('Прочитать скриншот заново?' + (precise ? '\n\nРаз в прошлый раз не всё сошлось, прочитает самая точная модель — это около 5 центов.' : ''))) return;
   const id = RP.id; closeReplay();
   if (!k.can && !await askKey()) return;
   readShot(id, precise);
@@ -233,7 +183,7 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if (k !== 'Escape' && e.target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
   e.stopImmediatePropagation();
-  if (k === 'Escape') { if ($('#rp').classList.contains('full') && !$('#rpFull').hidden) $('#rpFull').click(); else closeReplay(); }
+  if (k === 'Escape') closeReplay();
   else if (k === 'ArrowRight' || k === 'ArrowDown') $('#rpNext').onclick();
   else if (k === 'ArrowLeft' || k === 'ArrowUp') $('#rpPrev').onclick();
   else if (k === ' ') togglePlay();
