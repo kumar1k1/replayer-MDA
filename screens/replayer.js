@@ -1,7 +1,7 @@
 /* Окно реплеера: стол, ходы, кнопки, исправление прочитанного. Движок — replay.js, чтение скриншота — read.cjs (главный процесс).
    Подключается после основного скрипта окна: пользуется $, api, me, H, hands, esc, ico, toast. */
 'use strict';
-const RP = { id: null, r: null, x: null, i: 0, timer: null, busy: new Set(), wait: new Set() };
+const RP = { id: null, r: null, x: null, i: 0, timer: null, view: localStorage.getItem('rpView'), busy: new Set(), wait: new Set() };
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const cardH = (c, cls = '') => Replay.okCard(c) ? `<span class="cd ${'hd'.includes(c[1]) ? 'red' : ''} ${cls}"><b>${c[0] === 'T' ? '10' : c[0]}</b><i>${SUIT[c[1]]}</i></span>` : `<span class="cd back ${cls}"></span>`;
 const low = t => t[0].toLowerCase() + t.slice(1);
@@ -106,7 +106,9 @@ function closeReplay() {
   $('#rp').hidden = true; $('#rp').classList.remove('full'); RP.id = null;
 }
 function build(i) {
-  RP.x = Replay.run(RP.r);
+  RP.x = Replay.run(RP.r, RP.view);
+  $('#rpSeats').classList.toggle('conv', !!RP.x.size);
+  $('#rpSeats').title = !RP.x.size ? '' : RP.x.view === 'bb' ? 'Нажмите на игрока — показать в фишках' : 'Нажмите на игрока — показать в блайндах';
   $('#rpWarn').hidden = !RP.x.issues.length;
   $('#rpWarn').innerHTML = '<b>Проверьте раздачу:</b> ' + RP.x.issues.map(esc).join('; ') + '.';
   drawSeats();
@@ -126,11 +128,18 @@ function togglePlay() {
   RP.timer = setInterval(() => go(RP.i + 1), 1100);
 }
 
+/* клик по боксу игрока: фишки ↔ блайнды на всём столе; размер блайнда не написан — клик ничего не делает */
+$('#rpSeats').onclick = e => {
+  if (!RP.x?.size || !e.target.closest('.seat')) return;
+  RP.view = RP.x.view === 'bb' ? 'chips' : 'bb'; localStorage.setItem('rpView', RP.view);
+  build(RP.i);
+};
+
 /* ---------- стол ---------- */
 function drawSeats() {
-  const P = RP.r.players, n = P.length;
+  const P = RP.r.players, n = P.length, me0 = Math.max(0, P.findIndex(p => p.hero));   // герой всегда внизу, с кого бы ни начиналась запись
   $('#rpSeats').innerHTML = P.map((p, i) => {
-    const a = Math.PI / 2 + i * 2 * Math.PI / n, cx = Math.cos(a), cy = Math.sin(a);
+    const a = Math.PI / 2 + (i - me0) * 2 * Math.PI / n, cx = Math.cos(a), cy = Math.sin(a);
     const at = (kx, ky) => `left:${(50 + cx * kx).toFixed(2)}%;top:${(50 + cy * ky).toFixed(2)}%`;
     return `<div class="seat ${p.hero ? 'hero' : ''}" data-p="${i}" style="${at(41, 38)}"><div class="cards"></div>
         <div class="plate"><div class="nm">${esc(p.name || p.pos)}</div><div class="st"></div></div><span class="ps">${esc(p.pos)}</span></div>

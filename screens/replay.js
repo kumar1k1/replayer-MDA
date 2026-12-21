@@ -1,7 +1,7 @@
 'use strict';
 /* Движок реплеера: из прочитанного скриншота — шаги раздачи, банк, стеки и сверка.
    Работает и в окне (window.Replay), и в node (tests).
-   r = { title, unit: 'bb' | 'chips', sb, bb, ante (все анте вместе),
+   r = { title, unit: 'bb' | 'chips', sb, bb, ante (все анте вместе), bbChips (суммы в BB: сколько фишек в блайнде, если это написано на скриншоте),
          players: [{ name, pos, stack, cards: ['Kd','Kh'], hero }]  — по часовой стрелке, первый — герой,
          streets: [{ pot, acts: [{ pos, a: 'fold|check|call|bet|raise', v, ai }] }] × 4 (префлоп … ривер),
          board: ['6s', …] (до 5), win: [{ pos, v }] }
@@ -27,9 +27,14 @@
     return out;
   }
 
-  function run(r) {
+  /* сколько фишек в одном большом блайнде; 0 — на скриншоте не написано, переводить нельзя */
+  const bbSize = r => { const v = num(r.unit === 'bb' ? r.bbChips : r.bb); return v > 1 ? v : 0; };
+
+  /* view — в чём показывать суммы: 'bb' | 'chips'; считаем всегда в том, что на скриншоте */
+  function run(r, view) {
     const P = r.players || [], n = P.length, unit = r.unit === 'bb' ? 'bb' : 'chips', issues = [];
-    const F = v => fmt(v, unit), at = pos => P.findIndex(p => p.pos === pos);
+    const size = bbSize(r), shown_ = size && view ? view : unit;
+    const F = v => fmt(shown_ === unit ? v : unit === 'bb' ? v * size : v / size, shown_), at = pos => P.findIndex(p => p.pos === pos);
     if (n < 2) return { frames: [], issues: ['Не удалось прочитать игроков'], fatal: true };
     const seen = new Set();
     for (const p of P) { if (!p.pos || seen.has(p.pos)) issues.push('Позиция «' + (p.pos || '?') + '» повторяется или не прочитана'); seen.add(p.pos); }
@@ -131,7 +136,7 @@
     });
     const frames = steps.map(x => ({ ...x, stack: start.map((v, i) => Math.max(0, v - x.put[i] + (x.k === 'end' ? (x.win.find(w => w.p === i)?.v || 0) : 0))),
       total: x.pot + x.bet.reduce((a, b) => a + b, 0) }));
-    return { frames, issues: [...new Set(issues)], start, dead, unit, F };
+    return { frames, issues: [...new Set(issues)], start, dead, unit, size, view: shown_, F };
   }
   root.Replay = { run, fmt, parseCards, okCard, ST, ACT, NB };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Replay;

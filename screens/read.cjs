@@ -14,7 +14,7 @@ const arr = items => ({ type: 'array', items });
 const pos = { type: 'string', enum: POS };
 const SCHEMA = obj({
   readable: { type: 'boolean' }, title: { type: 'string' }, unit: { type: 'string', enum: ['bb', 'chips'] },
-  sb: { type: 'number' }, bb: { type: 'number' }, ante: { type: 'number' },
+  sb: { type: 'number' }, bb: { type: 'number' }, ante: { type: 'number' }, bbChips: nul('number'),
   players: arr(obj({ name: { type: 'string' }, pos, stack: nul('number'), cards: arr({ type: 'string' }), hero: { type: 'boolean' } })),
   streets: arr(obj({ pot: nul('number'), acts: arr(obj({ pos, a: { type: 'string', enum: ['fold', 'check', 'call', 'bet', 'raise'] }, v: nul('number'), ai: { type: 'boolean' } })) })),
   board: arr({ type: 'string' }),
@@ -26,6 +26,7 @@ const PROMPT = `You transcribe a poker hand-history screenshot into JSON. The to
 - title: the tournament name from the header, without the tournament number.
 - unit: "bb" if the amounts are written in BB, otherwise "chips". Copy every amount as printed; "12,753" is 12753 and "0.5 BB" is 0.5.
 - ante: the number printed for all antes together ("Все анте 480" is 480); do not divide it by the number of players.
+- bbChips: only when unit is "bb": the size of the big blind in chips, if the screenshot prints it (for example a level "250/500" gives 500). Otherwise null. Never guess it, and never take it from the buy-in, the tournament name or the tournament number.
 - players: everyone at the table, clockwise as seen on the screen, starting with the hero, who sits at the bottom centre. Skip empty seats. stack is the number under the name on the table. Labels above an avatar with a currency sign are bounties, and the number in a badge beside it is a statistic; ignore both.
 - pos: the position badge in the action columns (UTG, UTG1, MP, MP1, CO, BTN, SB, BB). The hero's own actions are yellow bubbles on the right side of a column, without a name or badge; work out the hero's position from the seat order and the dealer button "D".
 - cards: rank then suit letter, for example "Kd", "Th", "6s"; ten is "T". Give cards only where they are face up; otherwise an empty array. Read each suit from its symbol, not only from its colour.

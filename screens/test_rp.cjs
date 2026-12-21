@@ -83,6 +83,18 @@ async function go(win) {
   await js(`openReplay('${ids[0]}'); 1`); ok('не сошлось — видно замечание', await js(`!$('#rpWarn').hidden`));
   answer = [HANDS[0]]; await js(`window.confirm = () => true; $('#rpAgain').click(); 1`); ok('прочитать заново — исправилось', await until(`!$('#rp').hidden && $('#rpWarn').hidden`) && seen.at(-1).body.model === 'claude-opus-5-5', seen.at(-1).body.model);
   await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('Esc закрывает', await js(`$('#rp').hidden`));
+  /* фишки ↔ блайнды */
+  const box = p => `document.querySelector('#rpSeats [data-p="${p}"] .plate')`, st = p => js(`${box(p)}.querySelector('.st').textContent`);
+  await js(`openReplay('${ids[1]}'); go(3); 1`); const c0 = await st(0), c3 = await st(3), pot0 = await js(`$('#rpPot').textContent`);
+  await js(`${box(0)}.click(); 1`); ok('клик по своему боксу — в блайндах, шаг тот же', / BB$/.test(await st(0)) && / BB$/.test(await st(3)) && /BB$/.test(await js(`$('#rpPot').textContent`)) && await js('RP.i') === 3, [c0, await st(0)]);
+  const n = t => +t.replace(/[^\d,]/g, '').replace(',', '.'); ok('пересчёт верный', Math.abs(n(c0) / 500 - n(await st(0))) < .051 && Math.abs(n(c3) / 500 - n(await st(3))) < .051, [c0, await st(0), c3, await st(3)]);
+  await js(`RP.timer || togglePlay(); ${box(2)}.click(); 1`); ok('проигрывание от клика не останавливается', await js('!!RP.timer')); await js('stopPlay(); go(3)');
+  ok('клик по боксу соперника — обратно в фишки', await st(0) === c0 && await js(`$('#rpPot').textContent`) === pot0, await st(0));
+  await js(`${box(1)}.click(); 1`); await shot('RPBB'); ok('в подписи хода тоже блайнды', await js(`(() => { for (let k = 0; k < RP.x.frames.length; k++) { go(k); const t = [...document.querySelectorAll('.say')].map(e => e.textContent).join(); if (/\\d/.test(t) && !/BB/.test(t)) return false; } return true; })()`));
+  await js(`openReplay('${ids[0]}'); 1`); const b0 = await st(0); await js(`${box(0)}.click(); 1`); ok('размер блайнда не написан — клик не работает', await st(0) === b0 && await js(`!$('#rpSeats').classList.contains('conv')`), [b0, await st(0)]);
+  await js(`RP.r.bbChips = 200; build(0); 1`); await js(`${box(0)}.click(); 1`); ok('BB с известным блайндом — в фишки', !/BB/.test(await st(0)) && Math.abs(n(await st(0)) - n(b0) * 200) <= 20, [b0, await st(0)]);
+  await js(`(() => { const p = RP.r.players; p.push(p.shift()); build(0); })()`); ok('герой внизу, даже если записан не первым', await js(`(() => { const h = document.querySelector('.seat.hero').getBoundingClientRect(); return [...document.querySelectorAll('.seat')].every(e => e.getBoundingClientRect().top <= h.top + 1); })()`));
+  await js(`closeReplay(); 1`);
   await js(`api.setTag('${ids[0]}', 'post')`); ok('тег не стирает реплеер', !!disk(ids[0]).replay);
   ok('кнопка готового реплеера зелёная', await js(`${btn(ids[0])}.classList.contains('has')`)); await wait(1200); await shot('FEED');
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();
