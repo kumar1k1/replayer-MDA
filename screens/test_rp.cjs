@@ -150,6 +150,14 @@ async function go(win) {
   await js(`rgSave({ t: 'AA, 22', f: {} }); RP.rg.hl = 'air'; rgDraw(); 1`); ok('подсветка пустого снимается', await js('RP.rg.hl') === null);
   await js(put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
   ok('панель без прокрутки', await js("[$('#rgL'), $('#rgR')].every(b => b.scrollHeight <= b.clientHeight + 1 && !b.classList.contains('scroll')) && $('#rg').scrollHeight <= $('#rg').clientHeight + 1 && [$('#rgGrid'), $('#rgL'), $('#rgR')].every(b => b.scrollWidth <= b.clientWidth + 1)"));
+  /* закрашивание настоящей мышью: рывком вниз по столбцу, потом стираем обратно */
+  await js(`rgSave({ t: '', w: {}, f: {} }); 1`); await wait(200);
+  const at = async h => js(`(() => { const r = document.querySelector('#rgGrid [data-h="${h}"]').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
+  const drag = async (a, b) => { const p = await at(a), q = await at(b), ev = (type, o) => win.webContents.sendInputEvent({ type, button: 'left', ...o }); ev('mouseMove', p); ev('mouseDown', { ...p, clickCount: 1 }); await wait(40); ev('mouseMove', { ...q, modifiers: ['leftButtonDown'] }); await wait(80); ev('mouseUp', { ...q, clickCount: 1 }); await wait(80); return js('rgCur().t'); };
+  const d1 = await drag('A9s', '98s'), n1 = await js("document.querySelectorAll('#rgGrid .on').length"); ok('закрашивание: весь столбец одним движением', n1 === await js("(() => { const g = Range.grid, a = g.indexOf('A9s'), b = g.indexOf('98s'); return b % 13 === a % 13 ? (b - a) / 13 + 1 : -1; })()") || n1 >= 6, [d1, n1]);
+  const d2 = await drag('AA', 'A2s'); ok('закрашивание: вся строка', await js("Range.grid.slice(0, 13).every(rgHas)"), d2);
+  const d3 = await drag('AA', 'A2s'); ok('стирание: вся строка', await js("!Range.grid.slice(0, 13).some(rgHas)"), d3);
+  await js(put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
   await shot('RG2'); await js(`$('#rgMade [data-l="air"]').click(); 1`); ok('подсветка только неготовых', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`) === 'KQs,T8s,98s', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`));
   await js(`$('#rgX').click(); 1`);
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();

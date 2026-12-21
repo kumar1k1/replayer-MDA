@@ -83,8 +83,21 @@ function rgWeight(h, v) {
   rgSave({ t: Range.format(p.set, p.solo), w });
 }
 const rgHas = h => { const p = rgParse(); return p.set.has(h) || p.solo.some(c => Range.cellOf(c) === h); };
-$('#rgGrid').onpointerdown = e => { const h = e.target.dataset.h; if (!h || !rgOwn() || e.button) return; rgDrag = !rgHas(h); rgWeight(h, rgDrag ? 100 : 0); };
-$('#rgGrid').onpointerover = e => { const h = e.target.dataset.h; if (h && rgDrag !== null && e.buttons & 1 && rgHas(h) !== rgDrag) rgWeight(h, rgDrag ? 100 : 0); };
+/* зажали и ведём: закрашиваем все клетки на пути, даже если мышь прошла быстро; начали с отмеченной руки — стираем. rgDrag = { on, x, y } */
+function rgPaint(x, y) {
+  const g = $('#rgGrid').getBoundingClientRect(), d = rgDrag, step = g.width / 13 / 3, n = Math.max(1, Math.ceil(Math.hypot(x - d.x, y - d.y) / step)), hs = new Set();
+  for (let k = 0; k <= n; k++) {
+    const c = Math.floor((d.x + (x - d.x) * k / n - g.left) / g.width * 13), r = Math.floor((d.y + (y - d.y) * k / n - g.top) / g.height * 13);
+    if (c >= 0 && c < 13 && r >= 0 && r < 13) hs.add(Range.grid[r * 13 + c]);
+  }
+  d.x = x; d.y = y;
+  const p = rgParse(), w = { ...rgCur().w }, has = h => p.set.has(h) || p.solo.some(c => Range.cellOf(c) === h), todo = [...hs].filter(h => has(h) !== d.on); if (!todo.length) return;
+  for (const h of todo) { delete w[h]; if (d.on) p.set.add(h); else { p.set.delete(h); p.solo = p.solo.filter(c => Range.cellOf(c) !== h); } }
+  rgSave({ t: Range.format(p.set, p.solo), w });
+}
+$('#rgGrid').onmousedown = e => { document.activeElement?.blur?.(); e.preventDefault(); };
+$('#rgGrid').onpointerdown = e => { const h = e.target.dataset.h; if (!h || !rgOwn() || e.button) return; rgDrag = { on: !rgHas(h), x: e.clientX, y: e.clientY }; rgPaint(e.clientX, e.clientY); };
+window.addEventListener('pointermove', e => { if (!rgDrag) return; if (!RP.rg || !(e.buttons & 1)) { rgDrag = null; return; } rgPaint(e.clientX, e.clientY); });
 window.addEventListener('pointerup', () => { rgDrag = null; });
 $('#rgGrid').addEventListener('wheel', e => {
   const h = e.target.dataset.h; if (!h || !rgOwn() || !e.deltaY) return; e.preventDefault();
