@@ -42,6 +42,14 @@
   /* всё в одну строку и одной высоты; сжимается только поиск, на узком окне лишние подписи скрываются */
   header > * { flex:0 0 auto; }
   header > button { height:38px; padding:0 13px; font-size:14px; line-height:1; }
+  header #fab { height:42px; padding:0 18px 0 7px; gap:10px; border:0; border-radius:13px; font-size:14.5px; font-weight:650; color:#04140d; margin-right:4px;
+    background:linear-gradient(135deg, #4ade80, #2dd4bf 55%, #22b8e6); box-shadow:0 6px 20px rgba(45,212,191,.28), inset 0 1px 0 rgba(255,255,255,.4);
+    transition:transform .15s, box-shadow .15s, filter .15s; }
+  header #fab .pl { width:29px; height:29px; border-radius:9px; display:grid; place-items:center; background:rgba(4,20,13,.86); color:#5eead4; }
+  header #fab .pl svg { width:17px; height:17px; stroke-width:2.6; transition:transform .25s; }
+  header #fab:hover { transform:translateY(-1px); filter:brightness(1.06); box-shadow:0 9px 26px rgba(45,212,191,.42), inset 0 1px 0 rgba(255,255,255,.4); }
+  header #fab:hover .pl svg { transform:rotate(90deg); }
+  header #fab:active { transform:none; }
   .logo { display:flex; align-items:center; gap:11px; margin-right:8px; }
   .logo .mk { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:18px;
               background:linear-gradient(135deg, #34d399, #0ea5e9); color:#06120d; box-shadow:0 4px 14px rgba(52,211,153,.25); }
@@ -289,7 +297,6 @@
   .steps { padding-left:20px; display:flex; flex-direction:column; gap:6px; }
   .steps a { color:var(--acc); }
   @media (max-width:1500px) { .logo small, .cnt .w, #count { display:none; } }
-  @media (max-width:1300px) { #impBtn span { display:none; } }
   @media (max-width:1180px) { #syncTxt { display:none; } }
   @media (max-width:1020px) { .logo h1 { display:none; } }
   @media (max-width:940px) { #meName { display:none; } }
@@ -299,6 +306,85 @@
   #syncBtn.sy-err { color:#fca5a5; }
   #syncBtn.sy-off { color:var(--mute); }
   #title[readonly] { color:var(--text2); cursor:default; }
+  /* реплеер */
+  .rpb { position:absolute; top:10px; left:10px; height:34px; padding:0 13px; font-size:13px; font-weight:600; line-height:1; border-radius:10px;
+         background:rgba(10,12,15,.78); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.14); color:var(--text2); white-space:nowrap; }
+  .rpb svg { width:14px; height:14px; }
+  .rpb.has { background:var(--acc); border-color:var(--acc); color:#04140d; }
+  .rpb.has:hover { background:#4ee0a8; }
+  .rpb.busy { cursor:default; color:var(--mute); animation:pulse 1.2s infinite; }
+  #rp { height:min(660px, calc(100vh - 170px)); min-height:470px; background:var(--bg); display:flex; flex-direction:column; border-bottom:1px solid var(--line); animation:rpIn .28s ease-out; }
+  #rp.full { position:fixed; inset:0; z-index:60; height:auto; }
+  @keyframes rpIn { from { opacity:0; transform:translateY(-14px); } }
+  .hand.playing .pic { display:none; }
+  #rp:not(.full) #rpTop { height:52px; padding:0 12px; } #rp:not(.full) #rpTitle { visibility:hidden; }
+  #rp:not(.full) #rpClose { display:none; }
+  #rp[hidden], #rk[hidden], #rpWarn[hidden] { display:none; }
+  #rpTop { height:58px; display:flex; align-items:center; gap:10px; padding:0 18px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  #rpTitle { font-weight:650; font-size:16px; margin-right:auto; overflow:hidden; text-overflow:ellipsis; }
+  #rpTop button { height:36px; padding:0 13px; line-height:1; flex:0 0 auto; }
+  #rpTop button.on { color:var(--acc); border-color:var(--acc); }
+  #rpWarn { padding:9px 18px; font-size:13px; color:#fcd34d; background:rgba(251,191,36,.1); border-bottom:1px solid rgba(251,191,36,.2); }
+  #rpMain { flex:1; min-height:0; display:flex; }
+  #rpShotBox { display:none; flex:0 0 32%; overflow:auto; background:#050607; border-right:1px solid var(--line); }
+  #rpShotBox img { width:100%; display:block; }
+  #rp.shot #rpShotBox, #rp.edit #rpShotBox { display:block; }
+  #rpLeft { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #rpTable { flex:1; min-height:0; position:relative; container-type:size; }
+  #rpFelt { position:absolute; inset:15% 11%; border-radius:50%/50%; border:10px solid #232a33;
+            background:radial-gradient(ellipse at 50% 40%, #17604a, #0c3529 75%); box-shadow:0 20px 60px rgba(0,0,0,.6), inset 0 0 50px rgba(0,0,0,.45); }
+  #rpMid { position:absolute; left:50%; top:47%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #rpBoard { display:flex; gap:7px; min-height:74px; }
+  #rpPot { background:rgba(0,0,0,.45); border-radius:20px; padding:4px 15px; font-size:14px; color:var(--text2); white-space:nowrap; }
+  #rpPot b { color:var(--gold); font-size:16px; }
+  .cd { width:46px; height:64px; border-radius:7px; background:#f8fafc; color:#111827; display:inline-flex; flex-direction:column; align-items:center;
+        justify-content:center; line-height:1; box-shadow:0 3px 9px rgba(0,0,0,.4); }
+  .cd b { font-size:23px; font-weight:750; } .cd i { font-style:normal; font-size:21px; }
+  .cd.red { color:#dc2626; }
+  .cd.back { background:repeating-linear-gradient(45deg, #1d4ed8 0 5px, #1e40af 5px 10px); border:2px solid #dbeafe; }
+  #rpBoard .cd { width:52px; height:74px; }
+  #rpBoard .ghost { opacity:.35; }
+  .seat { position:absolute; transform:translate(-50%,-50%); width:136px; display:flex; flex-direction:column; align-items:center; transition:opacity .2s; }
+  .seat .cards { display:flex; gap:3px; height:44px; margin-bottom:-6px; }
+  .seat .cd { width:32px; height:44px; } .seat .cd b { font-size:16px; } .seat .cd i { font-size:15px; }
+  .seat.hero .cards { height:62px; } .seat.hero .cd { width:45px; height:62px; } .seat.hero .cd b { font-size:22px; } .seat.hero .cd i { font-size:20px; }
+  .plate { position:relative; width:100%; background:#14181e; border:2px solid #2b323c; border-radius:12px; padding:5px 8px; text-align:center; }
+  .plate .nm { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plate .st { font-size:14px; font-weight:700; color:#67e8f9; font-variant-numeric:tabular-nums; }
+  .seat.hero .nm { color:#fdba74; }
+  .seat.turn .plate { border-color:var(--gold); box-shadow:0 0 0 3px rgba(251,191,36,.22); }
+  .seat.won .plate { border-color:var(--acc); box-shadow:0 0 0 3px rgba(52,211,153,.25); }
+  .seat.out { opacity:.38; }
+  .seat .ps { font-size:10.5px; font-weight:700; color:var(--mute); }
+  .say { position:absolute; top:100%; margin-top:16px; padding:3px 10px; border-radius:8px; font-size:12.5px; font-weight:700; white-space:nowrap; background:#334155; color:#fff; z-index:2; }
+  .seat.hero .say { top:auto; bottom:20px; left:100%; margin:0 0 0 10px; }
+  .say:empty { display:none; }
+  @container (max-width:860px) { .seat { width:98px; } .plate .nm { font-size:12px; } .chip-bet { font-size:12px; } #rpBoard .cd { width:42px; height:60px; } }
+  #rp.edit #rpRange, #rp.edit #rpFirst, #rp.edit #rpLast { display:none; }
+  .say.bet, .say.raise { background:var(--gold); color:#1c1404; } .say.call { background:#2563eb; } .say.win { background:var(--acc); color:#04140d; }
+  .chip-bet { position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chp { width:15px; height:15px; border-radius:50%; background:var(--gold); border:3px dashed #7c4a03; }
+  .dbtn { position:absolute; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:#fde047; color:#422006; font-size:12px; font-weight:800; display:grid; place-items:center; }
+  #rpCtl { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px 16px; }
+  #rpCtl button { height:42px; min-width:42px; justify-content:center; padding:0 11px; line-height:1; }
+  #rpPlay { width:56px; background:var(--acc); border-color:var(--acc); color:#04140d; }
+  #rpRange { flex:1; max-width:340px; accent-color:var(--acc); }
+  #rpSt { display:flex; gap:4px; }
+  #rpSt button.on { border-color:var(--acc); color:var(--acc); }
+  #rpSt button:disabled { opacity:.35; cursor:default; }
+  #rpSide { display:none; border-left:1px solid var(--line); min-height:0; }
+  #rp.edit #rpSide { display:flex; flex:0 0 410px; } #rp.edit #rpShotBox { flex-basis:27%; }
+  #rpForm { flex:1; overflow-y:auto; padding:12px 14px 24px; }
+  #rpSide h4 { display:flex; align-items:center; gap:8px; margin:14px 0 6px; font-size:13px; color:var(--text2); cursor:pointer; }
+  #rpSide h4:first-child { margin-top:0; }
+  #rpSide h4 span { color:var(--mute); font-weight:500; } #rpSide h4 em { margin-left:auto; font-style:normal; color:var(--gold); }
+  #rpSide h4 button { margin-left:auto; font-size:12px; padding:3px 9px; }
+  .er { display:flex; align-items:center; gap:6px; margin-bottom:6px; font-size:13px; color:var(--mute); }
+  .er input:not([type=checkbox]), .er select { font:inherit; color:var(--text); background:var(--surface2); border:1px solid var(--line2); border-radius:8px; padding:6px 8px; height:33px; }
+  .er select option { background:var(--surface2); } .er .ck { display:flex; align-items:center; gap:4px; white-space:nowrap; } .er .ck input { width:auto; } .er button { padding:6px; }
+  #rk { position:fixed; inset:0; z-index:80; background:rgba(3,4,6,.8); backdrop-filter:blur(6px); display:grid; place-items:center; }
+  #rkErr { color:#fca5a5; font-size:13px; margin-right:auto; }
+  @media (max-width:1250px) { .seat { width:116px; } }
 </style>
 </head>
 <body>
@@ -326,8 +412,7 @@
 
 <header>
   <div class="logo"><div class="mk">♠</div><div><h1>Разбор раздач</h1><small>скрины и заметки</small></div></div>
-  <button class="btn-acc" id="fab" title="Добавить раздачу"><svg class="i"><use href="#i-plus"/></svg>Добавить раздачу</button>
-  <button id="impBtn" title="Все скриншоты из папки — каждый станет отдельной раздачей"><svg class="i"><use href="#i-folder"/></svg><span>Загрузить папку</span></button>
+  <button id="fab" title="Добавить раздачу (или Ctrl+V)"><span class="pl"><svg class="i"><use href="#i-plus"/></svg></span>Добавить раздачу</button>
   <span id="count"></span>
   <button class="cnt cnew" id="cNew" title="Раздачи и комментарии других, которые вы ещё не открывали">Новые <b>0</b></button>
   <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария"><span>Без <span class="w">моего </span>комментария</span> <b>0</b></button>
@@ -377,6 +462,38 @@
   <button class="nav" id="prev"><svg class="i"><use href="#i-l"/></svg></button>
   <button class="nav" id="next"><svg class="i"><use href="#i-r"/></svg></button>
 </div>
+
+<div id="rp" hidden>
+  <div id="rpTop"><span id="rpTitle"></span>
+    <button id="rpShotBtn"><svg class="i"><use href="#i-img"/></svg>Скриншот</button>
+    <button id="rpFull">На весь экран</button>
+    <button id="rpEdit"><svg class="i"><use href="#i-gear"/></svg>Исправить</button>
+    <button id="rpAgain">Прочитать заново</button>
+    <button class="btn-ghost" id="rpClose" title="Закрыть (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div id="rpWarn" hidden></div>
+  <div id="rpMain">
+    <div id="rpShotBox"><img id="rpShot" alt=""></div>
+    <div id="rpLeft">
+      <div id="rpTable"><div id="rpFelt"></div><div id="rpMid"><div id="rpBoard"></div><div id="rpPot"></div></div><div id="rpSeats"></div></div>
+      <div id="rpCap" hidden></div>
+      <div id="rpCtl">
+        <div id="rpSt"><button data-s="0">Префлоп</button><button data-s="1">Флоп</button><button data-s="2">Тёрн</button><button data-s="3">Ривер</button></div>
+        <button id="rpFirst" title="В начало (Home)">«</button><button id="rpPrev" title="Шаг назад (←)"><svg class="i"><use href="#i-l"/></svg></button>
+        <button id="rpPlay" title="Проиграть / пауза (пробел)"><svg class="i"><use href="#i-play"/></svg></button>
+        <button id="rpNext" title="Шаг вперёд (→)"><svg class="i"><use href="#i-r"/></svg></button><button id="rpLast" title="В конец (End)">»</button>
+        <input type="range" id="rpRange" min="0" value="0"></div>
+    </div>
+    <div id="rpSide"><div id="rpForm"></div></div>
+  </div>
+</div>
+<div id="rk" hidden><div class="dlg">
+  <h2>Ключ Claude</h2>
+  <p class="sub">Скриншот читает Claude, для этого нужен ваш ключ. Он сохранится на этом компьютере в зашифрованном виде, другу не передаётся.</p>
+  <p class="sub">Чтение каждой раздачи платное, деньги списываются со счёта ключа. Скриншот вместе с никами игроков отправляется в Claude. Посмотреть готовый реплеер можно бесплатно и без интернета.</p>
+  <p class="sub">Где взять: <b>platform.claude.com</b> → API keys → Create key.</p>
+  <div class="box"><input id="rkIn" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"></div>
+  <div class="row"><span id="rkErr"></span><button class="btn-ghost" id="rkNo">Отмена</button><button class="btn-acc" id="rkOk">Сохранить</button></div>
+</div></div>
 
 <div id="setup" hidden><div class="dlg">
   <h2 id="sHead">Добро пожаловать</h2>
@@ -428,6 +545,7 @@
 <input type="file" id="fileNew" accept="image/*" multiple hidden>
 <input type="file" id="fileAtt" accept="image/*" multiple hidden>
 
+<script src="replay.js"></script>
 <script>
 'use strict';
 /* Данные — в папке на диске (store.cjs через window.api). Раздача:
@@ -527,10 +645,11 @@ function renderFeed() {
   if (!prev) {
     prev = document.createElement('div'); prev.className = 'addZone'; prev.id = 'addZone';
     prev.innerHTML = `<div class="plus">${ico('plus')}</div><div><b>Добавить раздачу</b>
-      <span>Перетащите скриншоты сюда, нажмите на плюсик или <kbd>Ctrl</kbd>+<kbd>V</kbd>. Всю папку скринов — «Загрузить папку».</span></div>`;
+      <span>Перетащите скриншоты сюда, нажмите на плюсик или <kbd>Ctrl</kbd>+<kbd>V</kbd>. Можно сразу несколько.</span></div>`;
     box.prepend(prev);
   }
   const want = new Set(hands.map(h => h.id));
+  if (RP.id && !want.has(RP.id)) closeReplay();
   box.querySelectorAll('.hand').forEach(el => { if (!want.has(el.dataset.id)) el.remove(); });
   for (const h of hands) {
     let el = box.querySelector(`.hand[data-id="${h.id}"]`);
@@ -540,7 +659,7 @@ function renderFeed() {
     }
     if (prev.nextElementSibling !== el) prev.after(el);
     el.classList.toggle('sel', h.id === cur);
-    setCap(h); drawTag(h, el);
+    setCap(h); drawTag(h, el); drawReplayBtn(h, el);
     prev = el;
   }
   filter();
@@ -621,13 +740,6 @@ async function attach(files) {
   await reload();
   toast(files.length > 1 ? `Прикреплено скринов: ${files.length}` : 'Скрин прикреплён');
 }
-$('#impBtn').onclick = async () => {
-  const n = await api.importFolder();
-  if (n < 0) return;
-  if (!n) return toast('В этой папке нет картинок');
-  await reload(); $('#feed').scrollTop = 0;
-  toast(`Загружено раздач: ${n}`);
-};
 
 /* ---------- панель раздачи ---------- */
 function select(id) {
@@ -736,8 +848,10 @@ $('#delBtn').onclick = () => cur && delHand(cur);
 /* ---------- нажатия в ленте ---------- */
 $('#feedIn').onclick = e => {
   if (e.target.closest('#addZone')) { $('#fileNew').click(); return; }
+  if (e.target.closest('#rp')) return;
   const el = e.target.closest('.hand'); if (!el) return;
   const h = H(el.dataset.id);
+  if (e.target.closest('.rpb')) { replayClick(h); return; }
   const tg = e.target.closest('.tg');
   if (tg) {
     const b = e.target.closest('.tgm button');
@@ -756,7 +870,7 @@ $('#q').oninput = filter;
 
 /* ---------- Ctrl+V ---------- */
 document.addEventListener('paste', e => {
-  if (!$('#setup').hidden) return;
+  if (!$('#setup').hidden || $('#rp').classList.contains('full') || !$('#rk').hidden) return;
   const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
   if (!files.length) return;
   e.preventDefault();
@@ -940,7 +1054,7 @@ window.flushAll = async () => {
 };
 
 /* ---------- запуск ---------- */
-(async () => {
+document.addEventListener('DOMContentLoaded', async () => {
   const s = await api.settings();
   if (!s.me || !s.root || !s.rootOk) await setup(true);
   else { me = s.me; showMe(); }
@@ -948,7 +1062,8 @@ window.flushAll = async () => {
   await reload();
   api.onChanged(reload);
   showSync((await api.syncGet()).st); api.onSync(showSync);
-})();
+});
 </script>
+<script src="replayer.js"></script>
 </body>
 </html>

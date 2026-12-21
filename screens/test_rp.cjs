@@ -1,0 +1,88 @@
+'use strict';
+/* Реплеер в окне: чтение через подставной сервер вместо Claude (денег не тратит), шаги, правка, ошибки. SHOT=папка — снимки. Окно за экраном. */
+const { app, BrowserWindow } = require('electron');
+const path = require('path'), os = require('os'), fs = require('fs'), http = require('http');
+const { HANDS } = require('./test_replay.cjs');
+const T = path.join(os.tmpdir(), 'razbor-rp'), root = path.join(T, 'root');
+fs.rmSync(T, { recursive: true, force: true }); fs.mkdirSync(path.join(T, 'user'), { recursive: true });
+app.setPath('userData', path.join(T, 'user'));
+const sf = path.join(T, 'user', 'settings.json');
+fs.writeFileSync(sf, JSON.stringify({ me: { id: 'userAAA1', name: 'Kumar1k', color: '#34d399' }, root, migrated: true }));
+const store = require('./store.cjs'); store.setRoot(root);
+const pic = path.join(__dirname, 'icon.png');
+const ids = HANDS.map((h, i) => store.addHand({ author: 'userAAA1', srcPath: pic, ext: 'png', created: Date.now() - 1000 * i, title: h.title }));
+const foreign = store.addHand({ author: 'userBBB2', srcPath: pic, ext: 'png', created: Date.now() - 9e6, title: 'друга' });
+const seen = []; let answer = [];
+const srv = http.createServer((q, a) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
+  seen.push({ key: q.headers['x-api-key'] || (q.headers.authorization || '').replace('Bearer ', ''), body: JSON.parse(b) });
+  const x = answer.shift();
+  a.writeHead(x.status || 200, { 'content-type': 'application/json' });
+  a.end(JSON.stringify(x.status ? { type: 'error', error: { type: 'x', message: 'x' } } : { id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'end_turn',
+    content: [{ type: 'text', text: JSON.stringify({ readable: true, ...x }) }], usage: { input_tokens: 3000, output_tokens: 1500 } }));
+}); });
+BrowserWindow.prototype.maximize = function () {};
+BrowserWindow.prototype.show = function () { this.setPosition(-6000, 0); this.showInactive(); };
+const disk = id => JSON.parse(fs.readFileSync(path.join(root, 'hands', id, 'hand.json'), 'utf8'));
+let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log((v ? 'да   ' : 'НЕТ  ') + n + (v ? '' : ' → ' + JSON.stringify(x))); };
+srv.listen(0, '127.0.0.1', () => {
+  process.env.RAZBOR_TEST_API = 'http://127.0.0.1:' + srv.address().port;
+  app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-load', () => go(win).catch(e => { console.log('ОШИБКА', e.message); app.exit(1); })));
+  require('./main.cjs');
+});
+async function go(win) {
+  const js = c => win.webContents.executeJavaScript(c), wait = ms => new Promise(r => setTimeout(r, ms));
+  const shot = async n => { if (!process.env.SHOT) return; await wait(500); await win.webContents.capturePage(); await wait(300); fs.writeFileSync(path.join(process.env.SHOT, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
+  const until = async c => { for (let i = 0; i < 60; i++) { if (await js(c)) return true; await wait(100); } return false; };
+  const btn = id => `document.querySelector('.hand[data-id="${id}"] .rpb')`;
+  win.webContents.on('console-message', e => { if (e.level === 'error') ok('ошибка в окне: ' + e.message, false); });
+  await wait(1500);
+  ok('у своей — «Проиграть раздачу», у чужой без реплеера кнопки нет', await js(`${btn(ids[0])}.textContent === 'Проиграть раздачу' && !${btn(foreign)}`));
+  await js(`${btn(ids[0])}.click(); 1`); ok('без ключа — окно ключа', await until(`!$('#rk').hidden`)); await shot('RK');
+  await js(`$('#rkIn').value = 'абв'; $('#rkOk').click(); 1`); await wait(200); ok('неверный вид ключа не принят', await js(`!$('#rk').hidden && !!$('#rkErr').textContent`));
+  answer = [{ status: 401 }];
+  await js(`$('#rkIn').value = 'sk-ant-test-111111111111'; $('#rkOk').click(); 1`);
+  ok('ключ не подошёл — просит снова', await until(`!$('#rk').hidden && $('#rkErr').textContent.includes('не подошёл')`));
+  answer = [HANDS[0]];
+  await js(`$('#rkIn').value = 'sk-ant-test-222222222222'; $('#rkOk').click(); 1`);
+  ok('прочитано и открыто', await until(`!$('#rp').hidden`));
+  ok('ключ в файле настроек не открытым текстом', !fs.readFileSync(sf, 'utf8').includes('sk-ant'));
+  const q = seen.at(-1); ok('запрос: ключ, картинка, форма ответа', q.key === 'sk-ant-test-222222222222' && q.body.messages[0].content[0].source.media_type === 'image/png' && q.body.output_config.format.type === 'json_schema', q.key);
+  ok('реплеер сохранён в раздаче', disk(ids[0]).replay?.players.length === 8);
+  /* порченый ответ → второе чтение, верный вариант побеждает */
+  const h1 = JSON.parse(JSON.stringify(HANDS[1])); h1.streets[1].acts[1].v = 90; answer = [h1, HANDS[1]]; const n0 = seen.length;
+  await js(`closeReplay(); ${btn(ids[1])}.click(); 1`); ok('ошибка чтения — перечитал и исправил', await until(`!$('#rp').hidden && RP.id === '${ids[1]}'`) && seen.length === n0 + 2 && disk(ids[1]).replay.streets[1].acts[1].v === 900, seen.length - n0);
+  for (const i of [2, 3, 4, 5]) { answer = [HANDS[i]]; await js(`closeReplay(); ${btn(ids[i])}.click(); 1`); await until(`!$('#rp').hidden && RP.id === '${ids[i]}'`); }
+  for (let i = 0; i < 6; i++) {
+    const st = await js(`(() => { openReplay('${ids[i]}'); const out = []; for (let k = 0; k < RP.x.frames.length; k++) { go(k); out.push($('#rpCap').textContent); }
+      const T = $('#rpTable').getBoundingClientRect(), over = [...document.querySelectorAll('.seat')].filter(e => { const r = e.getBoundingClientRect(); return r.top < T.top - 1 || r.bottom > T.bottom + 1 || r.left < T.left || r.right > T.right; }).length;
+      return { n: out.length, bad: out.filter(t => /undefined|NaN/.test(t)).length, warn: !$('#rpWarn').hidden, over, end: out.at(-1) }; })()`);
+    ok(HANDS[i].title + ': ' + st.n + ' шагов — ' + st.end, st.n > 8 && !st.bad && !st.warn && !st.over, st);
+  }
+  ok('вскрытие: карты соперника открыты только в конце', await js(`(() => { openReplay('${ids[5]}'); const o = () => document.querySelectorAll('#rpSeats [data-p="1"] .cd:not(.back)').length; const a = o(); go(1e9); return a === 0 && o() === 2; })()`)); await shot('RP5');
+  await js(`openReplay('${ids[0]}'); go(RP.x.frames.findIndex(f => f.st === 1 && f.k === 'act' && f.a === 'bet')); 1`); await shot('RP0');
+  await js(`go(1e9); 1`); ok('не розданный ривер — бледный', await js(`document.querySelectorAll('#rpBoard .ghost').length`) === 1); await shot('RP0E');
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); 1`).catch(() => {});
+  await js(`go(0); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); 1`); ok('стрелка вправо — шаг', await js('RP.i') === 1);
+  await js(`$('#rpPlay').click(); window._t = []; const g0 = go; window._iv = setInterval(() => _t.push(RP.i + (RP.timer ? '' : '-стоп')), 500); 1`); await wait(4000); ok('проигрывание идёт само', await js('RP.i') >= 3, await js('[_t.join(), document.hidden]')); await js('clearInterval(_iv)'); await js('stopPlay()');
+  ok('реплеер стоит в карточке вместо скриншота', await js(`!!document.querySelector('.hand[data-id="${ids[0]}"].playing #rp') && getComputedStyle(document.querySelector('.hand[data-id="${ids[0]}"] .pic')).display === 'none'`));
+  const clash = `(() => { const b = [...document.querySelectorAll('.seat')].map(e => e.getBoundingClientRect()), T = $('#rpTable').getBoundingClientRect(); let n = 0;
+    b.forEach((r, i) => { if (r.top < T.top - 1 || r.bottom > T.bottom + 1 || r.left < T.left - 1 || r.right > T.right + 1) n++; b.slice(i + 1).forEach(q => { if (r.left < q.right - 2 && q.left < r.right - 2 && r.top < q.bottom - 4 && q.top < r.bottom - 4) n++; }); }); return n; })()`;
+  ok('в ленте места не налезают', await js(clash) === 0, await js(clash));
+  await js(`select('${ids[0]}'); go(8); 1`); await wait(700);
+  ok('рядом открыт комментарий, реплеер на месте', await js(`$('#side').classList.contains('open') && !$('#rp').hidden && RP.i === 8`));
+  ok('с комментарием места не налезают', await js(clash) === 0, await js(clash)); await shot('RPSIDE');
+  await js(`$('#note').focus(); $('#note').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); 1`); ok('стрелки в комментарии реплеер не двигают', await js('RP.i') === 8);
+  await js(`reload()`); ok('обновление ленты реплеер не сбивает', await js(`!$('#rp').hidden && RP.i === 8`));
+  await js(`select(null); $('#rpFull').click(); 1`); ok('на весь экран', await js(`$('#rp').offsetWidth === innerWidth`)); await js(`$('#rpFull').click(); 1`);
+  /* правка */
+  await js(`$('#rpEdit').click(); 1`);
+  await js(`(() => { const e = document.querySelector('#rpForm [data-s="1"][data-a="1"] [data-k=v]'); e.value = '5'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(300);
+  ok('правка сохранена и сверка ругается', disk(ids[0]).replay.streets[1].acts[1].v === 5 && await js(`!$('#rpWarn').hidden`)); await shot('RPE');
+  await js(`(() => { const e = document.querySelector('#rpForm [data-s="1"][data-a="1"] [data-k=v]'); e.value = '6,6'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(300);
+  ok('исправил обратно — замечаний нет', disk(ids[0]).replay.streets[1].acts[1].v === 6.6 && await js(`$('#rpWarn').hidden`));
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('Esc — из полного экрана в ленту', await js(`!$('#rp').hidden && !$('#rp').classList.contains('full') && !RP.edit`));
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`); ok('ещё Esc закрывает', await js(`$('#rp').hidden`));
+  await js(`api.setTag('${ids[0]}', 'post')`); ok('тег не стирает реплеер', !!disk(ids[0]).replay);
+  ok('кнопка готового реплеера зелёная', await js(`${btn(ids[0])}.classList.contains('has')`)); await wait(1200); await shot('FEED');
+  console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();
+}

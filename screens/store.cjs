@@ -2,7 +2,7 @@
 /* Хранилище «Разбора раздач» — обычная папка на диске (её можно сделать общей через облачную папку).
    <папка>/razbor.json                     — метка
    <папка>/people/<автор>.json             — { id, name, color }
-   <папка>/hands/<раздача>/hand.json       — { id, created, author, title, titleBy, img, tag }   (tag: pre | post)
+   <папка>/hands/<раздача>/hand.json       — { id, created, author, title, titleBy, img, tag }   (tag: pre | post; replay — раздача для реплеера, replay.js)
                          /<img>             — скрин раздачи
                          /notes/<автор>.json — { author, text, updated }   (каждый пишет только свой файл)
                          /att/<id>.json + файл   — прикреплённые скрины { id, author, created, file }
@@ -92,6 +92,12 @@ function setTag(id, tag, author) {
   if (tag === 'pre' || tag === 'post') h.tag = tag; else delete h.tag;
   writeJson(p, h); return true;
 }
+function setReplay(id, replay, author) {
+  const p = path.join(hdir(id), 'hand.json'), h = readJson(p);
+  if (!h || h.author !== author) return false;   // реплеер делает и правит автор раздачи, друг смотрит
+  h.replay = replay; writeJson(p, h); return true;
+}
+function imgOf(id) { const h = readJson(path.join(hdir(id), 'hand.json')); return h && h.img ? path.join(hdir(id), path.basename(h.img)) : null; }
 function setNote(id, author, text) {
   const p = path.join(hdir(id), 'notes', okId(author) + '.json');
   if (!(text || '').trim()) { try { fs.unlinkSync(p); } catch {} return true; }
@@ -155,5 +161,5 @@ function copyFrom(dir) {
   }
   return n;
 }
-module.exports = { countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setNote, addMedia, delMedia, delHand,
+module.exports = { countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };

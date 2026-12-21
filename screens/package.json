@@ -21,6 +21,9 @@
       "sync.cjs",
       "hub.cjs",
       "index.html",
+      "replay.js",
+      "replayer.js",
+      "read.cjs",
       "icon.png"
     ],
     "directories": {
@@ -45,5 +48,8 @@
     "electron": "^45.8.0",
     "electron-builder": "^26.18.0",
     "webdav-server": "^2.6.3"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
   }
 }

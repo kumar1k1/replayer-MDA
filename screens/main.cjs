@@ -112,6 +112,23 @@ ipcMain.handle('loadAll', () => {
 ipcMain.handle('addHand', (_, o) => store.addHand({ ...o, author: settings.me.id }));
 ipcMain.handle('setTitle', (_, id, t) => store.setTitle(id, t, settings.me.id));
 ipcMain.handle('setTag', (_, id, t) => store.setTag(id, t, settings.me.id));
+/* реплеер по скриншоту: ключ Claude вводит пользователь, хранится зашифрованным; наружу окну не отдаётся */
+ipcMain.handle('replayKey', () => ({ has: !!settings.claudeKey }));
+ipcMain.handle('replaySetKey', (_, k) => {
+  if (!/^sk-ant-[\w-]{10,}$/.test(String(k || ''))) return false;
+  settings.claudeKey = enc(k); writeSettings(settings); return true;
+});
+ipcMain.handle('replayRead', async (_, id) => {
+  try {
+    const f = store.imgOf(id); if (!f) return { error: 'Скриншот не найден' };
+    let key = ''; try { key = dec(settings.claudeKey); } catch {}
+    if (!key) return { error: 'Нужен ключ Claude', code: 'key' };
+    const a = await require('./read.cjs').read(fs.readFileSync(f), key, { baseURL: process.env.RAZBOR_TEST_API });
+    if (!store.setReplay(id, a.replay, settings.me.id)) return { error: 'Реплеер можно сделать только для своей раздачи' };
+    return a;
+  } catch (e) { return { error: e.say || 'Не получилось прочитать скриншот', code: e.code }; }
+});
+ipcMain.handle('replaySave', (_, id, r) => store.setReplay(id, r, settings.me.id));
 ipcMain.handle('setSeen', (_, id, ts) => store.setSeen(id, settings.me.id, ts));
 ipcMain.handle('setNote', (_, id, t) => store.setNote(id, settings.me.id, t));
 ipcMain.handle('addMedia', (_, kind, id, o) => store.addMedia(kind === 'voice' ? 'voice' : 'att', id, { ...o, author: settings.me.id }));
