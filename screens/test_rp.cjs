@@ -125,17 +125,31 @@ async function go(win) {
   await js(`openReplay('${ids[5]}'); $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 0; go(RP.x.frames.findIndex((f, i) => RP.x.frames[i + 1]?.p === rgHero()));` + put('#rgText', '77+, ATs+, AQo+:50') + 'RP.rg.k = 1;' + put('#rgText', '22+, A2s+, A7o+') + '1'); await wait(900);
   const two = await js(`[$('#rgEq').innerText, $('#rgPush').innerText, document.querySelectorAll('#rgPush input').length, $('#rgPush').hidden]`);
   ok('два соперника: шансы против обоих и пуш', two[0].includes('против SB') && two[0].includes(' и BB') && /Пуш: [+−]/.test(two[1]) && two[2] === 2 && !two[3], two);
-  const ev0 = two[1].match(/Пуш: (\S[\d ]*)/)[1];
   await js(`rgSave({ t: '22+, A2s+, A7o+, K9s' })`); await js('reload()'); ok('обновление ленты не затирает свежую правку', await js(`rgCur().t.includes('K9s') && $('#rgText').value.includes('K9s')`)); await js(`rgSave({ t: '22+, A2s+, A7o+' })`); await wait(900);
+  ok('есть игра после флопа — баунти не показываем', await js("$('#rgB').hidden && $('#rgB').offsetHeight === 0"));
+  await js(`openReplay('${ids[4]}'); if (!RP.rg) $('#rgBtn').click(); go([...RP.x.frames.keys()].filter(i => rgFace(i)).at(-1));` + put('#rgText', '99+, AJs+, AQo+') + '1'); await wait(500);
+  ok('раздача префлоп — баунти на месте', await js("!$('#rgB').hidden && $('#rgB').offsetHeight > 0"));
   await js("$('#bOn').click();" + put('#bS', '20000') + put('#bSt', '50') + put('#bN', '1000') + put('#bStage', 'mid') + put('#bM', '10') + '1'); await wait(500);
-  const bt = await js(`[$('#bSum').innerText, $('#bLeft').value, $('#rgPush').innerText]`); ok('баунти: перекрывают — надбавки нет, пуш тот же', bt[0].includes('SB перекрывает') && bt[1] === '500' && bt[2].includes(ev0), [bt, ev0]);
+  const bt = await js(`[$('#bSum').innerText, $('#bLeft').value]`); ok('баунти: перекрывают — надбавки нет', bt[0].includes('перекрывает вас') && bt[1] === '500', bt);
+  const small = await js(`(() => { const h = rgHero(), i = RP.r.players.findIndex((p, j) => j !== h && RP.x.start[j] < RP.x.start[h]); $('#bM').value = ''; $('#bM').dispatchEvent(new Event('change')); return rgBounty(i).v; })()`); ok('баунти: кого перекрываем — надбавка по формуле', Math.abs(small - 5000 / (1 - .5 * .59 * .5)) < .01, small);
+  const dsb = async () => { await wait(900); return JSON.parse(fs.readFileSync(path.join(root, 'hands', ids[4], 'ranges', 'userAAA1.json'), 'utf8')).b; }, b4 = await dsb(); ok('баунти на диске', b4?.S === 20000 && b4.on, b4);
+  await js(`openReplay('${ids[5]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 1; go(0); 1`);
   await js(`document.querySelector('#rgGrid [data-h="AA"]').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); 1`); await wait(900);
-  const dsk = JSON.parse(fs.readFileSync(path.join(root, 'hands', ids[5], 'ranges', 'userAAA1.json'), 'utf8')); ok('вес колёсиком и баунти на диске', dsk.r.BB.w?.AA === 90 && dsk.r.SB.w.AQo === 50 && dsk.b?.S === 20000 && dsk.b.on, dsk);
+  const dsk = JSON.parse(fs.readFileSync(path.join(root, 'hands', ids[5], 'ranges', 'userAAA1.json'), 'utf8')); ok('вес колёсиком на диске', dsk.r.BB.w?.AA === 90 && dsk.r.SB.w.AQo === 50, dsk);
   await js(`RP.rg.foes = ['BTN', null]; RP.rg.k = 0; go(RP.x.frames.findIndex((f, i) => f.st === 2 && rgFace(i)));` + put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(700);
   const bl = await js(`[$('#rgEq').innerText, $('#rgMade').innerText, $('#rgOdds').innerText]`);
   ok('блефы: нужная доля и сколько сейчас', /блефов \(неготовых рук\) у BTN нужно от [\d,]+%, сейчас [\d,]+%/.test(bl[0]) && bl[1].includes('Неготовые') && bl[2].includes('28,6%'), bl);
   /* при найденной доле блефов шансы ровно равны нужным */
   ok('блефы: доля верна — проверка обратным счётом', await js(`(() => { const f = RP.x.frames[RP.i], x = rgHands('BTN', f), hc = rgHC(), M = x.left.filter(c => Range.ready(x.hit(c))), U = x.left.filter(c => !Range.ready(x.hit(c))), q = +$('#rgEq').innerText.match(/нужно от ([\\d,]+)%/)[1].replace(',', '.') / 100, k = q / (1 - q) * M.length / U.length, S = new Set(U); return Math.abs(Range.equity(hc, [{ list: x.left, w: c => S.has(c) ? k : 1 }], x.board).eq - rgFace(RP.i).need); })()`) < .002);
+  /* отбор «Сет» не прячет готовые и неготовые; подсветка пустого — снимается; у обоих соперников видны доли */
+  await js(`rgSave({ f: { 2: ['set'] } }); RP.rg.hl = 'air'; rgDraw(); 1`);
+  const cutv = await js(`[$('#rgMade').innerText, document.querySelectorAll('#rgGrid .on').length, $('#rgFoes .mu').innerText, (e => e.classList.contains('off') + '|' + e.style.getPropertyValue('--b'))(document.querySelector('#rgGrid [data-h="KQs"]'))]`);
+  ok('отбор: готовые и неготовые видны', cutv[0].includes('Неготовые') && /Неготовые\s+[1-9]/.test(cutv[0]) && cutv[0].includes('оставлено 0') && cutv[1] === 7 && /\d+%\s*\d+%/.test(cutv[2]) && cutv[3].startsWith('true|') && !cutv[3].endsWith('|0%'), cutv);
+  await wait(400); ok('отбор: предупреждение у шансов', /BTN: считаю только «Сет» \(тёрн\) — комбинаций [\d,]+ из [\d,]+/.test(await js("$('#rgEq').innerText")), await js("$('#rgEq').innerText"));
+  await js("$('#rgEq [data-unf]').click(); 1"); await wait(400); ok('отбор: снимается кнопкой', await js("!$('#rgEq .cut') && !Object.keys(rgCur().f).length"));
+  await js(`rgSave({ t: 'AA, 22', f: {} }); RP.rg.hl = 'air'; rgDraw(); 1`); ok('подсветка пустого снимается', await js('RP.rg.hl') === null);
+  await js(put('#rgText', 'AJs, AA, 22, 77, KQs, T8s, 98s') + '1'); await wait(500);
+  ok('панель без прокрутки', await js("[$('#rgL'), $('#rgR')].every(b => b.scrollHeight <= b.clientHeight + 1 && !b.classList.contains('scroll')) && $('#rg').scrollHeight <= $('#rg').clientHeight + 1 && [$('#rgGrid'), $('#rgL'), $('#rgR')].every(b => b.scrollWidth <= b.clientWidth + 1)"));
   await shot('RG2'); await js(`$('#rgMade [data-l="air"]').click(); 1`); ok('подсветка только неготовых', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`) === 'KQs,T8s,98s', await js(`[...document.querySelectorAll('#rgGrid .on')].filter(e => !e.classList.contains('off')).map(e => e.dataset.h).join()`));
   await js(`$('#rgX').click(); 1`);
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();

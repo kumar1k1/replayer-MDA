@@ -3,12 +3,14 @@
 /* ---------- баунти ---------- */
 const rgNum = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return x > 0 && isFinite(x) ? x : 0; };
 const rgB = () => (H(RP.id).bounty || {})[RP.rg.who] || {};
+/* баунти — только в раздачах, где вся игра была префлоп (владелец 21.12.2026) */
+const rgPre = () => !RP.x.frames.some(f => f.k === 'act' && f.st > 0);
 const RG_STAGE = [['early', 'Ранняя (вышло до 25%)', .9], ['mid', 'Средняя, до пузыря', .5], ['bub', 'Пузырь', .17], ['itm', 'В призах', .08], ['ft', 'Финальный стол', 0], ['hu', 'Один на один', 0]];
 /* границы стадий — как в lib/stage.js; призовых мест считаем 15% поля */
 const rgStage = (R, N) => !R || !N ? '' : R <= 2 ? 'hu' : R <= 9 ? 'ft' : R <= N * .15 ? 'itm' : R <= N * .195 ? 'bub' : R > N * .75 ? 'early' : 'mid';
 /* надбавка за выбивание игрока i, в единицах скриншота; why — если её нет */
 function rgBounty(i) {
-  const b = rgB(), r = RP.r, h = rgHero(), pos = r.players[i].pos, unit = r.unit === 'bb' ? 1 : +r.bb || 0; if (!b.on) return { v: 0 };
+  const b = rgB(), r = RP.r, h = rgHero(), pos = r.players[i].pos, unit = r.unit === 'bb' ? 1 : +r.bb || 0; if (!b.on || !rgPre()) return { v: 0 };
   if (RP.x.start[h] + .05 * unit < RP.x.start[i]) return { v: 0, why: `${pos} перекрывает вас, его баунти не забрать` };
   if (rgNum(b.m)) return { v: rgNum(b.m) * unit };
   const S = rgNum(b.S), start = rgNum(b.st) || 1, k = rgNum(b.k) || .25, size = r.unit === 'bb' ? RP.x.size || rgNum(b.bb) : 1;
@@ -18,7 +20,7 @@ function rgBounty(i) {
   return { v: Range.bounty({ k, S, m: foe / start, r: N && R ? Math.min(1, R / N) : 1, hu: R === 2, own: (rgNum(b.own) || start) / start }) / size };
 }
 function rgDrawB() {
-  const b = rgB(), own = rgOwn(), F = RP.x.F, pos = rgPos(); $('#bOn').checked = !!b.on; $('#bOn').disabled = !own; $('#bBody').hidden = !b.on; if (!b.on) return;
+  const b = rgB(), own = rgOwn(), F = RP.x.F, pos = rgPos(); $('#rgB').hidden = !rgPre(); $('#bOn').checked = !!b.on; $('#bOn').disabled = !own; $('#bBody').hidden = !b.on; if (!b.on) return;
   const k = rgNum(b.k) || .25, std = [.25, 1 / 3, .5].find(q => Math.abs(q - k) < .002), free = b.kOwn || !std;
   const put = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v ?? ''; e.disabled = !own; };
   put('#bK', free ? 'own' : std === .25 ? '1/4' : std === .5 ? '1/2' : '1/3'); $('#bKw').hidden = !free; put('#bKp', Math.round(k * 1000) / 10);
@@ -63,7 +65,12 @@ function rgDrawEq(A, f) {
   if (!hc) return say('Карты героя не прочитаны, шансы посчитать нельзя.');
   if (!marked.length) return say(rgOwn() ? 'Отметьте руки соперника: мышкой по сетке, ползунком или записью. Колёсико мыши над рукой меняет её вес.' : 'Для этого соперника диапазон не отмечен.');
   let use = marked.filter(x => !f.folded[rgIdx(x.pos)]); if (!use.length) use = [marked.find(x => x.pos === rgPos()) || marked[0]];
-  const none = use.filter(x => !x.left.length); if (none.length) return say('После отбора рук не осталось: ' + none.map(x => esc(x.pos)).join(', ') + '.');
+  /* отбор по строкам сильно меняет шансы — говорим о нём прямо и даём снять */
+  const nm = Object.fromEntries([...Range.MADE, ...Range.DRAW]), cutBy = use.map(x => {
+    const q = Object.entries(x.cur.f || {}).filter(([s, k]) => +s <= st && k?.length); if (!q.length) return '';
+    return `<span class="cut"><span>${esc(x.pos)}: считаю только ${q.map(([s, k]) => k.map(c => '«' + nm[c] + '»').join(', ') + ' (' + Replay.ST[s].toLowerCase() + ')').join(', затем ')} — комбинаций ${rgCnt(x.sum(x.left))} из ${rgCnt(x.sum(x.base))}</span>${rgOwn() ? `<button data-unf="${esc(x.pos)}">Вернуть все руки</button>` : ''}</span>`;
+  }).join('');
+  const none = use.filter(x => !x.left.length); if (none.length) return say('После отбора рук не осталось: ' + none.map(x => esc(x.pos)).join(', ') + '.' + cutBy);
   const board = use[0].board, ids = use.map(x => rgIdx(x.pos)), part = (x, list = x.left) => ({ list, w: x.wf }), notes = [];
   const out = RP.rg.foes.filter(p => p && !use.some(x => x.pos === p));
   for (const p of out) notes.push(f.folded[rgIdx(p)] ? `${esc(p)} уже сбросил, считаю без него.` : `${esc(p)}: диапазон не отмечен, считаю без него.`);
@@ -95,10 +102,12 @@ function rgDrawEq(A, f) {
           : `Чтобы колл окупался, блефов (неготовых рук) у ${nm} нужно от <b>${rgPc((need - ev) / (eb - ev))}</b>, сейчас ${rgPc(blf.share)}.`) + '</span>';
       }
     }
-    rgSet(el, t + notes.map(n => `<span class="sub">${n}</span>`).join(''));
+    rgSet(el, t + cutBy + notes.map(n => `<span class="sub">${n}</span>`).join(''));
     if (push) rgDrawPush(use, ids, f, use.length === 2 ? [R[at], R[at + 1], a] : [a], more); else box.hidden = true;
   });
 }
+
+$('#rgEq').onclick = e => { const p = e.target.closest('[data-unf]')?.dataset.unf; if (p) rgSave({ f: {} }, p); };
 
 /* ---------- пуш префлоп ---------- */
 function rgDrawPush(use, ids, f, E, more) {

@@ -40,14 +40,28 @@ $('#rgBtn').onclick = () => rgToggle(!RP.rg);
 $('#rgX').onclick = () => rgToggle(false);
 
 /* ---------- кто в расчёте: один или два соперника ---------- */
-const rgSet = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
-function rgDrawFoes() {
+const rgSet = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; rgFit(); } };
+/* всё помещается без прокрутки: каждая колонка ужимается сама по себе, чтобы сетка не прыгала под мышкой */
+function rgFit() {
+  if (rgFit.q) return; rgFit.q = true;
+  queueMicrotask(() => {
+    rgFit.q = false; if (!RP.rg) return;
+    for (const box of [$('#rgL'), $('#rgR')]) {
+      const el = box.firstElementChild; let z = Math.min(1.2, Math.max(1, box.clientWidth / 350)); box.classList.remove('scroll');
+      for (;; z -= .03) { el.style.zoom = z; if (z < .62 || el.getBoundingClientRect().height <= box.clientHeight + .5) break; }
+      if (z < .62) box.classList.add('scroll');
+    }
+  });
+}
+new ResizeObserver(rgFit).observe($('#rg'));
+function rgDrawFoes(A) {
   const all = rgFoes(), name = pos => { const p = RP.r.players[rgIdx(pos)]; return esc(pos) + (p.name && p.name !== pos ? ' · ' + esc(p.name) : ''); };
+  const mu = x => { if (!x || !x.board.length || !x.here.length) return ''; const m = rgMU(x), q = Math.round(m.m / (m.m + m.u) * 100); return `<span class="mu" title="Готовые и неготовые руки на этой улице"><s>${q}%</s><s>${100 - q}%</s></span>`; };
   rgSet($('#rgFoes'), RP.rg.foes.map((pos, k) => {
     if (!pos) return all.length > 1 ? '<button class="fadd btn-ghost" data-add title="Считать против двух соперников сразу">+ второй соперник</button>' : '';
     const p = Range.parse(rgOf(pos).t), w = rgOf(pos).w || {}, n = Range.combos(p).reduce((a, c) => a + (w[Range.cellOf(c)] || 100) / 100, 0);
     const opt = all.filter(x => x.p.pos === pos || !RP.rg.foes.includes(x.p.pos)).map(x => `<option value="${esc(x.p.pos)}" ${x.p.pos === pos ? 'selected' : ''}>${name(x.p.pos)}</option>`).join('');
-    return `<div class="fs ${k === RP.rg.k ? 'on' : ''}" data-k="${k}"><button class="fn" title="Показать его диапазон">${name(pos)}<em>${n ? (n / 13.26).toFixed(1).replace('.', ',') + '% рук' : 'не отмечен'}</em></button><span class="fp" title="Выбрать другого игрока">▾<select>${opt}</select></span>${k ? '<button class="fx" data-del title="Считать против одного">×</button>' : ''}</div>`;
+    return `<div class="fs ${k === RP.rg.k ? 'on' : ''}" data-k="${k}"><button class="fn" title="Показать его диапазон">${name(pos)}<em>${n ? (n / 13.26).toFixed(1).replace('.', ',') + (mu(A[k]) ? '%' : '% рук') : 'не отмечен'}${mu(A[k])}</em></button><span class="fp" title="Выбрать другого игрока">▾<select>${opt}</select></span>${k ? '<button class="fx" data-del title="Считать против одного">×</button>' : ''}</div>`;
   }).join(''));
 }
 $('#rgFoes').onclick = e => {
@@ -98,33 +112,40 @@ function rgHands(pos, f) {
   return { pos, cur, p, w, wf, hit, board, base, here, left: st ? keep(here, st) : here, sum: l => l.reduce((a, c) => a + wf(c), 0) };
 }
 
+/* готовые и неготовые среди рук, дошедших до этой улицы; km, ku — сколько из них оставлено отбором */
+function rgMU(x) {
+  const o = { m: 0, u: 0, km: 0, ku: 0, dr: 0 }, left = new Set(x.left);
+  for (const c of x.here) { const d = x.hit(c), v = x.wf(c), r = Range.ready(d) ? 'm' : 'u'; o[r] += v; if (left.has(c)) o['k' + r] += v; if (r === 'u' && (d.fd || d.oesd || d.gut)) o.dr += v; }
+  return o;
+}
+
 /* ---------- всё сразу ---------- */
 function rgDraw() {
+  rgFit();
   const own = rgOwn(), f = RP.x.frames[RP.i], st = f.st, rs = H(RP.id).ranges || {}, au = Object.keys(rs).filter(k => k !== me.id && Object.keys(rs[k]).length);
   rgSet($('#rgAuthors'), au.length ? [me.id, ...au].map(k => `<button data-a="${esc(k)}" class="${k === RP.rg.who ? 'on' : ''}" style="--c:${colorOf(k)}">${k === me.id ? 'Мой' : esc(nameOf(k))}</button>`).join('') : '');
-  rgDrawFoes();
-  const A = RP.rg.foes.map(pos => pos && rgHands(pos, f)), x = A[RP.rg.k], hl = st ? RP.rg.hl : null;
-  /* сетка: снизу вверх — готовые, неготовые; тёмное — не осталось (вес, отбор, занятые карты) */
-  const all = {}, md = {}, un = {}, add = (o, h, v) => { o[h] = (o[h] || 0) + v; };
+  const A = RP.rg.foes.map(pos => pos && rgHands(pos, f)), x = A[RP.rg.k], M = st ? rgMU(x) : null; rgDrawFoes(A);
+  if (!M || !(RP.rg.hl === 'made' ? M.m : M.u)) RP.rg.hl = null;      /* подсвечивать нечего — показываем всё */
+  const hl = RP.rg.hl;
+  /* сетка: снизу вверх — готовые, неготовые; тусклые — убраны отбором на этой улице; тёмное — нет (вес, прошлые улицы, занятые карты) */
+  const all = {}, md = {}, un = {}, cm = {}, cu = {}, left = new Set(x.left), add = (o, h, v) => { o[h] = (o[h] || 0) + v; };
   for (const c of x.base) add(all, Range.cellOf(c), 1);
-  for (const c of x.left) add(!st || Range.ready(x.hit(c)) ? md : un, Range.cellOf(c), x.wf(c));
+  for (const c of x.here) add(!st || Range.ready(x.hit(c)) ? left.has(c) ? md : cm : left.has(c) ? un : cu, Range.cellOf(c), x.wf(c));
   $('#rgGrid').classList.toggle('ro', !own);
   for (const el of $('#rgGrid').children) {
-    const h = el.dataset.h, on = x.p.set.has(h) || x.p.solo.some(c => Range.cellOf(c) === h), n = all[h] || 0, m = hl === 'air' ? 0 : md[h] || 0, u = hl === 'made' ? 0 : un[h] || 0, w = on && x.w[h] || 0;
+    const h = el.dataset.h, on = x.p.set.has(h) || x.p.solo.some(c => Range.cellOf(c) === h), n = all[h] || 0, m = hl === 'air' ? 0 : md[h] || 0, u = hl === 'made' ? 0 : un[h] || 0, a = hl === 'air' ? 0 : cm[h] || 0, b = hl === 'made' ? 0 : cu[h] || 0, w = on && x.w[h] || 0;
     el.classList.toggle('on', on); el.classList.toggle('off', on && !(m + u)); el.classList.toggle('wt', !!w);
-    el.style.setProperty('--m', n ? Math.round(m / n * 100) + '%' : '0%'); el.style.setProperty('--u', n ? Math.round((m + u) / n * 100) + '%' : '0%');
+    [['--m', m], ['--u', m + u], ['--a', m + u + a], ['--b', m + u + a + b]].forEach(([q, v]) => el.style.setProperty(q, n ? Math.round(v / n * 100) + '%' : '0%'));
     if (w) el.dataset.w = w; else delete el.dataset.w;
-    el.title = on ? `${h}: вес ${w || 100}%` + (st ? `, готовых ${rgCnt(md[h] || 0)}, неготовых ${rgCnt(un[h] || 0)}` : '') + (own ? '\nКолёсико мыши — вес' : '') : h;
+    el.title = on ? `${h}: вес ${w || 100}%` + (st ? `, готовых ${rgCnt((md[h] || 0) + (cm[h] || 0))}, неготовых ${rgCnt((un[h] || 0) + (cu[h] || 0))}` : '') + (own ? '\nКолёсико мыши — вес' : '') : h;
   }
   const pre = Range.combos(x.p).reduce((a, c) => a + x.wf(c), 0), pct = pre / 13.26;
   $('#rgN').textContent = pre ? pct.toFixed(1).replace('.', ',') + '% рук' : 'пусто'; if (!rgSlide) $('#rgPct').value = Math.round(pct);
   for (const q of ['#rgPct', '#rgClear', '#rgText']) $(q).disabled = !own;
   if (document.activeElement !== $('#rgText')) $('#rgText').value = Range.format(x.p.set, x.p.solo, x.w);
   /* готовые / неготовые */
-  const U = st ? x.left.filter(c => !Range.ready(x.hit(c))) : [], su = x.sum(U), sa = st ? x.sum(x.left) : 0, sm = sa - su;
-  const dr = x.sum(U.filter(c => { const d = x.hit(c); return d.fd || d.oesd || d.gut; }));
-  rgSet($('#rgMade'), sa ? `<button data-l="made" class="${RP.rg.hl === 'made' ? 'on' : ''}" style="--c:var(--acc)" title="Пара или лучше. Нажмите, чтобы подсветить только их"><i></i><span>Готовые</span><b>${rgPc(sm / sa)}</b><em>комбинаций: ${rgCnt(sm)}</em></button>`
-    + `<button data-l="air" class="${RP.rg.hl === 'air' ? 'on' : ''}" style="--c:#fb923c" title="Без пары: дро, туз-хай, пусто. Нажмите, чтобы подсветить только их"><i></i><span>Неготовые</span><b>${rgPc(su / sa)}</b><em>комбинаций: ${rgCnt(su)}${dr ? ', дро ' + rgCnt(dr) : ''}</em></button>` : '');
+  const sa = M ? M.m + M.u : 0, cut = !!M && M.km + M.ku < sa - .01, box = (l, c, name, tip, n, k, dr) => `<button data-l="${l}" class="${RP.rg.hl === l ? 'on' : ''}" style="--c:${c}" title="${tip}. Нажмите, чтобы подсветить только их"><i></i><span>${name}</span><b>${rgPc(n / sa)}</b><em>комбинаций: ${rgCnt(n)}${cut ? ', оставлено ' + rgCnt(k) : dr ? ', дро ' + rgCnt(dr) : ''}</em></button>`;
+  rgSet($('#rgMade'), sa ? box('made', 'var(--acc)', 'Готовые', 'Пара или лучше', M.m, M.km) + box('air', '#fb923c', 'Неготовые', 'Без пары: дро, туз-хай, пусто', M.u, M.ku, M.dr) : '');
   rgDrawOdds(); rgDrawB(); rgDrawEq(A, f);
   /* попадания */
   const tot = x.sum(x.here);
@@ -154,11 +175,11 @@ function rgFace(i) {
   return { i, st: f.st, call, pot, need: call / (pot + call), by: by.p, ai: f.stack[by.p] < .05 || f.stack[h] - call < .05 };
 }
 function rgDrawOdds() {
-  const F = RP.x.F, P = RP.r.players, rows = RP.x.frames.map((_, i) => rgFace(i)).filter(Boolean), last = Math.max(...RP.x.frames.filter(q => q.k === 'act').map(q => q.st));
+  const F = RP.x.F, P = RP.r.players, rows = RP.x.frames.map((_, i) => rgFace(i)).filter(Boolean);
+  $('#rgOdds').hidden = !rows.length;                    /* против героя не ставили — показывать нечего */
   rgSet($('#rgOdds'), '<div class="rhs"><span>Пот-оддсы: сколько шансов нужно для колла</span></div>' + Replay.ST.map((t, s) => {
-    if (s > last) return '';
     const r = rows.filter(q => q.st === s);
-    return r.length ? r.map(q => `<div class="ro ${q.i === RP.i ? 'on' : ''}" data-i="${q.i}" title="Показать этот момент"><span>${t}</span><span>${esc(P[q.by].pos)}: колл ${F(q.call)} в банк ${F(q.pot)}</span><b>${rgPc(q.need)}</b></div>`).join('') : `<div class="ro no"><span>${t}</span><span>ставки против вас не было</span><b></b></div>`;
+    return r.map(q => `<div class="ro ${q.i === RP.i ? 'on' : ''}" data-i="${q.i}" title="Показать этот момент"><span>${t}</span><span>${esc(P[q.by].pos)}: колл ${F(q.call)} в банк ${F(q.pot)}</span><b>${rgPc(q.need)}</b></div>`).join('');
   }).join('') + (rows.some(q => q.st) ? '<div class="rhs"><span>Столько же блефов нужно у соперника, если вы бьёте только блефы</span></div>' : ''));
 }
 $('#rgOdds').onclick = e => { const i = e.target.closest('.ro')?.dataset.i; if (i) go(+i); };
