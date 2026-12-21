@@ -12,7 +12,7 @@ const dirRel = r => r === '' || /^(people|hands|hands\/[\w-]+|hands\/[\w-]+\/(no
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 class Hub {
-  /* o: { root, me, port, pass, onStatus(st), onChanged(), onRead(картинка) → { replay } | { error } } */
+  /* o: { root, me, port, pass, onStatus(st), onChanged(), onPeer(кто), onRead(картинка) → { replay } | { error } } */
   constructor(o) { Object.assign(this, o); this.fails = 0; this.last = 0; }
 
   /* кому принадлежит файл (как в sync.cjs scanMine) */
@@ -47,6 +47,10 @@ class Hub {
     let rel;
     try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/'); }
     catch { res.writeHead(400); return res.end(); }
+    /* кто пришёл: новая версия называет себя сама, у старой видно по его файлам */
+    const who = req.headers['x-razbor-id'] || (req.method === 'PUT' && /^people\/([\w-]+?)(\.files)?\.json$/.exec(rel) || [])[1] || '';
+    res.setHeader('X-Razbor-Id', this.me);
+    this.onPeer && this.onPeer(/^[\w-]{1,64}$/.test(who) ? who : '');
     const p = path.join(this.root, ...rel.split('/'));
     const mine = rel === `people/${this.me}.files.json`;
     const done = (code, body, h) => { res.writeHead(code, h); res.end(body); };

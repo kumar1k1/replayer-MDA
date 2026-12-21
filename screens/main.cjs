@@ -49,22 +49,45 @@ function openRoot(r) {
 let sync = null, hub = null, syncSt = { state: 'off' };
 const enc = s => safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(s).toString('base64') : 'p:' + Buffer.from(s).toString('base64');
 const dec = s => !s ? '' : s.startsWith('e:') ? safeStorage.decryptString(Buffer.from(s.slice(2), 'base64')) : Buffer.from(s.slice(2), 'base64').toString();
-function sendSync(s) { syncSt = { ...s, mode: settings.link?.mode || 'off' }; win?.webContents.send('syncStatus', syncSt); if (s.state === 'ok' && syncSt.mode === 'join') readWaiting(); }
+/* друг онлайн или офлайн. Главная: слышала его программу за последние 40 с (она заходит каждые 15 с). Подключённая: последний обмен удался.
+   settings.peers = { host: { id: когда был на связи }, join: {…} } — чтобы ник был виден и пока друг не в сети */
+let seenPeer = {}, joinOk = false, peerJson = '';
+const PEER_MS = +process.env.RAZBOR_TEST_PEER_MS || 40000, linkMode = () => settings.link?.mode || 'off';
+const others = () => { try { return fs.readdirSync(path.join(store.getRoot(), 'people')).filter(f => /^[\w-]+\.json$/.test(f)).map(f => f.slice(0, -5)).filter(x => x !== settings.me?.id); } catch { return []; } };
+function onPeer(id) {
+  const m = linkMode(), all = (settings.peers ||= {}), known = (all[m] ||= {}), now = Date.now();
+  if (!id) { const o = others(), k = Object.keys(known).sort((a, b) => known[b] - known[a]); id = k[0] || (o.length === 1 ? o[0] : ''); }   // старая версия себя не называет
+  if (!id || id === settings.me?.id) return;
+  seenPeer[id] = now;
+  if (now - (known[id] || 0) > 60000) { known[id] = now; writeSettings(settings); }
+  peersChanged();
+}
+function friends() {
+  const m = linkMode(); if (m === 'off') return [];
+  const known = settings.peers?.[m] || {}, now = Date.now(); let ids = Object.keys(known).sort((a, b) => known[b] - known[a]);
+  if (!ids.length) { const o = others(); if (o.length === 1) ids = o; }
+  ids = m === 'join' ? ids.slice(0, 1) : ids.filter((id, i) => !i || now - known[id] < 14 * 864e5);
+  return ids.map(id => ({ id, on: m === 'join' ? joinOk : now - (seenPeer[id] || 0) < PEER_MS, at: seenPeer[id] || known[id] || 0 }));
+}
+function pushSt() { syncSt.friends = friends(); peerJson = JSON.stringify(syncSt.friends.map(f => [f.id, f.on])); win?.webContents.send('syncStatus', syncSt); }
+function peersChanged() { if (JSON.stringify(friends().map(f => [f.id, f.on])) !== peerJson) pushSt(); }
+setInterval(() => { if (win && !win.isDestroyed() && linkMode() === 'host') peersChanged(); }, 3000);
+function sendSync(s) { syncSt = { ...s, mode: linkMode() }; if (s.state !== 'busy') joinOk = s.state === 'ok'; pushSt(); if (s.state === 'ok' && syncSt.mode === 'join') readWaiting(); }
 const toUrl2 = a => 'http://' + a.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') + (/:\d+$/.test(a.trim().replace(/\/.*$/, '')) ? '' : ':' + DEF_PORT);
 const DEF_PORT = 47800;
 async function startSync() {
-  sync?.stop(); sync = null; hub?.stop(); hub = null;
+  sync?.stop(); sync = null; hub?.stop(); hub = null; seenPeer = {}; joinOk = false;
   const l = settings.link;
   if (!l || l.mode === 'off' || !store.getRoot() || !settings.me) return sendSync({ state: 'off' });
   let pass; try { pass = dec(l.pass); } catch { pass = ''; }
   if (!pass) return sendSync({ state: 'err', msg: 'Задайте пароль в настройках' });
   if (l.mode === 'host') {
     hub = new Hub({ root: store.getRoot(), me: settings.me.id, port: +l.port || DEF_PORT, pass, onStatus: sendSync,
-      onChanged: () => win?.webContents.send('changed'), onRead: readForFriend });
+      onChanged: () => win?.webContents.send('changed'), onRead: readForFriend, onPeer });
     return hub.start();
   }
   sync = new Sync({ root: store.getRoot(), me: settings.me.id, url: toUrl2(l.addr || ''), login: 'razbor', pass, folder: '',
-    onStatus: sendSync, onPulled: () => win?.webContents.send('changed') });
+    onStatus: sendSync, onPeer, onPulled: () => win?.webContents.send('changed') });
   sync.start(15000);
 }
 const pubLink = () => { const l = settings.link || {}; return { mode: l.mode || 'off', port: l.port || DEF_PORT, addr: l.addr || '', hasPass: !!l.pass, ips: localIps() }; };

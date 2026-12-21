@@ -303,6 +303,16 @@
   @media (max-width:1180px) { #syncTxt { display:none; } }
   @media (max-width:1020px) { .logo h1 { display:none; } }
   @media (max-width:940px) { #meName { display:none; } }
+  #friends { display:flex; gap:12px; flex:0 0 auto; }
+  .fr { display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:600; color:var(--mute); white-space:nowrap; cursor:default; }
+  .fr b { font-weight:600; max-width:130px; overflow:hidden; text-overflow:ellipsis; }
+  .fr i { width:9px; height:9px; border-radius:50%; background:#f87171; flex:0 0 auto; } .fr em { font-style:normal; font-weight:500; font-size:12px; }
+  .fr.on { color:var(--text); } .fr.on i { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.22); } .fr.on em { color:#4ade80; }
+  /* рядом с ником друга места меньше — подписи убираем раньше */
+  @media (max-width:1300px) { .fr em { display:none; } .fr b { max-width:90px; } }
+  @media (max-width:1140px) { header:has(.fr) .logo h1, header:has(.fr) #meName { display:none; } }
+  @media (max-width:980px) { header:has(.fr) #syncBtn:not(.sy-err) { display:none; } }
+  @media (max-width:925px) { .fr b { max-width:66px; } }
   #syncBtn.sy-ok { color:var(--acc); }
   #syncBtn.sy-busy { color:var(--text2); }
   #syncBtn.sy-busy svg { animation:pulse 1s infinite; }
@@ -407,6 +417,7 @@
   <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария"><span>Без <span class="w">моего </span>комментария</span> <b>0</b></button>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск" title="Поиск по названию и комментариям"></label>
   <button class="btn-ghost sy-off" id="syncBtn"><svg class="i"><use href="#i-cloud"/></svg><span id="syncTxt"></span></button>
+  <span id="friends"></span>
   <button class="btn-ghost" id="meBtn" title="Ник, цвет и связь с другом"><span class="pdot" id="meDot"></span><span id="meName"></span><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
 
@@ -571,7 +582,7 @@ async function reload() {
   loading = true;
   try {
     const d = await api.loadAll();
-    people = d.people;
+    people = d.people; drawFriends();
     const known = new Set(hands.map(h => h.id)), firstLoad = !hands.length && !reload.done;
     reload.done = true;
     hands = d.hands.sort((a, b) => b.created - a.created);
@@ -1001,9 +1012,18 @@ function showSync(x) {
     : st.state === 'err' ? (st.mode === 'host' ? 'Связь не включена' : 'Нет связи')
     : st.state === 'host' ? 'Жду друга'
     : st.mode === 'host' ? 'Друг на связи · ' + hm(st.at) : 'Обновлено · ' + hm(st.at);
-  $('#syncTxt').textContent = t;
+  drawFriends();
+  $('#syncTxt').textContent = (st.friends || []).length && !(st.state === 'err' && (st.mode === 'host' || st.code === 401)) ? '' : st.code === 401 ? 'Неверный пароль' : t;
   b.className = 'btn-ghost sy-' + (st.state === 'host' ? 'busy' : st.state);
   b.title = st.state === 'err' ? st.msg : st.state === 'off' ? 'Связи с другом нет — нажмите, чтобы включить разбор вдвоём' : st.mode === 'host' ? 'Ваша программа главная' : 'Нажмите, чтобы синхронизировать сейчас';
+}
+/* ник друга в шапке: зелёный — онлайн, красный — офлайн */
+function drawFriends() {
+  $('#friends').innerHTML = (syncState.friends || []).map(f => {
+    const was = f.at ? ', был на связи ' + new Date(f.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    const n = people[f.id]?.name || 'Друг';
+    return `<span class="fr ${f.on ? 'on' : ''}" title="${esc(n)} — ${f.on ? 'онлайн' : 'офлайн' + was}"><i></i><b>${esc(n)}</b><em>${f.on ? 'онлайн' : 'офлайн'}</em></span>`;
+  }).join('');
 }
 $('#syncBtn').onclick = async () => {
   if (syncState.state === 'off' || syncState.mode === 'host' || (syncState.state === 'err' && syncState.code === 401)) { $('#meBtn').click(); return; }

@@ -44,8 +44,9 @@ class Sync {
   async req(method, rel, body, headers = {}) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
     try {
-      const r = await fetch(this.href(rel), { method, body, headers: { Authorization: this.auth, ...headers }, signal: ctl.signal });
+      const r = await fetch(this.href(rel), { method, body, headers: { Authorization: this.auth, 'X-Razbor-Id': this.me, ...headers }, signal: ctl.signal });
       if (r.status === 401) throw Object.assign(new Error('Неверный пароль'), { code: 401 });
+      if (r.ok && this.onPeer) this.onPeer(r.headers.get('x-razbor-id') || '');
       return r;
     } finally { clearTimeout(t); }
   }
