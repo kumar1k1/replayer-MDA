@@ -40,6 +40,11 @@ app.on('browser-window-created', (_, win) => win.webContents.once('did-finish-lo
   await pick(''); ok('тег снят', disk(mine) === undefined);
   ok('тег друга виден, меню нет', await js(`${E(foreign)}.querySelector('.tgb').textContent === 'Постфлоп' && !${E(foreign)}.querySelector('.tgm')`));
   ok('чужой тег не меняется', await js(`api.setTag('${foreign}', 'pre')`) === false && disk(foreign) === 'post');
+  /* переключатель вверху: только префлоп / только постфлоп, «Следующая» идёт по ним */
+  await pick('pre'); await js("select(null); $('#tagF [data-t=\"post\"]').click(); 1"); await wait(200);
+  ok('вверху «Постфлоп»: видна только раздача друга', await js(`${E(foreign)}.style.display === '' && ${E(mine)}.style.display === 'none' && $('#tagF .post b').textContent === '1' && $('#tagF .pre b').textContent === '1' && !$('#fbar').hidden`));
+  await js("$('#tagF [data-t=\"pre\"]').click(); $('#fNext').click(); 1"); await wait(300); ok('«Префлоп» и «Следующая» — открылась префлоп-раздача', await js(`cur === '${mine}' && ${E(foreign)}.style.display === 'none'`));
+  await js("$('#fOff').click(); 1"); await wait(200); ok('«Все раздачи» снимает переключатель', await js(`${E(foreign)}.style.display === '' && ${E(mine)}.style.display === '' && $('#fbar').hidden && $('#tagF [data-t=\"\"]').classList.contains('on')`));
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ');
   win.close();
 }));

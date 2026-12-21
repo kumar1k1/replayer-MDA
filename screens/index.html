@@ -274,6 +274,8 @@
   .cnt.has.cnew { color:#fde68a; border-color:rgba(251,191,36,.45); background:rgba(251,191,36,.1); }
   .cnt.has.cwait { color:#fdba74; border-color:rgba(251,146,60,.4); background:rgba(251,146,60,.08); }
   .cnt.on { box-shadow:0 0 0 2px currentColor; }
+  #tagF { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; flex:0 0 auto; } #tagF button { border:0; border-radius:0; background:none; padding:6px 11px; color:var(--mute); white-space:nowrap; } #tagF button + button { border-left:1px solid var(--line); }
+  #tagF button b { font-variant-numeric:tabular-nums; margin-left:2px; } #tagF button.on { color:#e5e7eb; background:rgba(255,255,255,.07); } #tagF button.pre.on { color:#93c5fd; background:rgba(96,165,250,.14); } #tagF button.post.on { color:#d8b4fe; background:rgba(192,132,252,.14); }
   #fbar { position:sticky; top:-26px; z-index:4; max-width:1000px; margin:-10px auto 16px; display:flex; align-items:center; gap:10px;
           padding:10px 12px 10px 16px; border-radius:12px; background:rgba(23,27,33,.92); backdrop-filter:blur(10px);
           border:1px solid var(--line2); box-shadow:var(--sh); }
@@ -463,6 +465,7 @@
   <span id="count"></span>
   <button class="cnt cnew" id="cNew" title="Раздачи и комментарии других, которые вы ещё не открывали">Новые <b>0</b></button>
   <button class="cnt cwait" id="cWait" title="Раздачи, где нет вашего текстового комментария"><span>Без <span class="w">моего </span>комментария</span> <b>0</b></button>
+  <span id="tagF" title="Показать только раздачи с этим тегом"><button data-t="">Все</button><button data-t="pre" class="pre">Префлоп <b></b></button><button data-t="post" class="post">Постфлоп <b></b></button></span>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Поиск" title="Поиск по названию и комментариям"></label>
   <button class="btn-ghost sy-off" id="syncBtn"><svg class="i"><use href="#i-cloud"/></svg><span id="syncTxt"></span></button>
   <span id="friends"></span>
@@ -705,7 +708,7 @@ async function putTag(h, t) {
   if (!await api.setTag(h.id, t)) return toast('Не удалось сохранить тег');
   const o = H(h.id) || h;
   if (t) o.tag = t; else delete o.tag;
-  const el = document.querySelector('.hand[data-id="' + h.id + '"]'); if (el) drawTag(o, el);
+  const el = document.querySelector('.hand[data-id="' + h.id + '"]'); if (el) drawTag(o, el); filter();
   filter();
 }
 document.addEventListener('click', e => closeTags(e.target.closest('.tg')));
@@ -746,7 +749,9 @@ function lastOther(h) {                // последнее, что сдела�
 }
 const isNew = h => { const t = lastOther(h).t; return t > 0 && t > ((h.seen || {})[me.id] || 0); };
 const needsMine = h => !h.notes.some(n => n.author === me.id && (n.text || '').trim());
-const inMode = h => mode === 'new' ? isNew(h) : mode === 'wait' ? needsMine(h) : true;
+let tagF = localStorage.getItem('tagF') || '';      // '' | pre | post — только раздачи с этим тегом
+const inMode = h => (!tagF || h.tag === tagF) && (mode === 'new' ? isNew(h) : mode === 'wait' ? needsMine(h) : true);
+$('#tagF').onclick = e => { const b = e.target.closest('button'); if (!b) return; tagF = b.dataset.t; localStorage.setItem('tagF', tagF); filter(); $('#feed').scrollTop = 0; };
 async function markSeen(h) {
   if (!h || !isNew(h)) return;
   const ts = Math.max(Date.now(), lastOther(h).t + 1);   // часы компьютеров могут не совпадать
@@ -756,14 +761,14 @@ async function markSeen(h) {
 }
 function setMode(m) { mode = mode === m ? null : m; filter(); $('#feed').scrollTop = 0; }
 function nextHand() {
-  const list = hands.filter(h => h.id !== cur && (mode ? inMode(h) : isNew(h) || needsMine(h)));
-  if (!list.length) return toast(mode === 'wait' ? 'Все раздачи прокомментированы' : 'Новых раздач нет');
+  const list = hands.filter(h => h.id !== cur && (mode || tagF ? inMode(h) : isNew(h) || needsMine(h)));
+  if (!list.length) return toast(tagF && !mode ? 'Других раздач с этим тегом нет' : mode === 'wait' ? 'Все раздачи прокомментированы' : 'Новых раздач нет');
   const ci = hands.findIndex(h => h.id === cur);
   select((list.find(h => hands.indexOf(h) > ci) || list[0]).id);
 }
 $('#cNew').onclick = () => setMode('new');
 $('#cWait').onclick = () => setMode('wait');
-$('#fOff').onclick = () => { mode = null; filter(); };
+$('#fOff').onclick = () => { mode = null; tagF = ''; localStorage.setItem('tagF', ''); filter(); };
 $('#fNext').onclick = nextHand;
 $('#fAll').onclick = async () => {
   const list = hands.filter(isNew);
@@ -786,9 +791,11 @@ function filter() {
   $('#cNew b').textContent = nNew; $('#cWait b').textContent = nWait;
   $('#cNew').classList.toggle('has', nNew > 0); $('#cWait').classList.toggle('has', nWait > 0);
   $('#cNew').classList.toggle('on', mode === 'new'); $('#cWait').classList.toggle('on', mode === 'wait');
-  $('#fbar').hidden = !mode;
+  for (const b of document.querySelectorAll('#tagF button')) { b.classList.toggle('on', b.dataset.t === tagF); const k = b.querySelector('b'); if (k) k.textContent = hands.filter(h => h.tag === b.dataset.t).length; }
+  $('#fbar').hidden = !mode && !tagF;
   $('#fAll').style.display = mode === 'new' && nNew ? '' : 'none';
-  $('#fTxt').innerHTML = mode === 'new' ? `Показаны новые: <b>` + nNew + `</b>` : mode === 'wait' ? `Показаны раздачи без вашего комментария: <b>` + nWait + `</b>` : '';
+  const nTag = hands.filter(inMode).length, tl = tagF ? (TAGS[tagF] || '').toLowerCase() : '';
+  $('#fTxt').innerHTML = mode === 'new' ? `Показаны новые${tl ? ' (' + tl + ')' : ''}: <b>` + nTag + `</b>` : mode === 'wait' ? `Показаны раздачи без вашего комментария${tl ? ' (' + tl + ')' : ''}: <b>` + nTag + `</b>` : tagF ? `${TAGS[tagF]}: <b>` + nTag + `</b>` : '';
   $('#count').textContent = q ? `` + shown + ` из ` + hands.length : hands.length + ' ' + plural(hands.length);
 }
 
