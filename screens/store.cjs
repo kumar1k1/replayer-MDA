@@ -62,12 +62,14 @@ function loadAll() {
       const n = f.endsWith('.json') && readJson(path.join(d, 'notes', f));
       if (n && n.author && (n.text || '').trim()) notes.push(n);
     }
+    const ranges = {};
+    for (const f of ls(path.join(d, 'ranges'))) { const n = f.endsWith('.json') && readJson(path.join(d, 'ranges', f)); if (n && n.author && n.r) ranges[n.author] = n.r; }
     const seen = {};                       // кто когда открывал раздачу: seen/<автор>.json
     for (const f of ls(path.join(d, 'seen'))) {
       const n = f.endsWith('.json') && readJson(path.join(d, 'seen', f));
       if (n && n.author) seen[n.author] = n.seen;
     }
-    hands.push({ ...h, imgPath: path.join(d, h.img), notes, seen,
+    hands.push({ ...h, imgPath: path.join(d, h.img), notes, seen, ranges,
       att: metaList(path.join(d, 'att')), voice: metaList(path.join(d, 'voice')) });
   }
   return { root, people, hands };
@@ -118,6 +120,11 @@ function delMedia(kind, id, mid, author) {   // только своё
   if (m && m.file) try { fs.unlinkSync(path.join(d, path.basename(m.file))); } catch {}
   return true;
 }
+function setRanges(id, author, r) {      // диапазоны соперников: у каждого свои
+  const p = path.join(hdir(id), 'ranges', okId(author) + '.json');
+  if (!r || !Object.keys(r).length) { try { fs.unlinkSync(p); } catch {} return true; }
+  writeJson(p, { author, updated: Date.now(), r }); return true;
+}
 function setSeen(id, author, ts) {
   writeJson(path.join(hdir(id), 'seen', okId(author) + '.json'), { author, seen: ts || Date.now() }); return true;
 }
@@ -161,5 +168,5 @@ function copyFrom(dir) {
   }
   return n;
 }
-module.exports = { countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
+module.exports = { setRanges, countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };

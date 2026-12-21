@@ -83,7 +83,7 @@ function openReplay(id) {
   if (!small) cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 /* столу в карточке тесно (маленькое окно или рядом открыт комментарий) — реплеер занимает всё окно программы */
-const tight = el => !el || el.clientWidth < 640 || innerHeight < 640;
+const tight = el => !!RP.rg || !el || el.clientWidth < 640 || innerHeight < 640;
 let rpWinW = innerWidth, rpWinH = innerHeight;
 new ResizeObserver(() => {
   const win = innerWidth !== rpWinW || innerHeight !== rpWinH; rpWinW = innerWidth; rpWinH = innerHeight;
@@ -102,6 +102,7 @@ function setFull(on) {
 function closeReplay() {
   stopPlay();
   document.querySelector('.hand.playing')?.classList.remove('playing');
+  rgClose();
   document.body.append($('#rp'));       // карточку могут удалить — реплеер должен остаться
   $('#rp').hidden = true; $('#rp').classList.remove('full'); RP.id = null;
 }
@@ -170,6 +171,7 @@ function drawFrame() {
   $('#rpPot').style.visibility = f.pot > 0 ? '' : 'hidden';
   $('#rpCap').textContent = Replay.ST[f.st] + (f.k === 'act' ? ' · ' + (P[f.p].name || P[f.p].pos) + ': ' + low(f.text) : f.k === 'back' ? ' · ' + low(f.text) : end ? ' · ' + f.text : '');
   $('#rpRange').max = RP.x.frames.length - 1; $('#rpRange').value = RP.i;
+  if (RP.rg) rgDraw();
   document.querySelectorAll('#rpSt button').forEach(b => { const s = +b.dataset.s; b.disabled = !RP.x.frames.some(q => q.st === s); b.classList.toggle('on', s === f.st); });
 }
 
@@ -194,7 +196,7 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if (k !== 'Escape' && e.target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
   e.stopImmediatePropagation();
-  if (k === 'Escape') closeReplay();
+  if (k === 'Escape') { if (RP.rg) rgToggle(false); else closeReplay(); }
   else if (k === 'ArrowRight' || k === 'ArrowDown') $('#rpNext').onclick();
   else if (k === 'ArrowLeft' || k === 'ArrowUp') $('#rpPrev').onclick();
   else if (k === ' ') togglePlay();

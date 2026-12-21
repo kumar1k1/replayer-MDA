@@ -24,7 +24,7 @@
       "replay.js",
       "replayer.js",
       "read.cjs",
-      "textform.cjs",
+      "textform.cjs", "range.js", "rangeui.js",
       "icon.png"
     ],
     "directories": {

@@ -375,6 +375,28 @@
   #rpCtl { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px 16px; }
   #rpCtl button { height:42px; min-width:42px; justify-content:center; padding:0 11px; line-height:1; }
   #rpPlay { width:56px; background:var(--acc); border-color:var(--acc); color:#04140d; }
+  #rg { width:min(430px, 46vw); flex:0 0 auto; border-left:1px solid var(--line); padding:12px 16px 18px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; font-size:13px; }
+  #rg[hidden] { display:none; }
+  #rpLeft { container:rpl / inline-size; }
+  @container rpl (max-width:760px) { #rpRange { display:none; } }
+  @container rpl (max-width:600px) { #rpCtl { gap:5px; padding:8px 8px 12px; flex-wrap:wrap; } #rpCtl button { height:34px; min-width:34px; padding:0 9px; font-size:12.5px; } #rpSt { flex-basis:100%; justify-content:center; } }
+  @media (max-width:1050px) { #rg { width:370px; padding:10px 12px; } #rgGrid i { font-size:9.5px; } .rh { grid-template-columns:150px 1fr 44px 28px; } }
+  #rgBtn.on { border-color:var(--acc); color:var(--acc); }
+  #rgHead { display:flex; align-items:center; gap:10px; font-weight:650; font-size:15px; } #rgHead select { flex:1; min-width:0; height:34px; border-radius:9px; background:var(--bg); color:var(--text); border:1px solid var(--line2); padding:0 8px; }
+  #rgAuthors { display:flex; gap:6px; } #rgAuthors:empty { display:none; } #rgAuthors button { padding:5px 11px; font-size:12.5px; } #rgAuthors button.on { border-color:var(--c); color:var(--c); }
+  #rgGrid { display:grid; grid-template-columns:repeat(13, 1fr); gap:2px; user-select:none; touch-action:none; }
+  #rgGrid i { font-style:normal; font-size:10.5px; font-weight:600; aspect-ratio:1/.86; display:flex; align-items:center; justify-content:center; border-radius:4px; background:#171b21; color:#6b7280; cursor:pointer; }
+  #rgGrid i.p { background:#1d2430; } #rgGrid i:hover { outline:1px solid var(--acc); }
+  #rgGrid i.on { color:#04140d; background:linear-gradient(to top, var(--acc) var(--k, 100%), #27705a var(--k, 100%)); }
+  #rgGrid i.off { color:#8fcab5; background:#1c4a3b; }
+  #rgGrid.ro i { cursor:default; }
+  #rgTop { display:flex; align-items:center; gap:10px; } #rgPct { flex:1; accent-color:var(--acc); } #rgN { white-space:nowrap; font-weight:600; } #rgClear { padding:4px 9px; font-size:12.5px; }
+  #rg .box { flex:0 0 auto; } #rgText { font-size:13px; padding:9px 12px; width:100%; } #rg .box.bad { border-color:var(--red); }
+  #rgEq { padding:10px 13px; border-radius:11px; background:rgba(255,255,255,.04); line-height:1.5; } #rgEq b.big { font-size:19px; color:var(--acc); } #rgEq b.minus { color:var(--red); } #rgEq .sub { display:block; }
+  #rgHits { display:flex; flex-direction:column; gap:3px; } #rgHits:empty { display:none; }
+  .rh { display:grid; grid-template-columns:172px 1fr 46px 34px; align-items:center; gap:8px; padding:4px 7px; border-radius:7px; cursor:pointer; } .rh:hover { background:rgba(255,255,255,.05); } .rh.on { background:color-mix(in srgb, var(--acc) 15%, transparent); }
+  .rh u { height:9px; border-radius:5px; background:#1f2630; text-decoration:none; overflow:hidden; } .rh u i { display:block; height:100%; background:#60a5fa; } .rh.dr u i { background:var(--acc); } .rh b, .rh em { text-align:right; font-style:normal; } .rh em { color:var(--mute); }
+  .rhs { display:flex; justify-content:space-between; gap:8px; color:var(--mute); font-size:12px; margin-top:6px; } .rhs button { padding:2px 8px; font-size:12px; }
   #rpRange { flex:1; max-width:340px; accent-color:var(--acc); }
   #rpSt { display:flex; gap:4px; }
   #rpSt button.on { border-color:var(--acc); color:var(--acc); }
@@ -462,7 +484,7 @@
 
 <div id="rp" hidden>
   <div id="rpTop"><button id="rpBack" title="Назад к скриншоту (Esc)"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-    <span id="rpTitle"></span><button id="rpAgain">Прочитать заново</button></div>
+    <span id="rpTitle"></span><button id="rgBtn" title="С какими руками мог играть соперник и какие у вас шансы">Диапазон</button><button id="rpAgain">Прочитать заново</button></div>
   <div id="rpWarn" hidden></div>
   <div id="rpMain">
     <div id="rpLeft">
@@ -475,7 +497,15 @@
         <button id="rpNext" title="Шаг вперёд (→)"><svg class="i"><use href="#i-r"/></svg></button><button id="rpLast" title="В конец (End)">»</button>
         <input type="range" id="rpRange" min="0" value="0"></div>
     </div>
-
+    <aside id="rg" hidden>
+      <div id="rgHead"><span>Диапазон</span><select id="rgWho"></select><button class="btn-ghost" id="rgX" title="Закрыть диапазон (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div id="rgAuthors"></div>
+      <div id="rgGrid"></div>
+      <div id="rgTop"><input type="range" id="rgPct" min="0" max="100" step="1" value="0" title="Самые сильные руки"><b id="rgN"></b><button class="btn-ghost" id="rgClear">Очистить</button></div>
+      <div class="box"><input id="rgText" placeholder="Например: 77+, ATs+, KQo" spellcheck="false" autocomplete="off"></div>
+      <div id="rgEq"></div>
+      <div id="rgHits"></div>
+    </aside>
   </div>
 </div>
 <div id="rk" hidden><div class="dlg">
@@ -532,6 +562,7 @@
 <input type="file" id="fileAtt" accept="image/*" multiple hidden>
 
 <script src="replay.js"></script>
+<script src="range.js"></script>
 <script>
 'use strict';
 /* Данные — в папке на диске (store.cjs через window.api). Раздача:
@@ -1039,5 +1070,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 <script src="replayer.js"></script>
+<script src="rangeui.js"></script>
 </body>
 </html>

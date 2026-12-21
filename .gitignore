@@ -26,3 +26,6 @@ tgbot/whisper/
 screens/dist/
 
 stakes/dist/
+
+# настройки окна просмотра — только на ПК
+.claude/

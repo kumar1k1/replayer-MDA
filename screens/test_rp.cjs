@@ -77,7 +77,7 @@ async function go(win) {
   await js(`select(null)`); await wait(400); const [W0, H0] = win.getSize();
   win.setSize(900, 600); ok('окно уменьшили — на всё окно', await until(`$('#rp').classList.contains('full') && $('#rp').offsetWidth === innerWidth`)); await shot('RPSMALL');
   win.setSize(W0, H0); ok('окно увеличили — снова в ленте', await until(`!$('#rp').classList.contains('full') && RP.i === 8`));
-  ok('сверху только «назад» и «Прочитать заново»', await js(`[...document.querySelectorAll('#rpTop button')].map(b => b.id).join()`) === 'rpBack,rpAgain'); await shot('RPTOP');
+  ok('сверху «назад», «Диапазон» и «Прочитать заново»', await js(`[...document.querySelectorAll('#rpTop button')].map(b => b.id).join()`) === 'rpBack,rgBtn,rpAgain'); await shot('RPTOP');
   await js(`$('#rpBack').click(); 1`); ok('стрелка назад возвращает скриншот', await js(`$('#rp').hidden && getComputedStyle(document.querySelector('.hand[data-id="${ids[0]}"] .pic')).display !== 'none'`));
   const wr = JSON.parse(JSON.stringify(HANDS[0])); wr.streets[1].acts[1].v = 5; store.setReplay(ids[0], wr, 'userAAA1'); await js(`reload()`);
   await js(`openReplay('${ids[0]}'); 1`); ok('не сошлось — видно замечание', await js(`!$('#rpWarn').hidden`));
@@ -112,5 +112,13 @@ async function go(win) {
   await js(`closeReplay(); 1`);
   await js(`api.setTag('${ids[0]}', 'post')`); ok('тег не стирает реплеер', !!disk(ids[0]).replay);
   ok('кнопка готового реплеера зелёная', await js(`${btn(ids[0])}.classList.contains('has')`)); await wait(1200); await shot('FEED');
+  /* диапазон соперника */
+  await js(`openReplay('${ids[4]}'); $('#rgBtn').click(); $('#rgText').value = '77+, ATs+, AQo+'; $('#rgText').dispatchEvent(new Event('change')); 1`); await wait(300);
+  ok('диапазон: панель открыта на всё окно, клетки отмечены', await js(`$('#rp').classList.contains('full') && !$('#rg').hidden && document.querySelectorAll('#rgGrid .on').length`) === 14, await js(`document.querySelectorAll('#rgGrid .on').length`));
+  const od = await js(`(async () => { const o = []; for (let k = 0; k < RP.x.frames.length; k++) { go(k); await new Promise(r => setTimeout(r, 130)); const t = $('#rgEq').textContent; if (t.includes('Для колла')) o.push(t); if (/NaN|undefined/.test(t + $('#rgHits').textContent)) o.push('мусор'); } return o; })()`);
+  ok('диапазон: доплата 10 927 в банк 19 097 — нужно 36,4%', od.length === 2 && od[1].includes('Для колла 10 927 в банк 19 097 нужно 36,4% — не хватает') && od[0].includes('ориентир'), od);
+  await js(`$('#rgX').click(); 1`); await wait(300); const rf = path.join(root, 'hands', ids[4], 'ranges', 'userAAA1.json');
+  ok('диапазон: сохранён в раздаче, панель закрыта', fs.existsSync(rf) && Object.values(JSON.parse(fs.readFileSync(rf, 'utf8')).r)[0].t === '77+, ATs+, AQo+' && await js(`$('#rg').hidden && !$('#rp').hidden`));
+  await js(`reload()`); await js(`$('#rgBtn').click(); 1`); ok('диапазон: после обновления на месте', await js(`$('#rgText').value`) === '77+, ATs+, AQo+'); await js(`$('#rgX').click(); 1`);
   console.log(bad ? 'ОШИБОК: ' + bad : 'ВСЁ СОШЛОСЬ'); srv.close(); win.close();
 }

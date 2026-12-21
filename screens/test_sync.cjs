@@ -47,7 +47,7 @@ const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   ok(d.people[A.id]?.name === 'Дима', 'имя и цвет Димы пришли');
 
   console.log('3. Саша комментирует и добавляет свою раздачу');
-  store.setNote(h1, B.id, 'ответ Саши');
+  store.setNote(h1, B.id, 'ответ Саши'); store.setRanges(h1, B.id, { BTN: { t: '77+', f: {} } });
   store.setSeen(h1, B.id);
   const h3 = store.addHand({ author: B.id, buf: png, ext: 'png', title: 'раздача Саши' });
   st = await run(sB);
@@ -60,6 +60,7 @@ const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   ok(x.notes.some(n => n.author === B.id && n.text === 'ответ Саши'), 'комментарий Саши у Димы');
   ok(d.hands.some(h => h.id === h3), 'раздача Саши у Димы');
   ok(x.seen[B.id] > 0, 'видно, что Саша открыл раздачу');
+  ok(x.ranges[B.id]?.BTN?.t === '77+', 'диапазон Саши у Димы');
 
   console.log('5. Дима удаляет свою раздачу и скрин, правит комментарий');
   store.delHand(h2, A.id);

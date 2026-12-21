@@ -17,7 +17,7 @@ function writeAtomic(p, data) {
   const t = p + '.tmp' + process.pid;
   fs.writeFileSync(t, data); fs.renameSync(t, p);
 }
-const safeRel = r => typeof r === 'string' && /^(hands\/[\w-]+\/([\w.-]+|(notes|seen|att|voice)\/[\w.-]+)|people\/[\w-]+\.json)$/.test(r);
+const safeRel = r => typeof r === 'string' && /^(hands\/[\w-]+\/([\w.-]+|(notes|seen|att|voice|ranges)\/[\w.-]+)|people\/[\w-]+\.json)$/.test(r);
 
 class Sync {
   /* o: { root, me, url, login, pass, folder, onStatus(st), onPulled() } */
@@ -96,7 +96,7 @@ class Sync {
     for (const id of ls(path.join(this.root, 'hands'))) {
       const d = path.join(this.root, 'hands', id), h = readJson(path.join(d, 'hand.json'));
       if (h && h.author === me) { add(`hands/${id}/hand.json`); if (h.img) add(`hands/${id}/${h.img}`); }
-      for (const k of ['notes', 'seen']) if (fs.existsSync(path.join(d, k, me + '.json'))) add(`hands/${id}/${k}/${me}.json`);
+      for (const k of ['notes', 'seen', 'ranges']) if (fs.existsSync(path.join(d, k, me + '.json'))) add(`hands/${id}/${k}/${me}.json`);
       for (const k of ['att', 'voice']) for (const f of ls(path.join(d, k))) {
         if (!f.endsWith('.json')) continue;
         const m = readJson(path.join(d, k, f));

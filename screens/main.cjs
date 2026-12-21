@@ -170,6 +170,7 @@ ipcMain.handle('replaySetKey', (_, k) => {
 ipcMain.handle('replayShare', (_, v) => { settings.shareRead = !!v; writeSettings(settings); return true; });
 ipcMain.handle('replayRead', (_, id, precise) => readHand(id, precise));
 ipcMain.handle('setSeen', (_, id, ts) => store.setSeen(id, settings.me.id, ts));
+ipcMain.handle('setRanges', (_, id, r) => store.setRanges(id, settings.me.id, r));
 ipcMain.handle('setNote', (_, id, t) => store.setNote(id, settings.me.id, t));
 ipcMain.handle('addMedia', (_, kind, id, o) => store.addMedia(kind === 'voice' ? 'voice' : 'att', id, { ...o, author: settings.me.id }));
 ipcMain.handle('delMedia', (_, kind, id, mid) => store.delMedia(kind === 'voice' ? 'voice' : 'att', id, mid, settings.me.id));
