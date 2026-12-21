@@ -80,16 +80,29 @@ function openReplay(id) {
   $('#rpEdit').style.display = $('#rpAgain').style.display = h.author === me.id ? '' : 'none';
   $('#rpEdit').classList.remove('on');
   $('#rp').hidden = false; $('#rp').classList.remove('shot');
-  setFull(false);
+  const small = tight(cardOf(id));
+  setFull(small);
   build(0);
-  cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (!small) cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
+/* столу в карточке тесно (маленькое окно или рядом открыт комментарий) — реплеер занимает всё окно программы */
+const tight = el => !el || el.clientWidth < 640 || innerHeight < 640;
+let rpWinW = innerWidth, rpWinH = innerHeight;
+new ResizeObserver(() => {
+  const win = innerWidth !== rpWinW || innerHeight !== rpWinH; rpWinW = innerWidth; rpWinH = innerHeight;
+  if (!RP.id) return;
+  const el = cardOf(RP.id), small = tight(el), full = $('#rp').classList.contains('full');
+  $('#rpFull').hidden = full && small;
+  if (full || !small) return;
+  if (win) setFull(true); else closeReplay();      // окно уменьшили — на всё окно; открыли комментарий — вернуть скриншот
+}).observe($('#feed'));
 function setFull(on) {
   const rp = $('#rp'), el = cardOf(RP.id);
   rp.classList.toggle('full', on);
   if (on) document.body.append(rp); else el.insertBefore(rp, el.querySelector('.cap'));
   el?.classList.toggle('playing', !on);
   $('#rpFull').textContent = on ? 'Свернуть' : 'На весь экран';
+  $('#rpFull').hidden = on && tight(el);
 }
 function closeReplay() {
   stopPlay();
@@ -220,7 +233,7 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if (k !== 'Escape' && e.target.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
   e.stopImmediatePropagation();
-  if (k === 'Escape') { if ($('#rp').classList.contains('full')) $('#rpFull').click(); else closeReplay(); }
+  if (k === 'Escape') { if ($('#rp').classList.contains('full') && !$('#rpFull').hidden) $('#rpFull').click(); else closeReplay(); }
   else if (k === 'ArrowRight' || k === 'ArrowDown') $('#rpNext').onclick();
   else if (k === 'ArrowLeft' || k === 'ArrowUp') $('#rpPrev').onclick();
   else if (k === ' ') togglePlay();

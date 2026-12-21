@@ -364,6 +364,7 @@
   .seat.hero .say { top:auto; bottom:20px; left:100%; margin:0 0 0 10px; }
   .say:empty { display:none; }
   @container (max-width:860px) { .seat { width:98px; } .plate .nm { font-size:12px; } .chip-bet { font-size:12px; } #rpBoard .cd { width:42px; height:60px; } }
+  @container (max-height:500px) { .seat .cards { height:34px; } .seat .cd { height:38px; } .seat.hero .cards { height:46px; } .seat.hero .cd { width:38px; height:52px; } .plate { padding-top:3px; padding-bottom:3px; } #rpBoard { min-height:56px; } #rpBoard .cd { width:40px; height:56px; } #rpMid { gap:6px; } }
   #rp.edit #rpRange, #rp.edit #rpFirst, #rp.edit #rpLast { display:none; }
   .say.bet, .say.raise { background:var(--gold); color:#1c1404; } .say.call { background:#2563eb; } .say.win { background:var(--acc); color:#04140d; }
   .chip-bet { position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:5px; font-size:13.5px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -388,7 +389,8 @@
   .er select option { background:var(--surface2); } .er .ck { display:flex; align-items:center; gap:4px; white-space:nowrap; } .er .ck input { width:auto; } .er button { padding:6px; }
   #rk { position:fixed; inset:0; z-index:80; background:rgba(3,4,6,.8); backdrop-filter:blur(6px); display:grid; place-items:center; }
   #rkErr { color:#fca5a5; font-size:13px; margin-right:auto; }
-  @media (max-width:1250px) { .seat { width:116px; } }
+  #rpFull[hidden] { display:none; }
+  @media (max-width:1250px) { #rp.edit #rpLeft { display:none; } #rp.edit #rpShotBox { flex:1; } }
 </style>
 </head>
 <body>
