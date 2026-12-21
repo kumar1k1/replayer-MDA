@@ -143,7 +143,7 @@ function drawSeats() {
     const a = Math.PI / 2 + (i - me0) * 2 * Math.PI / n, cx = Math.cos(a), cy = Math.sin(a);
     const at = (kx, ky) => `left:${(50 + cx * kx).toFixed(2)}%;top:${(50 + cy * ky).toFixed(2)}%`;
     return `<div class="seat ${p.hero ? 'hero' : ''}" data-p="${i}" style="${at(41, 38)}"><div class="cards"></div>
-        <div class="plate"><div class="nm">${esc(p.name || p.pos)}</div><div class="st"></div></div><span class="ps">${esc(p.pos)}</span></div>
+        <div class="plate">${p.bounty > 0 ? `<span class="bty" title="Баунти игрока">${esc(RP.r.bountyCur || '$')}${String(+p.bounty).replace('.', ',')}</span>` : ''}<div class="nm">${esc(p.name || p.pos)}</div><div class="st"></div></div><span class="ps">${esc(p.pos)}</span></div>
       <div class="chip-bet" data-b="${i}" style="${at(25, 21)}"></div>
       ${p.pos === 'BTN' ? `<div class="dbtn" style="${at(31, 30)};margin-left:${cx > .1 ? -46 : 46}px">D</div>` : ''}`;
   }).join('');

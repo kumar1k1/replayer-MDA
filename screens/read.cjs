@@ -16,7 +16,8 @@ const pos = { type: 'string', enum: POS };
 const SCHEMA = obj({
   readable: { type: 'boolean' }, layout: { type: 'string', enum: ['table', 'text'] }, title: { type: 'string' }, unit: { type: 'string', enum: ['bb', 'chips'] },
   sb: { type: 'number' }, bb: { type: 'number' }, ante: { type: 'number' }, bbChips: nul('number'),
-  players: arr(obj({ name: { type: 'string' }, pos, stack: nul('number'), cards: arr({ type: 'string' }), hero: { type: 'boolean' } })),
+  bountyCur: { type: 'string' },
+  players: arr(obj({ name: { type: 'string' }, pos, stack: nul('number'), bounty: nul('number'), cards: arr({ type: 'string' }), hero: { type: 'boolean' } })),
   streets: arr(obj({ pot: nul('number'), acts: arr(obj({ pos: { type: 'string', enum: [...POS, '?'] }, a: { type: 'string', enum: ['fold', 'folds', 'check', 'call', 'bet', 'raise'] }, v: nul('number'), ai: { type: 'boolean' } })), cards: arr({ type: 'string' }) })),
   board: arr({ type: 'string' }),
   shown: arr(obj({ pos, cards: arr({ type: 'string' }) })),
@@ -31,7 +32,8 @@ LAYOUT "table". The top part shows the table, the bottom part lists the actions 
 - unit: "bb" if the amounts are written in BB, otherwise "chips". Copy every amount as printed; "12,753" is 12753 and "0.5 BB" is 0.5.
 - ante: the number printed for all antes together ("Все анте 480" is 480); do not divide it by the number of players.
 - bbChips: only when unit is "bb": the size of the big blind in chips, if the screenshot prints it (for example a level "250/500" gives 500). Otherwise null. Never guess it, and never take it from the buy-in, the tournament name or the tournament number.
-- players: everyone at the table, clockwise as seen on the screen, starting with the hero, who sits at the bottom centre. Skip empty seats. stack is the number under the name on the table. Labels above an avatar with a currency sign are bounties, and the number in a badge beside it is a statistic; ignore both.
+- players: everyone at the table, clockwise as seen on the screen, starting with the hero, who sits at the bottom centre. Skip empty seats. stack is the number under the name on the table. bounty: the amount in the label with a currency sign above that player's avatar ("$12.5" is 12.5, "€3" is 3); null if the player has no such label. The number in a badge beside it is a statistic; ignore it.
+- bountyCur: the currency sign of the bounty labels ("$", "€"…); empty if there are no bounty labels.
 - pos: the position badge in the action columns (UTG, UTG1, MP, MP1, CO, BTN, SB, BB). The hero's own actions are yellow bubbles on the right side of a column, without a name or badge; work out the hero's position from the seat order and the dealer button "D".
 - cards: rank then suit letter, for example "Kd", "Th", "6s"; ten is "T". Give cards only where they are face up; otherwise an empty array. Read each suit from its symbol, not only from its colour.
 - streets: exactly four, preflop to river; leave their cards empty. pot is the number under the column heading. acts are all actions top to bottom, hero included. v is the printed amount, null for fold and check. ai is true when "Олл-ин" is attached to that action. Skip time-bank cards ("10s") and cards shown at showdown: they are not actions.
@@ -40,7 +42,7 @@ LAYOUT "table". The top part shows the table, the bottom part lists the actions 
 - win: who wins and how much.
 
 LAYOUT "text". The same JSON, but read it this way (the interface is usually Russian: фолд = fold, чек = check, колл = call, бет = bet, рейз до = raise to, алл-ин = all-in, Префлоп / Флоп / Турн / Ривер = the four streets, Результат / Шоудаун = result / showdown):
-- readable is true. title: empty. unit: "bb". bbChips: null.
+- readable is true. title: empty. unit: "bb". bbChips: null. bounty: null for every player. bountyCur: empty.
 - sb and bb: the blinds in chips from the heading, "150/300" gives sb 150 and bb 300. ante: 0.
 - players: every row of the list, top to bottom. pos is the first column. stack is the white number in chips, not the "bb" value next to it. Ignore the last column such as 39/23. The hero is the row marked "(Герой", in green; write the name without that mark.
 - streets: exactly four. pot is the number after the comma under the street name ("8 игроков, 2.7" gives 2.7); null if the street is absent. A street can have cards and no actions.

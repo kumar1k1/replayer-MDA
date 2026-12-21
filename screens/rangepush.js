@@ -16,8 +16,8 @@ function rgBounty(i) {
   const S = rgNum(b.S), start = rgNum(b.st) || 1, k = rgNum(b.k) || .25, size = r.unit === 'bb' ? RP.x.size || rgNum(b.bb) : 1;
   if (!S) return { v: 0, why: 'впишите стартовый стек' };
   if (!size) return { v: 0, why: 'впишите размер большого блайнда' };
-  const N = rgNum(b.N), R = rgNum(b.left), foe = rgNum(b.b?.[pos]) || start;
-  return { v: Range.bounty({ k, S, m: foe / start, r: N && R ? Math.min(1, R / N) : 1, hu: R === 2, own: (rgNum(b.own) || start) / start }) / size };
+  const N = rgNum(b.N), R = rgNum(b.left), foe = rgNum(b.b?.[pos]) || +r.players[i].bounty || start;
+  return { v: Range.bounty({ k, S, m: foe / start, r: N && R ? Math.min(1, R / N) : 1, hu: R === 2, own: (rgNum(b.own) || +r.players[h].bounty || start) / start }) / size };
 }
 function rgDrawB() {
   const b = rgB(), own = rgOwn(), F = RP.x.F, pos = rgPos(); $('#rgB').hidden = !rgPre(); $('#bOn').checked = !!b.on; $('#bOn').disabled = !own; $('#bBody').hidden = !b.on; if (!b.on) return;
