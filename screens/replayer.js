@@ -75,7 +75,7 @@ function openReplay(id) {
   if (RP.id) closeReplay();
   RP.id = id; RP.r = h.replay;
   $('#rpTitle').textContent = h.title || RP.r.title || 'Раздача #' + numOf(h);
-  $('#rpAgain').style.display = h.author === me.id ? '' : 'none';
+  $('#rpAgain').style.display = h.author === me.id && !h.stream ? '' : 'none';
   $('#rp').hidden = false;
   const small = tight(cardOf(id));
   setFull(small);

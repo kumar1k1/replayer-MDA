@@ -25,7 +25,8 @@ function writeAtomic(p, data) {
 const writeJson = (p, o) => writeAtomic(p, JSON.stringify(o, null, 1));
 function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } }
 const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
-const hdir = id => path.join(root, 'hands', okId(id));
+/* раздачи стрима лежат отдельно, в stream/: в хранилище друга они не уходят */
+const hdir = id => { const s = path.join(root, 'stream', okId(id)); return fs.existsSync(s) ? s : path.join(root, 'hands', okId(id)); };
 
 function setRoot(r) {
   root = r;
@@ -53,10 +54,10 @@ function loadAll() {
     if (p && p.id) people[p.id] = p;
   }
   const hands = [];
-  for (const id of ls(path.join(root, 'hands'))) {
-    const d = path.join(root, 'hands', id);
+  for (const [dir, id] of ['hands', 'stream'].flatMap(k => ls(path.join(root, k)).map(id => [k, id]))) {
+    const d = path.join(root, dir, id);
     const h = readJson(path.join(d, 'hand.json'));
-    if (!h || !h.img || !fs.existsSync(path.join(d, h.img))) continue;
+    if (!h || !h.img || (dir === 'stream') !== !!h.stream || !fs.existsSync(path.join(d, h.img))) continue;
     const notes = [];
     for (const f of ls(path.join(d, 'notes'))) {
       const n = f.endsWith('.json') && readJson(path.join(d, 'notes', f));
@@ -81,6 +82,12 @@ function addHand({ author, buf, ext, created, title, srcPath }) {
   if (srcPath) fs.copyFileSync(srcPath, path.join(d, img)); else writeAtomic(path.join(d, img), Buffer.from(buf));
   writeJson(path.join(d, 'hand.json'), { id, created: created || Date.now(), author, title: title || '', titleBy: author, img });
   return id;
+}
+/* раздача стрима: s = { name, t — секунда записи } ; id один и тот же при повторной загрузке, поэтому раздачи не двоятся, а комментарии остаются */
+function addStream({ id, author, srcPath, created, title, tag, stream, replay }) {
+  const d = path.join(root, 'stream', okId(id)), img = 'shot' + path.extname(srcPath).toLowerCase(), p = path.join(d, 'hand.json'), old = readJson(p);
+  fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(srcPath, path.join(d, img));
+  writeJson(p, { id, created, author, title: old?.title || title, titleBy: author, img, tag: old?.tag || tag, stream, replay }); return id;
 }
 function setTitle(id, title, author) {
   const p = path.join(hdir(id), 'hand.json'), h = readJson(p);
@@ -163,10 +170,10 @@ function countHands(dir) {
 }
 function copyFrom(dir) {
   let n = 0;
-  for (const id of ls(path.join(dir, 'hands'))) {
-    const src = path.join(dir, 'hands', id), dst = path.join(root, 'hands', id);
+  for (const [k, id] of ['hands', 'stream'].flatMap(k => ls(path.join(dir, k)).map(id => [k, id]))) {
+    const src = path.join(dir, k, id), dst = path.join(root, k, id);
     if (!fs.existsSync(path.join(src, 'hand.json')) || fs.existsSync(dst)) continue;
-    fs.cpSync(src, dst, { recursive: true }); n++;
+    fs.cpSync(src, dst, { recursive: true }); if (k === 'hands') n++;
   }
   for (const f of ls(path.join(dir, 'people'))) {
     const dst = path.join(root, 'people', f);
@@ -174,5 +181,5 @@ function copyFrom(dir) {
   }
   return n;
 }
-module.exports = { setAttCap, setRanges, countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
+module.exports = { setAttCap, setRanges, countHands, copyFrom, setSeen, setRoot, getRoot, loadAll, addHand, addStream, setTitle, setTag, setReplay, imgOf, setNote, addMedia, delMedia, delHand,
   savePerson, importFolder, imagesIn, uid };
