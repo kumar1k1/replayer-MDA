@@ -2,7 +2,7 @@
 /* Матрицы рук: EV каждого хода по реальным раздачам топов и регов (карты известны), сглаженный по соседним рукам и стекам (GP),
    форма между руками — из GTO-профиля; частоты — топы, поправленные на EV. node ranges.cjs [all|A] → matr_*.json. A — обучение на половине A (для проверки на B) */
 const fs=require('fs'),path=require('path'),{Worker,isMainThread,parentPort,workerData}=require('worker_threads');
-const R=path.join(__dirname,'..','..'),DIR=path.join(R,'tgbot','data','leaks')+'/',K=require(path.join(R,'lib','cards.js')),H=K.H169;
+const R=path.join(__dirname,'..','..'),DIR=path.join(R,'tgbot','data','leaks')+'/'+(process.env.Q30?'q30/':''),K=require(path.join(R,'lib','cards.js')),H=K.H169;
 const BN=['<12','12-19','20-35','36-59','60-99','100+'],MB=[0,0,1,1,2,2,3,4,5];/* 9 мелких стеков → 6 */
 const TR=process.argv[2]||'all';
 if(isMainThread){
@@ -13,6 +13,8 @@ if(isMainThread){
  for(const f of fs.readdirSync(DIR).filter(f=>/^ip_\d+\.json$/.test(f))){const J=JSON.parse(fs.readFileSync(DIR+f,'utf8'));meta.known+=J.known;
   for(const [k,o] of J.G){const a=k.split('|'),act=a.pop(),half=a.pop(),cls=a.pop(),b=MB[+a.pop()],s0=a.join('|');if(cls==='O')continue;for(const s of keys(s0)){const x=(((D[s]||(D[s]={}))[b]||(D[s][b]={}))[act]||(D[s][b][act]={}));const y=x[cls+half]||(x[cls+half]=new Float64Array(676));for(let i=0;i<o.length;i+=7){const h=o[i]*3;y[h]+=o[i+1];y[h+1]+=o[i+4];y[h+2]+=o[i+5];y[507+o[i]]+=o[i+6]}}}
   for(const [k,e] of Object.entries(J.EFF)){const a=k.split('|'),b=MB[+a.pop()],s0=a.join('|');for(const s of keys(s0)){const q=s+'|'+b,z=EFF[q]||(EFF[q]=[0,0]);for(let i=0;i<2;i++)z[i]+=e[i]}}}
+ /* Q30: плюс рук — реги силой от 3 (c–f); где их решений в ячейке меньше 1 500 — все реги (плюс той же руки у слабых такой же, opt30.cjs) */
+ if(process.env.Q30)for(const s in D)for(const b in D[s]){let n=0;for(const a in D[s][b])for(const k in D[s][b][a])if(/[c-f]/.test(k[0]))for(let h=0;h<169;h++)n+=D[s][b][a][k][h*3];if(n>=1500)for(const a in D[s][b])for(const k in D[s][b][a])if(!/[c-f]/.test(k[0]))delete D[s][b][a][k]}
  const spots=Object.keys(D).filter(s=>!/AI/.test(s)&&Object.values(D[s]).reduce((t,b)=>t+Object.values(b).reduce((u,a)=>u+Object.values(a).reduce((v,y)=>{for(let h=0;h<169;h++)v+=y[h*3];return v},0),0),0)>3000);
  const jobs=spots.map(s=>[s,D[s],Object.fromEntries(BN.map((_,b)=>[b,EFF[s+'|'+b]]))]);const NW=8,out={};let left=NW;const t0=Date.now();
  for(let w=0;w<NW;w++){const W=new Worker(__filename,{argv:[TR],workerData:0});const next=()=>{const j=jobs.shift();W.postMessage(j||null)};W.on('message',m=>{if(m)Object.assign(out,m);next()});W.on('error',e=>console.log(e));W.on('exit',()=>{if(!--left){fs.writeFileSync(DIR+'matr_'+TR+'.json',JSON.stringify({meta,EFF,out}));console.log(TR,'спотов',Object.keys(out).length,'из',spots.length,((Date.now()-t0)/1000).toFixed(0)+' с',JSON.stringify(meta))}})}
@@ -41,7 +43,7 @@ if(isMainThread){
    /* как часто рука с этим ходом доходит до вскрытия */O.sd={};for(const a of acts){const n=new Float64Array(169),q=new Float64Array(169);let N0=0,Q0=0;for(const k in D[b][a])if(use(k))for(let h=0;h<169;h++){n[h]+=D[b][a][k][h*3];q[h]+=D[b][a][k][507+h]}for(let h=0;h<169;h++){N0+=n[h];Q0+=q[h]}const av=N0?Q0/N0:0;O.sd[a]=H.map((_,h)=>{let x=av*8,y=8;for(let g=0;g<169;g++){const w=HK[h][g]**2*(g===h?1:.3);x+=w*q[g];y+=w*n[g]}return +(x/y).toFixed(4)})}
    /* сколько раз рука вообще приходила в этот спот */O.cnt=new Array(169).fill(0);for(const a of acts)for(const k in D[b][a])if(use(k))for(let h=0;h<169;h++)O.cnt[h]+=D[b][a][k][h*3];
    /* частоты топов (реги — опора) со сглаживанием по соседним рукам */
-   const c={};for(const a of acts){c[a]=new Float64Array(169);for(const k in D[b][a])if(use(k))for(let h=0;h<169;h++)c[a][h]+=D[b][a][k][h*3]*(k[0]==='T'?1:.3)}
+   const c={};for(const a of acts){c[a]=new Float64Array(169);for(const k in D[b][a])if(use(k))for(let h=0;h<169;h++)c[a][h]+=D[b][a][k][h*3]*(/[Td-f]/.test(k[0])?1:.3)}
    const pw=HK.map((r,h)=>Array.from(r,(x,g)=>g===h?1:x*x*.12));for(const a of acts)O.p[a]=[];for(let h=0;h<169;h++){let T=0;const w={};for(const a of acts){let s=0;for(let g=0;g<169;g++)s+=pw[h][g]*c[a][g]*(g===h?1:.1);w[a]=s;T+=s}for(const a of acts)O.p[a].push(+(T?w[a]/T:0).toFixed(3))}
    out[spot+'|'+b]=O}
   parentPort.postMessage(out)});

@@ -1,6 +1,6 @@
 'use strict';
 /* EV + частоты топов → готовая стратегия руки; колл пушей — эквити против вскрытых рук поля */
-const fs=require('fs'),path=require('path'),R=path.join(__dirname,'..','..'),DIR=path.join(R,'tgbot','data','leaks')+'/',K=require(path.join(R,'lib','cards.js')),H=K.H169;
+const fs=require('fs'),path=require('path'),R=path.join(__dirname,'..','..'),DIR=path.join(R,'tgbot','data','leaks')+'/'+(process.env.Q30?'q30/':''),K=require(path.join(R,'lib','cards.js')),H=K.H169;
 const phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
 /* минимум плюса (правило проекта): обычный ход 0,05 бб, пуш — по стеку */
 const thr=(a,b)=>a==='shove'?[.1,.15,.2,.25,.3,.3][b]:.05;
@@ -22,7 +22,7 @@ function adj(o,O,h,spot){const t=spot.split('|')[0].replace('*',''),base=O.p.che
  if(t==='BBvSBlimp'&&T('raise')>g('raise')&&T('raise')>=.1&&pos('raise'))mv(base,'raise',T('raise')-g('raise'));
  if(t==='C3'&&g('raise')>T('raise')&&T('shove')>g('shove')&&pos('shove'))mv('raise','shove',Math.min(g('raise')-T('raise'),T('shove')-g('shove')));return o}
 /* ход попадает в матрицу, если выборка показывает плюс И топы так играют (или плюс очень надёжный) */
-function hand(O,h,b,spot){const base=O.p.check?'check':'fold',o={},cond=COND.test(spot);/* мало раздач — ближе к топам */
+function handEV(O,h,b,spot){const base=O.p.check?'check':'fold',o={},cond=COND.test(spot);/* мало раздач — ближе к топам */
  /* проверка не подтвердила, что отбор по плюсу лучше топов, — частоты топов как есть */
  if(isTop(spot)){let S=0;for(const a in O.p)if(a!==base&&O.p[a][h]>=.1){o[a]=Math.round(O.p[a][h]*20)/20;S+=o[a]}if(S>.999&&S-1>.001){const m=Object.keys(o).sort((x,y)=>o[y]-o[x])[0];o[m]=+(o[m]-S+1).toFixed(2);S=1}if(S<.999)o[base]=+(1-S).toFixed(2);return o}
  const c=Object.keys(O.ev).filter(a=>a!=='check'&&O.p[a]).map(a=>{const [e,s]=evc(O,h,a,spot),p=O.p[a][h],n=O.nh[a][h];return{a,e,s,p,n,ok:e-thr(a,b)}}).filter(x=>x.ok>0&&(x.p>=.1||(x.n>=15&&x.p>=.04&&x.ok>2*x.s)));
@@ -33,6 +33,13 @@ function hand(O,h,b,spot){const base=O.p.check?'check':'fold',o={},cond=COND.tes
  if(topPlay<.8){const open=/^(RFI|BBvSBlimp)/.test(spot);if(open&&topPlay<.25)return{[base]:1};play=Math.min(play,topPlay+(open?0:Math.max(...c.map(x=>x.ok/x.s))>=3?.2:.05))}
  const mx=Math.max(...c.map(x=>x.e)),sm=Math.min(...c.map(x=>x.s)),l=cond?1+2.5*sm:.5+Math.min(2,sm);let W=0;for(const x of c){x.w=x.p*Math.exp((x.e-mx)/l);W+=x.w}
  let S=0;for(const x of c){let f=play*x.w/W;f=f<.08?0:Math.round(f*20)/20;if(f){o[x.a]=f;S+=f}}const m=Object.keys(o).sort((x,y)=>o[y]-o[x])[0];if(m)o[m]+=Math.round(play*20)/20-S;S=Math.round(play*20)/20;if(S<.999)o[base]=1-S;for(const k in o)o[k]=+o[k].toFixed(2);return o}
+/* веса рук (24.12.2026, проверка weights.cjs): сколько руку играть — по отбору, но не меньше сильных регов, если минус не надёжный;
+   рейз или колл — в пропорции сильных регов, а не по разнице плюса. MODE: 0 — старый отбор, 1 — только пропорция, 2 — и руки сильных не убираем */
+let MODE=2;const setMode=m=>{MODE=m};
+function hand(O,h,b,spot){const o=handEV(O,h,b,spot);if(!MODE||isTop(spot))return o;const base=O.p.check?'check':'fold',A=Object.keys(O.ev).filter(a=>a!=='check'&&O.p[a]),top=1-(O.p[base]?O.p[base][h]:0);let play=1-(o[base]||0);
+ const X=A.map(a=>{const [e,s]=evc(O,h,a,spot);return{a,e,s,p:O.p[a][h]}});
+ if(MODE>1&&play<top&&!(/^(RFI|BBvSBlimp)/.test(spot)&&top<.25)){/* минус надёжен хотя бы на одну ошибку — убираем */const good=X.filter(x=>x.p>=.03&&x.e+x.s>=0&&!(x.e<0&&top<.35)).reduce((s,x)=>s+x.p,0);play=Math.max(play,Math.min(top,good))}
+ if(play<.05)return{[base]:1};let U=X.filter(x=>x.p>=.03&&(x.e+x.s>=0||o[x.a]));if(!U.length)U=X.filter(x=>o[x.a]);const W=U.reduce((s,x)=>s+x.p,0);if(!W)return o;const r={};play=Math.min(1,Math.round(play*20)/20);let S=0;for(const x of U){const f=Math.round(play*x.p/W*20)/20;if(f>=.05){r[x.a]=f;S+=f}}const m=Object.keys(r).sort((x,y)=>r[y]-r[x])[0];if(!m)return o;r[m]=+(r[m]+play-S).toFixed(2);for(const k in r)r[k]=+r[k].toFixed(2);if(play<.999)r[base]=+(1-play).toFixed(2);return r}
 /* споты, куда приходят только со своим диапазоном (я уже открылся / заколлировал / залимпил): руки, с которыми топы туда не приходят, не показываем */
 const COND=/^(F3Z?|FSQ|CSQ|LIMPR|F4)\*?\|/;function reach(O,spot){if(!COND.test(spot))return null;const r=O.cnt.map((n,h)=>n/H[h].combos),q=[...r].sort((a,b)=>b-a)[25];return r.map((x,h)=>x>=.2*q&&O.cnt[h]>=3)}
 /* весь спот: рука не играется реже, чем более слабая того же вида (K9s и K8s), если топы её играют и нет явного минуса. fix — такие руки */
@@ -58,5 +65,5 @@ function callEV(t,me,op,d){let rs=null;for(const s of SBN(d)){const x=RG[(t==='A
  const mine=t==='AI1'?blind(me):me==='SB'?3:2.1,dead=1+(t==='FSQAI'?2.1:0)+(me!=='SB'&&op!=='SB'?.5:0)+(me!=='BB'&&op!=='BB'?1:0),toCall=d-mine;const m=t==='AI1'?6-ORD.indexOf(me):0,q=1-(1-(d<=10?.1:.07))**m,e2=m?eqv(topR(d<=10?.1:.07)):null;
  const pct=rs.reduce((s,v,h)=>s,0);return{toCall,pot:2*d+dead,need:toCall/(2*d+dead),eq:e.map(x=>+x.toFixed(4)),ev:e.map((x,h)=>{const v=x*(2*d+dead)-toCall;return +(q?(1-q)*v+q*(x*e2[h]*(3*d+dead)-toCall):v).toFixed(2)}),q}}
 const thrCall=d=>d<=12?.1:d<=20?.15:d<=30?.2:.25;
-module.exports={setCal,isTop,hand,range,evc,evs,bins,callEV,thrCall,DEPTH,ORD,H,DIR,K,phi,thr};
+module.exports={setMode,setCal,isTop,hand,range,evc,evs,bins,callEV,thrCall,DEPTH,ORD,H,DIR,K,phi,thr};
 if(require.main===module){const pc=ev=>ev.reduce((s,v,h)=>s+(v>=.1?H[h].combos:0),0)/13.26;for(const [t,m,o] of [['AI1','BB','SB'],['AI1','BB','BTN'],['AI1','BB','EP'],['AI1','CO','EP'],['F3AI','BTN','BB'],['F3AI','EP','BTN'],['F3AI','SB','BB']])console.log(t,m,'против',o,DEPTH.map(d=>{const x=callEV(t,m,o,d);return x?d+': '+pc(x.ev).toFixed(0)+'%':d+': -'}).join('  '))}
