@@ -1,4 +1,5 @@
 'use strict';
+/* ВНИМАНИЕ: .rar читаются через tar.exe — архивы CoinPoker 2026 (знак ₮ в названиях) пропускаются; следующую сборку делать из pipeline/rec. */
 /* Шаг 1: из всей базы выбрать раздачи PKO от $30 (бай-ин в заголовке) → pipeline/out2/pko30/<поток>_<часть>.zst, часть = номер раздачи по модулю 48 (для отсева повторов).
    Только чтение базы. node pko_extract.cjs [потоков]; продолжает с места остановки (готовые файлы — в done_*.txt) */
 const fs=require('fs'),path=require('path'),Z=require('zlib'),R=path.join(__dirname,'..','..'),OUT=path.join(R,'pipeline','out2','pko30'),NB=48;
