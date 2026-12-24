@@ -1,0 +1,15 @@
+'use strict';
+/* Проверка: стратегия построена на половине A, итог считаем по раздачам половины B. Плюс точность колла пушей */
+const fs=require('fs'),P=require('./policy.cjs'),H=P.H,DIR=P.DIR,MB=[0,0,1,1,2,2,3,4,5];
+const M=JSON.parse(fs.readFileSync(DIR+'matr_A.json','utf8')).out,T={},AI={};P.bins(M);
+for(const f of fs.readdirSync(DIR).filter(f=>/^ip_\d+\.json$/.test(f)))for(const [k,o] of JSON.parse(fs.readFileSync(DIR+f,'utf8')).G){const a=k.split('|'),act=a.pop(),half=a.pop(),cls=a.pop(),fb=+a.pop(),s=a.join('|');if(cls==='O')continue;
+ const put=(A,q)=>{const x=((A[q]||(A[q]={}))[act]||(A[q][act]=new Float64Array(507)));for(let i=0;i<o.length;i+=4){x[o[i]*3]+=o[i+1];x[o[i]*3+1]+=o[i+2];x[o[i]*3+2]+=o[i+3]}};
+ if(/AI[123]?\|/.test(s))put(AI,s+'|'+fb);else if(half==='B')put(T,s+'|'+MB[fb])}
+const R={};for(const q in M){const t=T[q];if(!t)continue;const b=+q.split('|').pop(),typ=q.split('|')[0];const r=R[typ]||(R[typ]={n:0,id:0,re:0,v:0,cls:{}});const RG=P.range(M[q],b,q).R;let N=0;for(const a in t)for(let h=0;h<169;h++)N+=t[a][h*3];
+ for(let h=0;h<169;h++){const pi=RG[h],w=M[q].cnt&&/^(F3|FSQ|CSQ|LIMPR)/.test(q)?Object.values(t).reduce((s,y)=>s+y[h*3],0):H[h].combos/1326*N;let nh=0,s=0;for(const a in t){nh+=t[a][h*3];s+=t[a][h*3+1]}if(!nh)continue;
+  for(const a in t){if(a==='fold'||a==='check')continue;const f=pi[a]||0,c=f>=.8?'1) 80–100%':f>=.1?'2) 10–79%':'3) нет в матрице',k=a+' · '+c,z=r.cls[k]||(r.cls[k]=[0,0,0]);z[0]+=t[a][h*3];z[1]+=t[a][h*3+1];z[2]+=t[a][h*3+2]}
+  let val=0,vr=0,ok=1;for(const a in pi){if(a==='fold')continue;const y=t[a];if(!y||y[h*3]<3){ok=0;break}const m=y[h*3+1]/y[h*3];val+=pi[a]*m;vr+=pi[a]**2*Math.max(y[h*3+2]/y[h*3]-m*m,20)/y[h*3]}if(!ok)continue;r.n+=w;r.id+=w*val;r.re+=w*s/nh;r.v+=w*w*vr}}
+for(const [k,r] of Object.entries(R)){console.log(k.padEnd(11),'решений',Math.round(r.n),'| матрица',(r.id/r.n*100).toFixed(1),'топы+реги',(r.re/r.n*100).toFixed(1),'bb на 100 решений ±',(Math.sqrt(r.v)/r.n*100).toFixed(1));for(const [c,z] of Object.entries(r.cls).sort()){const m=z[1]/z[0];console.log('     ',c.padEnd(28),String(z[0]).padStart(7),m.toFixed(2)+'±'+Math.sqrt((z[2]/z[0]-m*m)/z[0]).toFixed(2))}}
+/* колл пуша: расчёт против факта */
+const D=[[0,6],[1,10],[2,15],[3,20],[4,25],[5,30]],Z={};for(const q in AI){const [t,me,op,fb]=q.split('|');if(t!=='AI1'&&t!=='F3AI'&&t!=='FSQAI')continue;const d=D.find(x=>x[0]===+fb);if(!d)continue;const c=P.callEV(t,me,op,d[1]),y=AI[q].call;if(!c||!y)continue;for(let h=0;h<169;h++){const n=y[h*3];if(!n)continue;const e=c.ev[h],g=e<-.1?'расчёт < 0':e<.5?'0…0,5':e<1.5?'0,5…1,5':'1,5+';for(const k of [t+' '+d[1]+'бб',t+' '+(op==='SB'||op==='BTN'||op==='CO'?'поздний':op==='BB'?'BB':'ранний')]){const z=((Z[k]||(Z[k]={}))[g]||(Z[k][g]=[0,0,0,0]));z[0]+=n;z[1]+=y[h*3+1];z[2]+=y[h*3+2];z[3]+=n*e}}}
+for(const k of Object.keys(Z).sort())console.log(k,Object.entries(Z[k]).sort().map(([g,z])=>`${g}: n ${z[0]} расчёт ${(z[3]/z[0]).toFixed(2)} факт ${(z[1]/z[0]).toFixed(2)}±${Math.sqrt((z[2]/z[0]-(z[1]/z[0])**2)/z[0]).toFixed(2)}`).join(' | '));
