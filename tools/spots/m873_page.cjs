@@ -1,6 +1,6 @@
 'use strict';
 /* Цифры для страницы docs/разборы/873.html (между метками D и E): m873_streets.json, m873_turn.json, вывод a34_calls.cjs. SPOT=m873 node m873_page.cjs calls.txt */
-const fs = require('fs'), W = require('./boards.cjs'), P = __dirname + '/../../docs/разборы/873.html', J = JSON.parse(fs.readFileSync(W.D + 'm873_streets.json')), T = fs.readFileSync(process.argv[2], 'utf8').split('\n'), Z = ['до 40%', '40–60%', '60–85%', 'больше 85%', 'все'], out = { S: {}, C: {}, F: {}, V: {}, T: JSON.parse(fs.readFileSync(W.D + 'm873_turn.json')) };
+const fs = require('fs'), W = require('./boards.cjs'), P = __dirname + '/../../docs/разборы/873.html', J = JSON.parse(fs.readFileSync(W.D + 'm873_streets.json')), T = fs.readFileSync(process.argv[2], 'utf8').split('\n'), Z = ['до 40%', '40–60%', '60–85%', 'больше 85%', 'все'], out = { S: {}, C: {}, F: {}, V: {}, T: JSON.parse(fs.readFileSync(W.D + 'm873_turn.json')), E: JSON.parse(fs.readFileSync(W.D + 'm873_exploits.json')) };
 for (const s in J) for (const g in J[s]) { const o = (out.S[s] ||= {})[g] = {}; for (const k in J[s][g]) { const [r, z] = k.split('|'), c = J[s][g][k]; (o[r] ||= [])[Z.indexOf(z)] = c.n < 40 ? 0 : [+c.ev.toFixed(1), +c.e.toFixed(1), Math.round(c.f * 100), c.n]; } }
 const RK = ['все', ...W.RC, 'до 60%', 'больше 60%'].join('|'); let sec = '';
 for (const l of T) { if (l.startsWith('###')) { sec = l; continue; }
