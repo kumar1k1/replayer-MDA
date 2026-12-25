@@ -19,6 +19,6 @@ const B = {
     /* класс готовой руки на ривере; старший флеш — выше него возможен не больше чем один */
     cls: (h, bd) => { if (h.length !== 2) return null; const v = PS.strength(h, bd).v; if (v === 9) return 'фулл и выше'; if (v === 8) { const s = [0, 1, 2, 3].find(z => [...h, ...bd].filter(c => su(c) === z).length >= 5), my = Math.max(...h.filter(c => su(c) === s).map(rk)); let up = 0; for (let r = my + 1; r < 13; r++) if (!bd.some(c => su(c) === s && rk(c) === r)) up++; return up <= 1 ? 'старший флеш' : 'флеш ниже'; } return v === 7 ? 'стрит' : v >= 5 ? 'сет, две пары' : v >= 3 ? 'оверпара, топ-пара' : v ? 'пара' : 'пусто'; } },
 };
-const b = B[SPOT]; if (!b) throw Error('нет доски ' + SPOT); b.name = SPOT; b.file = D + SPOT + '.json'; b.D = D;
+const b = B[SPOT]; if (!b) throw Error('нет доски ' + SPOT); b.name = SPOT; b.stk = process.env.STK || ''; b.tag = SPOT + (b.stk ? '_' + b.stk : ''); b.file = D + b.tag + '.json'; b.D = D;
 b.load = () => { const A = JSON.parse(fs.readFileSync(b.file)).filter(x => x.r.room !== 'coin'); for (const x of A) { x.tc = x.r.bd.length > 3 ? b.turn(x) : null; x.rc = x.r.bd.length > 4 ? b.river(x) : null; x.h = +x.q.slice(-3) % 2; x.l = x.L.replace(/\//g, ''); } return A; };
 module.exports = b;
