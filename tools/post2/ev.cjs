@@ -2,7 +2,7 @@
 /* Сколько бб приносит каждый ход с нашей рукой против известных типов соперников: розыгрыш вперёд.
    Соперники ходят по модели (руки — сеть h, частоты их типа — сеть f), их диапазон сужается каждым ходом; мы дальше играем как сильный рег. */
 const fs = require('fs'), path = require('path'), GM = require('./game.cjs'), { load, NF, NH } = require('./net.cjs'), { rkey } = require('./rows.cjs'), K = require('../../lib/cards.js'), O = path.join(__dirname, '../../pipeline/rec/пост/');
-const H = load('h'), F = load('f'), RG = JSON.parse(fs.readFileSync(O + 'диап.json', 'utf8')), NP = +(process.env.NP || 150), { HA, HB } = GM, H1 = 64;
+const H = load('h'), F = load('f'), RG = JSON.parse(fs.readFileSync((process.env.NETDIR || O) + 'диап.json', 'utf8')), NP = +(process.env.NP || 150), { HA, HB } = GM, H1 = 64;
 const C169 = new Uint8Array(1326).map((_, k) => K.h169(HA[k], HB[k])), CMB = K.H169.map(h => h.combos), sum = (a) => a.reduce((x, y) => x + y, 0);
 let sd = 1; const seed = (s) => { sd = s | 0 || 1; }, rnd = () => { sd ^= sd << 13; sd ^= sd >>> 17; sd ^= sd << 5; return (sd >>> 0) / 4294967296; };
 /* диапазон на флопе: как известные игроки входят в этот банк × насколько чаще этот тип показывает такую руку */
