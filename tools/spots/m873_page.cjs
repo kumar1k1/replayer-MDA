@@ -1,0 +1,10 @@
+'use strict';
+/* Цифры для страницы docs/разборы/873.html (между метками D и E): m873_streets.json, m873_turn.json, вывод a34_calls.cjs. SPOT=m873 node m873_page.cjs calls.txt */
+const fs = require('fs'), W = require('./boards.cjs'), P = __dirname + '/../../docs/разборы/873.html', J = JSON.parse(fs.readFileSync(W.D + 'm873_streets.json')), T = fs.readFileSync(process.argv[2], 'utf8').split('\n'), Z = ['до 40%', '40–60%', '60–85%', 'больше 85%', 'все'], out = { S: {}, C: {}, F: {}, V: {}, T: JSON.parse(fs.readFileSync(W.D + 'm873_turn.json')) };
+for (const s in J) for (const g in J[s]) { const o = (out.S[s] ||= {})[g] = {}; for (const k in J[s][g]) { const [r, z] = k.split('|'), c = J[s][g][k]; (o[r] ||= [])[Z.indexOf(z)] = c.n < 40 ? 0 : [+c.ev.toFixed(1), +c.e.toFixed(1), Math.round(c.f * 100), c.n]; } }
+const RK = ['все', ...W.RC, 'до 60%', 'больше 60%'].join('|'); let sec = '';
+for (const l of T) { if (l.startsWith('###')) { sec = l; continue; }
+  if (sec.includes('Частота')) { const m = /^(.+?) (рег|нит|фиш) все (.*)$/.exec(l); if (m) { const o = {}; ('все ' + m[3]).split(' | ').forEach(q => { const x = /^(\S+) (\d+)%/.exec(q); if (x) o[x[1]] = +x[2]; }); (out.F[m[1]] ||= {})[m[2]] = o; } }
+  if (sec.includes('коллирует ривер')) { const m = new RegExp('^(.+?) (рег|нит|фиш) (' + RK + ') \\((\\d+)\\) .*нужно (\\d+)% \\| (.*)$').exec(l); if (m) ((out.C[m[1]] ||= {})[m[2]] ||= {})[m[3]] = { n: +m[4], need: +m[5], h: Object.fromEntries(m[6].split(', ').map(q => /^(.*) (\d+)$/.exec(q).slice(1)).map(([a, b]) => [a, +b])) }; }
+  if (sec.includes('Размеры рейзера')) { const m = /^(рег|нит|фиш) (тёрн все|ривер|флоп) (.*)$/.exec(l); if (m) (out.V[m[1]] ||= {})[m[2]] = m[3].split('  ').map(q => +/: ([\d.]+)/.exec(q)[1]); } }
+const h = fs.readFileSync(P, 'utf8'), a = h.indexOf('/*D*/'), b = h.indexOf('/*E*/'); if (a < 0 || b < 0) throw Error('нет меток'); fs.writeFileSync(P, h.slice(0, a + 5) + JSON.stringify(out) + h.slice(b)); console.log(Object.keys(out.C), Object.keys(out.F), JSON.stringify(out.V));

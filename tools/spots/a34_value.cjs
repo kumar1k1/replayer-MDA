@@ -1,10 +1,10 @@
 'use strict';
 /* Готовые руки по улицам: как часто рука выигрывает, когда ставку заколлировали, и когда ривер прочекан; итог ставки против чека на ривере. Обе стороны. node tools/spots/a34_value.cjs */
-const fs = require('fs'), PS = require('../../lib/poststats.js'), D = __dirname + '/../../pipeline/rec/споты/', A = JSON.parse(fs.readFileSync(D + 'a34.json')).filter(x => x.r.room !== 'coin');
+const fs = require('fs'), PS = require('../../lib/poststats.js'), W0 = require('./boards.cjs'), A = W0.load();
 const rk = c => (c - 1) >> 2, su = c => (c - 1) & 3;
 const river = bd => { const s = [0, 0, 0, 0]; bd.forEach(c => s[su(c)]++); const t = rk(bd[4]), p = bd.slice(0, 4).map(rk); if (s[su(bd[4])] >= 3) return 'флеш'; if (t === 12) return 'A'; if (p.includes(t)) return 'пара'; return t <= 3 ? '2–5' : t <= 7 ? '6–9' : 'T–K'; };
-const cls = (h, bd) => { if (h.length !== 2) return null; const s = PS.strength(h, bd), a = rk(h[0]), b = rk(h[1]), A1 = a === 12 || b === 12, k = Math.min(a, b); if (s.v >= 5) return '2п+'; if (A1) return k >= 9 ? 'AJ–AK' : k >= 6 ? 'A8–AT' : 'A2–A7'; return s.v ? 'пара' : 'пусто'; };
-const X = ['2п+', 'AJ–AK', 'A8–AT', 'A2–A7', 'пара', 'пусто'], SZ = [['≤40', 0, 40], ['40–60', 40, 60], ['60–85', 60, 85], ['>85', 85, 1e9]];
+const cls = W0.cls || ((h, bd) => { if (h.length !== 2) return null; const s = PS.strength(h, bd), a = rk(h[0]), b = rk(h[1]), A1 = a === 12 || b === 12, k = Math.min(a, b); if (s.v >= 5) return '2п+'; if (A1) return k >= 9 ? 'AJ–AK' : k >= 6 ? 'A8–AT' : 'A2–A7'; return s.v ? 'пара' : 'пусто'; });
+const X = W0.X || ['2п+', 'AJ–AK', 'A8–AT', 'A2–A7', 'пара', 'пусто'], SZ = [['≤40', 0, 40], ['40–60', 40, 60], ['60–85', 60, 85], ['>85', 85, 1e9]];
 const pc = (a, b) => b ? (a / b * 100).toFixed(0) : '—', OG = { все: () => 1, рег: g => g === 'reg', нит: g => g === 'nit', фиш: g => g === 'fish' || g === 'superfish' };
 /* линия: ставка ривера после re; me — кто ставит */
 for (const [nm, re, me] of [['Рейзер 3-й баррель', /^XbC\/XbC\/X/, 'R'], ['Рейзер ривер после чек-чека тёрна', /^XbC\/Xx\/X/, 'R'], ['Рейзер ривер после отложенного', /^Xx\/XbC\/X/, 'R'], ['BB ривер после чек-чека тёрна', /^XbC\/Xx\//, 'B'], ['BB ривер после чек-рейза флопа и ставки', /^XbRc\/Bc\//, 'B'], ['BB ривер после чек-рейза тёрна', /^XbC\/XbRc\//, 'B'], ['BB ривер после чек-чека флопа и ставки', /^Xx\/Bc\//, 'B']]) {
