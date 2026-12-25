@@ -13,7 +13,7 @@ const RC = new Map(); function range(key, ty) { const id = key + '#' + ty; let r
 /* доска: силы всех рук и описания по требованию */
 const BC = new Map(); function brd(bd, nb) { const k = bd.slice(0, 3).join() + '|' + bd.slice(3, nb).join(); let b = BC.get(k); if (!b) { if (BC.size > 4000) BC.clear(); const s = GM.scores(bd, nb); b = { V: s.V, PC: s.PC, Y: new Float32Array(1326 * NH), ok: new Uint8Array(1326), bd: bd.slice(0, nb), nb }; BC.set(k, b); } return b; }
 const yOf = (b, c) => { if (!b.ok[c]) { GM.hand(HA[c], HB[c], b.bd, b.nb, b.PC[c], b.Y, c * NH); b.ok[c] = 1; } return c * NH; };
-const X = new Float32Array(NF), nd = new Float32Array(H1), fr = new Float32Array(NA), LG = new Float32Array(NA * 1326);
+const X = new Float32Array(NF), nd = new Float32Array(H.nd.length), fr = new Float32Array(NA), LG = new Float32Array(NA * 1326);
 /* личная игра соперника поверх его типа (pers_fit.cjs): g.pl[i] = {off, sz, wk} */
 const { ctx } = require('./pers_fit.cjs'); let PERS = null, PD = 3; function setPers(o) { PERS = o ? o.P : null; PD = o ? o.D : 3; }
 function own(g, i, face) { const L = ctx(g, i, face), O = g.pl[i].off; let s = 0; for (let d = 0; d < PD; d++) { const o = O[L[d]]; if (!o) continue; s = 0; for (let q = 0; q < NA; q++) s += fr[q] *= Math.exp(o[q]); for (let q = 0; q < NA; q++) fr[q] /= s; } }
