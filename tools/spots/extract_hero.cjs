@@ -1,0 +1,10 @@
+'use strict';
+/* Раздачи, где карты одного игрока известны всегда, даже если он сбросил (r.hero, почти всё — iPoker): опен (не с SB, без лимпов) → колл только BB → вдвоём, эфф. стек ≥ 17 бб, ЛЮБОЙ флоп.
+   Нужны, чтобы без перекоса видеть, какие руки соперник сбрасывает и какие коллирует. → pipeline/rec/споты/hero_<поток>.rec ([u16 длина][запись]). ~3 мин */
+const fs = require('fs'), path = require('path'), cp = require('child_process'), RS = require('../../pipeline/rec_stats.cjs'), HR = require('../../lib/handrec.js'), O = path.join(__dirname, '../../pipeline/rec/споты/'), NW = 11;
+if (process.argv[2] === undefined) { let l = NW, n = 0, all = 0; const t = Date.now(); for (let w = 0; w < NW; w++) cp.fork(__filename, ['' + w]).on('message', m => { n += m.n; all += m.all; }).on('exit', c => { if (c) console.log('ОШИБКА потока', c); if (!--l) { console.log('раздач просмотрено', all, 'в выборке', n, ((Date.now() - t) / 60000).toFixed(1) + ' мин'); fs.writeFileSync(O + 'hero.готово', String(n)); } }); }
+else { const w = +process.argv[2], fd = fs.openSync(O + 'hero_' + w + '.rec', 'w'); let buf = [], sz = 0, n = 0, all = 0; const flush = () => { fs.writeSync(fd, Buffer.concat(buf)); buf = []; sz = 0; };
+  for (let b = w; b < 512; b += NW) RS.each(b, (t, i) => { all++; const r = HR.dec(t, x => x, i); if (r.bd.length < 3 || !(r.hero >= 0) || !r.P[r.hero] || r.P[r.hero].c.length !== 2) return;
+    const a = r.A.filter(x => x[0] === 0 && (x[2] > 1 && x[2] < 5)); if (a.length !== 2 || a[0][2] !== 4 || a[1][2] !== 2 || a[0][4] || a[1][4]) return; const R = a[0][1], B = a[1][1]; if (r.hero !== R && r.hero !== B) return; if (r.P[R].pos >= 20 || r.P[B].pos !== 21 || Math.min(r.P[R].st, r.P[B].st) < 17 * r.bb) return;
+    for (let p = 0; p < r.P.length; p++) if (p !== R && p !== B && !r.A.some(x => x[0] === 0 && x[1] === p && x[2] === 0)) return;
+    n++; const L = Buffer.allocUnsafe(2); L.writeUInt16LE(r.end - i); buf.push(L, Buffer.from(t.subarray(i, r.end))); sz += r.end - i; if (sz > 4e6) flush(); }); flush(); process.send({ n, all }, () => process.exit(0)); }
