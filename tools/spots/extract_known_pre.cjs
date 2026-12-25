@@ -1,0 +1,6 @@
+'use strict';
+/* Все раздачи полной записи, где карты героя файла известны всегда (в том числе при фолде до флопа). → pipeline/rec/споты/kpre_<поток>.rec, один раз, ~5 мин */
+const fs = require('fs'), path = require('path'), cp = require('child_process'), RS = require('../../pipeline/rec_stats.cjs'), HR = require('../../lib/handrec.js'), O = path.join(__dirname, '../../pipeline/rec/споты/'), NW = 11;
+if (process.argv[2] === undefined) { let l = NW, n = 0, bad = 0; const t = Date.now(); for (let w = 0; w < NW; w++) cp.fork(__filename, ['' + w]).on('message', m => { n += m; }).on('exit', c => { if (c) { bad++; console.log('ОШИБКА потока', c); } if (!--l) { console.log('раздач', n, ((Date.now() - t) / 60000).toFixed(1) + ' мин'); if (!bad) fs.writeFileSync(O + 'kpre.готово', String(n)); } }); }
+else { const w = +process.argv[2], fd = fs.openSync(O + 'kpre_' + w + '.rec', 'w'); let buf = [], sz = 0, n = 0; const flush = () => { if (buf.length) fs.writeSync(fd, Buffer.concat(buf)); buf = []; sz = 0; };
+  for (let b = w; b < 512; b += NW) RS.each(b, (t, i) => { const r = HR.dec(t, x => x, i), h = r.hero; if (h < 0 || r.P[h].c.length !== 2) return; n++; const L = Buffer.allocUnsafe(2); L.writeUInt16LE(r.end - i); buf.push(L, Buffer.from(t.subarray(i, r.end))); sz += r.end - i; if (sz > 4e6) flush(); }); flush(); process.send(n, () => process.exit(0)); }
