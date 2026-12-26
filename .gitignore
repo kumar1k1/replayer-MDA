@@ -32,3 +32,6 @@ stakes/dist/
 pipeline/rec/
 
 solver/
+
+# туннель для игры с друзьями и коды друзей
+tools/duel/tunnel/
