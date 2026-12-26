@@ -384,6 +384,13 @@
       const b = CALL_BANDS.find(x => (risk || 0) <= x[0]);
       return { need: Math.min(b[2], b[1] + (estErr || 0)), floor: b[1], cap: b[2] };
     }
+    // олл-ин на троих и больше (26.12.2026): какую долю банка рука забирает на деле против 1 / 2 / 3 соперников (tools/post2/pre3.cjs, вся база).
+    // Простое умножение шансов ошибалось на 12 п. Таблицу передаёт opts.multi; без неё — как раньше
+    const M3 = (opts && opts.multi) || null;
+    function share3(h, n, eff) {
+      if (!M3) return null; const H = K.H169[h], nm = K.RK[H.hi] + K.RK[H.lo] + (H.s === 'p' ? '' : H.s), b = eff < 12 ? 0 : eff < 20 ? 1 : eff < 35 ? 2 : 3;
+      const a = M3[nm + '|1|' + b], c = M3[nm + '|' + Math.min(3, n) + '|' + b]; return a && c ? { one: a[1], many: c[1] } : null;
+    }
     function shoveEV(sp, cards, info) {
       const h = K.h169(cards[0], cards[1]), tk = sp.tb + sp.kd;
       let nR = 0, noData = []; const bounties = [];
@@ -425,7 +432,7 @@
       for (let j = 0; j < opp.length; j++) {
         const o = opp[j]; let qNone = 1, w3 = 0, w3sq = 0;
         for (let k = j + 1; k < opp.length; k++) {
-          const q = opp[k], p = qNone * q.pcOver, e3 = o.eq * q.eq, cH = Math.min(o.cH, q.cH), P3 = pot + cH + Math.min(o.cO, cH) + Math.min(q.cO, cH) + o.bAdd + q.bAdd;
+          const q = opp[k], p = qNone * q.pcOver, cH = Math.min(o.cH, q.cH), t3 = share3(h, 2, cH + sp.inv), e3 = t3 ? Math.min(o.eq, q.eq, o.eq * q.eq * t3.many / (t3.one * t3.one)) : o.eq * q.eq, P3 = pot + cH + Math.min(o.cO, cH) + Math.min(q.cO, cH) + o.bAdd + q.bAdd;
           w3 += p * (e3 * P3 - cH); w3sq += p * (e3 * (P3 - cH) ** 2 + (1 - e3) * cH * cH); qNone *= 1 - q.pcOver;
         }
         const P2 = pot + o.cH + o.cO + o.bAdd, win = o.eq * P2 - o.cH;
@@ -458,6 +465,15 @@
       const nc = sp.C === 'C2' ? 2 : sp.C === 'C1' ? 1 : 0;
       for (let q = 0; q < nc; q++) eq *= K.eqVsRange(EQ, cards, norm(topRange(0.12)));
       const callAmt = Math.min(sp.toCall, sp.stack - sp.inv);
+      /* в олл-ине уже двое и больше: банк делим на слои, в каждом — настоящая доля против стольких соперников */
+      const inn = M3 ? (sp.others || []).filter(o => (o.inv || 0) >= 0.95 * Math.min(o.stack, sp.refTo)) : [];
+      if (inn.length > 1) {
+        const h = K.h169(cards[0], cards[1]), H = sp.inv + callAmt, e1 = K.eqVsRange(EQ, cards, R.r), T = inn.map(o => Math.min(o.inv, H)), sh = (m) => { /* не выше настоящей доли по базе: она верна и когда второй олл-ин — рейз поверх первого, и когда колл (tools/post2/pre3_role.cjs, 0,97 млн раздач, промах до 1 п.) */ const t = share3(h, Math.max(2, m), H); return !t ? Math.pow(e1, m) : m > 1 ? Math.min(t.many, e1 * t.many / t.one) : Math.min(e1, t.one); };
+        let dead = sp.potBefore - sp.inv - inn.reduce((a, o) => a + o.inv, 0), prev = 0, ev = -callAmt, bAdd = 0, why = [];
+        for (const l of [...new Set(T)].sort((a, b) => a - b)) { const m = T.filter(x => x >= l).length; ev += ((m + 1) * (l - prev) + dead) * sh(m); inn.forEach((o, q) => { if (T[q] !== l || o.stack > H + 1e-6) return; const b = bountyBB(sp, o.j); if (b && b.bb > 0) { bAdd += b.bb; ev += b.bb * sh(m); why.push(o.pos + ': ' + b.why); } }); dead = 0; prev = l; }
+        ev += Math.max(0, H - prev); /* лишнее возвращается */
+        return { bounty: why.join('; ') || null, bountyBB: bAdd, m: ev, n: R.n, estErr: (0.02 + 0.03 * Math.sqrt(100 / ((R.n || 0) + 100))) * (sp.potBefore + callAmt), se: null, src: 'эквити против ' + inn.length + ' олл-инов', eq: sh(inn.length), rangeSrc: R.src };
+      }
       const excess = Math.max(0, sp.toCall - callAmt);
       const P = sp.potBefore - excess * (1 + nc) + callAmt;
       const bt = sp.refI >= 0 ? bountyBB(sp, sp.refI) : null, bAdd = bt ? bt.bb : 0;
