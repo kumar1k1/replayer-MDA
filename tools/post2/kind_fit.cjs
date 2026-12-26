@@ -1,0 +1,19 @@
+'use strict';
+/* С ЧЕМ НА ДЕЛЕ СТАВЯТ И РЕЙЗЯТ (владелец 26.12.2026: «модель перекалывает во всех типах банков»): поправка к связке «рука — ход» по виду руки.
+   Берём строки aggr_calib.cjs (карты ставившего известны всегда): доля каждого вида рук в его ставке по модели (x[10]) против настоящей руки (x[8]). Поправка — по улице и размеру хода, поверх — по типу банка; малые выборки тянет к нулю (вес 40 раз).
+   Проверка: подбор на одной половине раздач, ошибка — на другой. node tools/post2/kind_fit.cjs <строки> [записать=1] → пост2/виды.json, ev.cjs берёт сам (KINDS=0 — выключить) */
+const fs = require('fs'), path = require('path'), P = path.join(__dirname, '../../pipeline/rec/пост2/');
+const AG = (q) => q < 3 ? 0 : q < 5 ? 1 : q < 7 ? 2 : q === 7 ? 3 : q < 12 ? 4 : 5, BG = [0, 0, 0, 1, 2, 3, 3, 0], KG = 11;
+const key = (bk, nb, q) => [(nb - 3) * 6 + AG(q), BG[bk] * 6 + (nb - 3) * 2 + (q > 9 ? 1 : 0)];
+const lim = (x, m) => Math.max(-m, Math.min(m, x));
+function mix(p, a, b) { let s = 0; const o = p.map((x, k) => { const y = x * Math.exp(a[k] + b[k]); s += y; return y; }); return s > 0 ? o.map(x => x / s) : p; }
+function fit(R, K = 40) { const T = Array.from({ length: 18 }, () => new Array(KG).fill(0)), U = Array.from({ length: 24 }, () => new Array(KG).fill(0));
+  for (let it = 0; it < 12; it++) for (const [t, W] of [[0, T], [1, U]]) { const O = W.map(() => new Array(KG).fill(0)), E = W.map(() => new Array(KG).fill(0)); for (const x of R) { const z = key(x[0], x[1], x[11]), p = mix(x[10], T[z[0]], U[z[1]]); O[z[t]][x[8]]++; for (let k = 0; k < KG; k++) E[z[t]][k] += p[k]; }
+    W.forEach((w, i) => { for (let k = 0; k < KG; k++) { const e0 = Math.exp(-w[k]); /* тянем не к прошлому шагу, а к нулю */ w[k] = lim(w[k] + .7 * Math.log((O[i][k] + K * e0 * .5 + 1) / (E[i][k] + K * .5 + 1)), 1); } }); } return { T, U }; }
+function loss(R, M) { let a = 0, b = 0, d = 0, d2 = 0; for (const x of R) { const z = key(x[0], x[1], x[11]), p = mix(x[10], M.T[z[0]], M.U[z[1]]), u = -Math.log(Math.max(1e-3, x[10][x[8]])), v = -Math.log(Math.max(1e-3, p[x[8]])); a += u; b += v; d += u - v; d2 += (u - v) ** 2; } const n = R.length; return [a / n, b / n, d / n, 1.96 * Math.sqrt(d2 / n - (d / n) ** 2) / Math.sqrt(n)]; }
+module.exports = { AG, BG, key };
+if (require.main === module) { const R = fs.readFileSync(process.argv[2], 'utf8').split('\n').map(x => JSON.parse(x)).filter(x => x[10] && x[8] >= 0), H = [0, 1].map(h => R.filter(x => x[5] === h)), F = (x) => x.toFixed(4); console.log('строк', R.length);
+  for (const K of [20, 40, 80]) { const Z = [0, 1].map(h => loss(H[1 - h], fit(H[h], K))); console.log('вес', K, '| чужая половина: было', Z.map(z => F(z[0])).join(' / '), 'стало', Z.map(z => F(z[1])).join(' / '), 'выигрыш', Z.map(z => F(z[2]) + '±' + F(z[3])).join(' / ')); }
+  const Z = [0, 1].map(h => fit(H[h])), N = ['лимп/изо/рейз', 'колды', '3-бет', 'сквиз/4-бет']; for (let b = 0; b < 4; b++) { const s = [0, 1].map(h => loss(H[1 - h].filter(x => BG[x[0]] === b), Z[h])); console.log(' ', N[b].padEnd(14), 'выигрыш', s.map(z => F(z[2]) + '±' + F(z[3])).join(' / ')); }
+  const M = fit(R), VN = ['пусто', 'туз', 'слаб', 'втор', 'топ', 'овер', '2пары', 'сет', 'стрит', 'флеш', 'фулл+']; console.log(' '.repeat(26) + VN.map(x => x.padStart(6)).join('')); M.T.forEach((w, i) => console.log((['флоп', 'тёрн', 'ривер'][Math.floor(i / 6)] + ' ' + ['мелкая', 'средняя', 'крупная', 'олл-ин', 'рейз', 'рейз олл-ин'][i % 6]).padEnd(26) + w.map(x => x.toFixed(2).padStart(6)).join(''))); M.U.forEach((w, i) => console.log((N[Math.floor(i / 6)] + ' ' + ['ф', 'т', 'р'][Math.floor(i % 6 / 2)] + (i % 2 ? ' рейз' : ' ставка')).padEnd(26) + w.map(x => x.toFixed(2).padStart(6)).join('')));
+  if (process.argv[3] === '1') { const r = (T) => T.map(w => w.map(x => +x.toFixed(3))); fs.writeFileSync(P + 'виды.json', JSON.stringify({ T: r(M.T), U: r(M.U) })); console.log('записано'); } }
