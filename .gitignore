@@ -30,3 +30,5 @@ stakes/dist/
 # настройки окна просмотра — только на ПК
 .claude/
 pipeline/rec/
+
+solver/
