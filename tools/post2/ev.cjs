@@ -1,7 +1,7 @@
 'use strict';
 /* Сколько бб приносит каждый ход с нашей рукой против известных типов соперников: розыгрыш вперёд.
    Соперники ходят по модели (руки — сеть h, частоты их типа — сеть f), их диапазон сужается каждым ходом; мы дальше играем как сильный рег. */
-const fs = require('fs'), path = require('path'), GM = require('./game.cjs'), { load, NF, NH } = require('./net.cjs'), { rkey } = require('./rows.cjs'), K = require('../../lib/cards.js'), O = path.join(__dirname, '../../pipeline/rec/пост/');
+const fs = require('fs'), path = require('path'), GM = require('./game.cjs'), { load, NF, NH } = require('./net.cjs'), { rkey } = require('./rows.cjs'), K = require('../../lib/cards.js'), O = path.join(__dirname, '../../pipeline/rec/пост2/');
 const H = load('h'), F = load('f'), RG = JSON.parse(fs.readFileSync((process.env.NETDIR || O) + 'диап.json', 'utf8')), NP = +(process.env.NP || 150), { HA, HB } = GM, H1 = 64;
 const C169 = new Uint8Array(1326).map((_, k) => K.h169(HA[k], HB[k])), CMB = K.H169.map(h => h.combos), sum = (a) => a.reduce((x, y) => x + y, 0);
 let sd = 1; const seed = (s) => { sd = s | 0 || 1; }, rnd = () => { sd ^= sd << 13; sd ^= sd >>> 17; sd ^= sd << 5; return (sd >>> 0) / 4294967296; };
@@ -12,7 +12,7 @@ const RC = new Map(); function range(key, ty) { const id = key + '#' + ty; let r
   const t = new Float64Array(1326); for (let j = 0; j < 1326; j++) t[j] = z[C169[j]] / CMB[C169[j]]; const s = sum(t); for (let j = 0; j < 1326; j++) t[j] /= s; RC.set(id, t); return t; }
 /* доска: силы всех рук и описания по требованию */
 const BC = new Map(); function brd(bd, nb) { const k = bd.slice(0, 3).join() + '|' + bd.slice(3, nb).join(); let b = BC.get(k); if (!b) { if (BC.size > 4000) BC.clear(); const s = GM.scores(bd, nb); b = { V: s.V, PC: s.PC, Y: new Float32Array(1326 * NH), ok: new Uint8Array(1326), bd: bd.slice(0, nb), nb }; BC.set(k, b); } return b; }
-const yOf = (b, c) => { if (!b.ok[c]) { GM.hand(HA[c], HB[c], b.bd, b.nb, b.PC[c], b.Y, c * NH); b.ok[c] = 1; } return c * NH; };
+const yOf = (b, c) => { if (!b.ok[c]) { GM.hand(HA[c], HB[c], b.bd, b.nb, b.PC[c], b.Y, c * NH); if (b.nb > 3) { const p = b.pv || (b.pv = brd(b.bd, b.nb - 1)), f = b.fl || (b.fl = brd(b.bd, 3)), q = yOf(p, c); GM.past(b.Y, c * NH, f.PC[c], p.PC[c], p.Y, q); } b.ok[c] = 1; } return c * NH; };
 const X = new Float32Array(NF), nd = new Float32Array(H.nd.length), fr = new Float32Array(NA), LG = new Float32Array(NA * 1326);
 /* личная игра соперника поверх его типа (pers_fit.cjs): g.pl[i] = {off, sz, wk} */
 const { ctx } = require('./pers_fit.cjs'); let PERS = null, PD = 3; function setPers(o) { PERS = o ? o.P : null; PD = o ? o.D : 3; }
