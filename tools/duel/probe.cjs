@@ -1,0 +1,19 @@
+'use strict';
+/* Как часто модель рейзит пробу тёрна (флоп прочекан обоими, BB ставит первым): частота по силе руки рядом с регом на тех же руках и выгода рейза против лучшего из колла и паса (доигрывания с другим зерном).
+   Соперник — рег; модель на флопе чекает сама. node tools/duel/probe.cjs [сек] [потоков]; EX=0.3 — модель уже рейзила этого соперника на 30 п. чаще рега */
+const cp = require('child_process'), SEC = +(process.argv[2] || 60), NW = +(process.argv[3] || 4), pc = (x) => Math.round(100 * x) + '%', m = (q, f) => q.reduce((s, x) => s + f(x), 0) / (q.length || 1);
+if (process.argv[4] === undefined) {
+  const A = []; let l = NW;
+  for (let w = 0; w < NW; w++) { const p = cp.fork(__filename, [String(SEC), String(NW), String(w)], { execArgv: ['--max-old-space-size=1500'] }); require('os').setPriority(p.pid, 10); p.on('message', x => { if (Array.isArray(x)) A.push(...x); }).on('exit', c => { if (c) console.log('ОШИБКА потока', c); if (!--l) { console.log('пробов', A.length, '| модель: пас', pc(m(A, x => x.t === 0)), 'колл', pc(m(A, x => x.t === 2)), 'рейз', pc(m(A, x => x.t === 3)), '| рег с теми же руками: пас', pc(m(A, x => x.r[0])), 'колл', pc(m(A, x => x.r[1])), 'рейз', pc(m(A, x => x.r[2]))); for (const [a, b] of [[0, .2], [.2, .4], [.4, .6], [.6, .8], [.8, 1.01]]) { const q = A.filter(x => x.all >= a && x.all < b), z = q.filter(x => x.t === 3 && x.d); console.log(('впереди ' + pc(a) + '–' + pc(Math.min(1, b))).padEnd(18), 'раз', String(q.length).padStart(4), '| рейзит', pc(m(q, x => x.t === 3)), 'рег', pc(m(q, x => x.r[2])), '| выгода рейза, бб', m(z, x => x.d[0]).toFixed(2), '±', (1.96 * Math.sqrt(m(z, x => x.d[1] ** 2) / (z.length || 1))).toFixed(2), '| пас ждали', pc(m(z, x => x.F)), 'нужно', pc(m(z, x => x.need)), '| доля банка', pc(m(z, x => x.d[0] / x.P))); } } }); }
+  return;
+}
+const EN = require(process.env.ENG || './engine.cjs'), GM = require('../post2/game.cjs'), E = require('../post2/ev.cjs'), { HA, HB } = GM; let sd = (+process.argv[4] + 1) * 7176543; const u = () => { sd ^= sd << 13; sd ^= sd >>> 17; sd ^= sd << 5; return (sd >>> 0) / 4294967296; }, draw = (w) => { let z = u(), k = 0; while (k < 1325 && (z -= w[k]) > 0) k++; while (k > 0 && !(w[k] > 0)) k--; return k; };
+const t0 = Date.now(), O = []; let id = 5e6 * (+process.argv[4] + 1);
+while (Date.now() - t0 < SEC * 1000) {
+  id++; const st = 60 + Math.floor(u() * 41), dk = Array.from({ length: 52 }, (_, k) => k); for (let k = 0; k < 5; k++) { const j = k + Math.floor(u() * (52 - k)); [dk[k], dk[j]] = [dk[j], dk[k]]; } const bd = dk.slice(0, 5), dead = new Uint8Array(52); for (const c of bd) dead[c] = 1; const wa = EN.rng(0, st); EN.norm(wa, dead); const ha = draw(wa); dead[HA[ha]] = dead[HB[ha]] = 1; const wm = EN.rng(1, st); EN.norm(wm, dead);
+  const d = { id, st, bd, ha, hm: draw(wm), A: [[0, 1, 0]], pl: null, ex: process.env.EX ? [0, +process.env.EX, 0] : null }; if (EN.duel(d, 64, true)[0] !== 1) continue; d.A.push([1, 1, 0]);
+  const g = EN.see(d, 0, 2).g; while (g.next() < 0 && g.nb < 4) g.deal(); const p = EN.regp(g, 0, ha); let z = u(), q = 0; while (q < 7 && (z -= p[q]) > 0) q++; if (q === 0) continue; d.A.push([0, 3, E.toOf(g, 0, q, .5)]);
+  const a = EN.duel(d, 240), S = EN.see(d, 1, 3), r = EN.regp(S.g, 1, d.hm), x = { t: a[0], all: EN.ahead(E.brd(S.g.bd, 4).V, S.w, d.hm), r: [r[8], r[9], r[10] + r[11] + r[12]], P: S.g.pot };
+  if (a[0] === 3) { const y = EN.press(d, 3, a), e = E.evp(S.g, 1, d.hm, new Map([[0, S.w]]), [a, [2, 0], [0, 0]], 400, [st - S.g.st[0], st - S.g.st[1]], id * 13 + 5, true); if (y) { x.b = (y.F - y.Fo + (y.sh || 0)) * (S.g.pot + .5 * a[1]); x.F = y.F; x.need = y.need; } if (e) { const c = e.diff(0, 1), f = e.diff(0, 2); x.d = (c[0] < f[0] ? c : f).slice(); x.d[0] += x.b || 0; } } O.push(x);
+}
+process.send(O, () => process.exit(0));
