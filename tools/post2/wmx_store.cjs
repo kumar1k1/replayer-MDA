@@ -1,8 +1,8 @@
 'use strict';
 /* Все архивы Winamax → короткие записи и типы всех игроков, один раз (≈15 мин); дальше соперники любого турнира находятся за секунды (wmx_opp.cjs).
    node tools/post2/wmx_store.cjs → pipeline/rec/winamax/<архив>_<корзина>.rec + <архив>.txt (ники), типы.json (личных данных владельца нет, в git не кладём). Готовый архив второй раз не читается */
-const fs = require('fs'), path = require('path'), cp = require('child_process'), Z = require('zlib'), R = path.join(__dirname, '../..'), Z7 = 'C:/Program Files/7-Zip/7z.exe', O = R + '/pipeline/rec/winamax/', T = O + 'врем/', NB = 11, NW = +(process.env.NW || 10);
-const ZIPS = ['new/Winamax-20261119T223721Z-1-001.zip', 'new/Winamax-20261119T223721Z-1-002.zip', 'веник/Winamax-20261112T015233Z-1-001.zip'].map(x => path.join(R, '..', x));
+const fs = require('fs'), path = require('path'), cp = require('child_process'), Z = require('zlib'), R = path.join(__dirname, '../..'), Z7 = 'C:/Program Files/7-Zip/7z.exe', O = process.env.WMXDIR || R + '/pipeline/rec/winamax/', T = O + 'врем/', NB = 11, NW = +(process.env.NW || 10);
+const ZIPS = (process.env.WMXDIR ? [] : ['new/Winamax-20261119T223721Z-1-001.zip', 'new/Winamax-20261119T223721Z-1-002.zip', 'веник/Winamax-20261112T015233Z-1-001.zip']).map(x => path.join(R, '..', x));
 module.exports = { O, NB, each };
 /* раздачи одной корзины из всех архивов без повторов; keep(номера) — нужна ли раздача */
 function each(b, keepOf, cb) { const seen = new Set(); for (const f of fs.readdirSync(O).filter(f => f.endsWith('_' + b + '.rec'))) { const NM = fs.readFileSync(O + f.replace(/_\d+\.rec$/, '.txt'), 'utf8').split('\n'), need = keepOf(NM), HR = require('../../lib/handrec.js'), B = fs.readFileSync(O + f); let p = 0; while (p < B.length) { const z = B.readUInt32LE(p), t = Z.zstdDecompressSync(B.subarray(p + 4, p + 4 + z)); p += 4 + z; let i = 0; while (i < t.length) { const l = t.readUInt16LE(i), r = HR.dec(t, x => x, i + 2); i += 2 + l; if (need && !r.P.some(q => need.has(q.nm))) continue; if (seen.has(r.id)) continue; seen.add(r.id); r.P.forEach(q => { q.nm = NM[q.nm]; }); cb(r); } } } }
