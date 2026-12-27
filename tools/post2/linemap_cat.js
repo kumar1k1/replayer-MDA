@@ -1,0 +1,12 @@
+/* НАЗВАНИЯ ЛИКОВ (28.12.2026): вид хода, линия словами, где и у кого. Одни и те же функции — в странице (linemap_page.cjs) и в проверках */
+const CT = { don: 'Донк', cb: 'Конбет', b2: 'Вторая ставка', b3: 'Третья ставка', del: 'Отложенная ставка', prb: 'Проба', stb: 'Ставка в чек', re: 'Ставка после колла рейза', blk: 'Блок-бет', xr: 'Чек-рейз', rr: 'Рейз', fb: 'Ответ на ставку', fr: 'Ответ на рейз', rv: 'Чем ставит ривер' };
+/* кто ходит: true — первый по месту (б). Возвращает [кто, ход] по улицам */
+const walk = (line) => line.split('/').map(p => { let t = true; return [...p].map(x => { const r = [t, x]; t = !t; return r; }); });
+const agg = (st) => { let a = null; for (const [w, x] of st) if ('msbarA'.includes(x)) a = w; return a; };
+function cat(g, z, nm) { const [kd, , role, line] = g.split('|'), S = walk(line), st = S.length - 1, cur = S[st], me = role[0] === 'б', pr = st ? agg(S[st - 1]) : role[1] === 'р' ? me : !me, any = S.slice(0, st).some(s => agg(s) !== null); if (kd === 'С') return 'rv'; if (kd === 'О') { if (nm === 'рейз') return cur.length > 1 && cur[0][1] === 'x' && me ? 'xr' : 'rr'; return z > 3 ? 'fr' : 'fb'; }
+  if (st === 2 && me && nm === 'мелко') return 'blk'; if (st === 0) return role[1] === 'р' ? 'cb' : me ? 'don' : 'stb'; const re = S.slice(0, st).some(s => s.some(([w, x]) => 'rA'.includes(x) && w !== me)); if (pr === null) return role[1] === 'р' && !any ? 'del' : me ? 'prb' : 'stb'; if (pr === me) return st === 2 && S.slice(0, 2).every(s => agg(s) === me) ? 'b3' : 'b2'; return me ? (re ? 're' : 'don') : 'stb'; }
+const SNM = ['флоп', 'тёрн', 'ривер'], ACW = { x: ['чекает', 'чекаете'], m: ['ставит до 42%', 'ставите до 42%'], s: ['ставит 42–87%', 'ставите 42–87%'], b: ['ставит от 87%', 'ставите от 87%'], a: ['ставит олл-ин', 'ставите олл-ин'], c: ['коллирует', 'коллируете'], r: ['рейзит', 'рейзите'], A: ['рейзит олл-ин', 'рейзите олл-ин'], f: ['сбрасывает', 'сбрасываете'] };
+/* линия словами от лица «он / вы» */
+function lineT(g, last) { const [, , role, line] = g.split('|'), S = walk(line), me = role[0] === 'б'; return S.map((s, i) => s.length ? SNM[i] + ': ' + s.map(([w, x]) => (w === me ? 'он ' + ACW[x][0] : 'вы ' + ACW[x][1])).join(', ') : '').filter(Boolean).join('; '); }
+const SZN = ['до 42% банка', '42–87% банка', 'от 87% банка', 'олл-ин', 'небольшой рейз', 'крупный рейз', 'рейз олл-ин'];
+const typeof_module = typeof module; if (typeof_module !== 'undefined') module.exports = { CT, cat, lineT, walk, agg, SZN, SNM };
