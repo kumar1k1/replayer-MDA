@@ -1,0 +1,10 @@
+'use strict';
+/* ГОЛОВА НА КОНУ (28.12.2026): на олл-ин после флопа, который может выбить игрока с баунти, сбрасывают реже прогноза, и тем реже, чем дороже голова (stage_fit.cjs, турниры PokerStars с баунти: голова 70–150% банка — пас 32% против 44% прогноза, больше 150% — 19 против 34). Здесь — сдвиг прогноза соперника по его таблице; только доказанные клетки.
+   g.hb — цена каждой головы в фишках (половина баунти × цена единицы, lib/bounty.js), g.s0 — стеки в начале раздачи: кто кого может выбить. Нет g.hb — ничего не меняем. HBF=0 — выключить. Наш собственный выигрыш после флопа по-прежнему считаем в фишках, без баунти (владелец 25.12.2026) */
+const VB = [0, .1, .3, .7, 1.5], VN = ['до 10% банка', '10–30%', '30–70%', '70–150%', 'больше 150%'], SG = [[0, 1], [0, 1], [0, 1]];
+/* цена всех голов раздачи: tp = {P приз, B голова из взноса, S стартовый стек}; у старых файлов его нет — как в tour_page.cjs */
+function heads(r) { const tp = r.tp || { P: 20, B: 25, S: 1e5 }; if (r.kind !== 'k' || !(tp.S > 0) || !r.P.some(p => p.bn > 0)) return null; const avg = r.P.reduce((s, p) => s + p.st, 0) / r.P.length, per = require('../../lib/bounty.js').per(tp.S, tp.P, tp.B, Math.min(1, tp.S / avg), tp.N); return per > 0 && isFinite(per) ? r.P.map(p => (p.bn || 0) / 2 * per) : null; }
+function load(J) { const T = [0, 1].map(c => VN.map(v => { const x = J['1 пас на олл-ин | ' + (c ? 'может выбить соперника' : 'сам под выбиванием') + ' | голова ' + v]; return x && x[4] ? x[3] : 0; })); return T; }
+/* сдвиг доли сбросов у игрока i; fr — частоты ходов, 8 — пас */
+function shift(fr, T, g, i) { const o = g.ord.find(x => x !== i && g.al[x]); if (o === undefined || !(g.st[o] < 1e-9 || g.call(i) >= g.st[i] - 1e-9) || !(fr[8] > .002 && fr[8] < .998)) return; const cov = g.s0[i] >= g.s0[o], val = (g.hb[cov ? o : i] || 0) / g.pot; if (!(val > 0)) return; let v = 4; while (v && val < VB[v]) v--; const d = T[cov ? 1 : 0][v]; if (!d) return; const p = 1 / (1 + Math.exp(-(Math.log(fr[8] / (1 - fr[8])) + d))), k = (1 - p) / (1 - fr[8]); for (let q = 9; q < 13; q++) fr[q] *= k; fr[8] = p; }
+module.exports = { heads, load, shift };

@@ -3,7 +3,7 @@
    Число в отчёте — ТОЛЬКО с половины Б: на ней ничего не выбирали. Уточнение (доска, карта, стек, места) берём, только если оно отличается от более общего на обеих половинах.
    Меры: пас — итог блефа соперника любой рукой; рейз — как часто рейзит против обычного в этой же точке; ставка / блок — как часто ставит сам против обычного; слабо — слабые руки в его ставке ривера, итог колла второй парой.
    node --max-old-space-size=9000 tools/post2/linemap_fit.cjs [проба] [тип=0] */
-const fs = require('fs'), path = require('path'), { dec } = require('./linemap.cjs'), P = path.join(__dirname, '../../pipeline/rec/пост2/'), PRB = process.argv[2] === 'проба' ? '_проба' : '', TYS = process.argv[3] ? [+process.argv[3]] : [0, 1, 2, 3], NC = 15;
+const fs = require('fs'), path = require('path'), { dec } = require('./linemap.cjs'), P = path.join(__dirname, '../../pipeline/rec/пост2/'), PRB = (process.env.SPT ? '_споты' : '') + (process.argv[2] === 'проба' ? '_проба' : ''), TYS = process.argv[3] ? [+process.argv[3]] : [0, 1, 2, 3], NC = 15;
 const SZ = (q) => q < 3 ? 0 : q < 5 ? 1 : q < 7 ? 2 : q === 7 ? 3 : q - 6; /* 0 до 42%, 1 42–87, 2 от 87, 3 олл-ин, 4 малый рейз, 5 крупный, 6 рейз олл-ин */
 /* признаки доски строки: [стек или −1, признак] */
 function feats(v, x, ty, cb) { if (v === 0) { const b = x & 3, F = x >> 2, h = 'h' + (F / 18 | 0), s = 's' + (F / 3 | 0) % 6, u = 'u' + F % 3; for (const f of ['', h, s, u, h + '+' + s, h + '+' + u, s + '+' + u, h + '+' + s + '+' + u]) cb(-1, f); for (const f of ['', h, s, u]) cb(b, f); return; }
