@@ -14,6 +14,7 @@ fs.writeFileSync(B+'lib/bounty.js',`/* СКОЛЬКО ФИШЕК СТОИТ БА
   return { left, per, T };
 });
 `);
+/* копия для окна «Разбор раздач» */fs.copyFileSync(B+'lib/bounty.js',B+'screens/bounty.js');
 const BO=require(B+'lib/bounty.js'),N=600,S=10000,R=[[1,'Старт'],[.75,''],[.5,''],[.35,''],[.25,''],[.15,'Пузырь, начало призов'],[.1,''],[.05,''],[.03,''],[9/N,'Финальный стол, 9 игроков'],[6/N,'6 игроков'],[3/N,'3 игрока'],[2/N,'Хедз-ап']];
 const D=R.map(([r,n])=>{const l=BO.left(r,N),v=.5*BO.per(S,1,1,r,N),o=.5*S/(2-.59*(1-r));return{r,n:n||''+Math.round(100*r)+'%',k:Math.round(N*r),st:S/r,v,o,pr:l.prizes,h:l.heads,hd:l.heads/r,hv:v*l.heads/r}});
 const f=x=>Math.round(x).toLocaleString('ru-RU').replace(/\u00a0/g,' '),d1=x=>x.toFixed(1).replace('.',','),W=720,H=400,L=66,Rr=26,T=24,Bm=74,mx=12000,X=i=>L+i*(W-L-Rr)/(D.length-1),Y=v=>T+(1-v/mx)*(H-T-Bm),pl=k=>D.map((d,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(d[k]).toFixed(1)).join(''),sh=['100%','75%','50%','35%','25%','15%','10%','5%','3%','9','6','3','2'];

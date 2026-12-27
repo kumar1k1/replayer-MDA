@@ -19,6 +19,6 @@ const TYPE = { '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
 http.createServer((q, a) => {
   const f = path.basename(new URL(q.url, 'http://x').pathname) || 'index.html';
   if (f === 'index.html') { a.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return a.end(fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/<meta[^>]*Content-Security-Policy[^>]*>/i, '').replace('<script src="replay.js">', () => stub + '\n<script src="replay.js">')); }
-  if (!['replay.js', 'range.js', 'rangeui.js', 'rangepush.js', 'replayer.js', 'icon.png'].includes(f)) { a.writeHead(404); return a.end(); }
+  if (!['replay.js', 'bounty.js', 'range.js', 'rangeui.js', 'rangepush.js', 'replayer.js', 'icon.png'].includes(f)) { a.writeHead(404); return a.end(); }
   a.writeHead(200, { 'content-type': TYPE[path.extname(f)], 'cache-control': 'no-store' }); a.end(fs.readFileSync(path.join(__dirname, f)));
 }).listen(8795, '127.0.0.1', () => console.log('http://127.0.0.1:8795'));

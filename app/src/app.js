@@ -78,7 +78,7 @@
     // доля оставшихся: точно (в призовых — от числа призовых ≈ 15% поля) или оценка по среднему стеку
     const r = sa ? (sa.exact ? (T.Pb ? Math.min(1, sa.R / (T.Pb / 0.15)) : sa.r) : sa.r) : 1;
     H.stage = sa;
-    return { stage: sa ? sa.stage : null, tour: { S: T.S, P: T.P, B: T.B, r, R } };
+    return { stage: sa ? sa.stage : null, tour: { S: T.S, P: T.P, B: T.B, r, R, rb: STG.share(T, t) } };
   }
 
   // ---------- загрузка ----------

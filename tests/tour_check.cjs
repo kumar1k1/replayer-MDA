@@ -38,7 +38,7 @@ for (const [tid, HS] of byT) {
     const hcRaw = rp.hc && typeof rp.hc === 'object' ? rp.hc[h] : rp.hc; const cards = hcRaw ? K.parseCards(String(hcRaw)) : null; if (!cards || cards.length !== 2) return;
     const sa = STG.stageAt(T, STG.tsOf(rp.date), rp.n, W.RM_STAGE_CALIB || null);
     const r = sa ? (sa.exact ? (T.Pb ? Math.min(1, sa.R / (T.Pb / 0.15)) : sa.r) : sa.r) : 1;
-    const c = { stage: sa ? sa.stage : null, tour: { S: T.S, P: T.P, B: T.B, r, R: sa && sa.exact ? sa.R : null } };
+    const c = { stage: sa ? sa.stage : null, tour: { S: T.S, P: T.P, B: T.B, r, R: sa && sa.exact ? sa.R : null, rb: STG.share(T, STG.tsOf(rp.date)) } };
     const grpOf = (nk) => { const p = player(H.room, nk); return p ? p.grp : 'unk'; };
     let ds; try { ds = E8.decisionsBacking(rp, grpOf, '', H.room, c); } catch (e) { return; }
     for (const d of ds) { if (d.i !== h) continue;

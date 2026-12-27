@@ -50,7 +50,7 @@ W('js/convert.js', "'use strict';\n// Переводчики историй ру
   R(path.join(ROOT, 'pipeline', 'convert.cjs')).replace(/^'use strict';\s*/, '') + '\nreturn module.exports;\n})();\n');
 
 // 3. библиотеки и движок
-for (const f of ['lib/handfix.js', 'lib/cards.js', 'lib/spots.js', 'lib/sizing.js', 'lib/lineup.js', 'lib/stage.js', 'lib/clusters.js', 'engine/engine_v8.js']) W('js/' + path.basename(f), R(path.join(ROOT, f)));
+for (const f of ['lib/handfix.js', 'lib/cards.js', 'lib/spots.js', 'lib/sizing.js', 'lib/lineup.js', 'lib/bounty.js', 'lib/stage.js', 'lib/clusters.js', 'engine/engine_v8.js']) W('js/' + path.basename(f), R(path.join(ROOT, f)));
 for (const f of ['shim.js', 'advisor.js', 'app.js']) W('js/' + f, R(path.join(__dirname, 'src', f)));
 
 // 4. данные (как скрипты: index.html открывается без сервера, fetch локальных файлов браузер запрещает)

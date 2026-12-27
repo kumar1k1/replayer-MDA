@@ -142,7 +142,7 @@ async function go(win) {
   ok('раздача префлоп — баунти на месте', await js("!$('#rgB').hidden && $('#rgB').offsetHeight > 0"));
   await js("$('#bOn').click();" + put('#bS', '20000') + put('#bSt', '50') + put('#bN', '1000') + put('#bStage', 'mid') + put('#bM', '10') + '1'); await wait(500);
   const bt = await js(`[$('#bSum').innerText, $('#bLeft').value]`); ok('баунти: перекрывают — надбавки нет', bt[0].includes('перекрывает вас') && bt[1] === '500', bt);
-  const small = await js(`(() => { const h = rgHero(), i = RP.r.players.findIndex((p, j) => j !== h && RP.x.start[j] < RP.x.start[h]); $('#bM').value = ''; $('#bM').dispatchEvent(new Event('change')); return rgBounty(i).v; })()`); ok('баунти: кого перекрываем — надбавка по формуле', Math.abs(small - 5000 / (1 - .5 * .59 * .5)) < .01, small);
+  const small = await js(`(() => { const h = rgHero(), i = RP.r.players.findIndex((p, j) => j !== h && RP.x.start[j] < RP.x.start[h]); $('#bM').value = ''; $('#bM').dispatchEvent(new Event('change')); return rgBounty(i).v; })()`); ok('баунти: кого перекрываем — надбавка по формуле', Math.abs(small - require('../lib/bounty.js').per(20000, .5, .5, .5, 1000) / 4) < .01, small);
   const dsb = async () => { await wait(900); return JSON.parse(fs.readFileSync(path.join(root, 'hands', ids[4], 'ranges', 'userAAA1.json'), 'utf8')).b; }, b4 = await dsb(); ok('баунти на диске', b4?.S === 20000 && b4.on, b4);
   await js(`openReplay('${ids[5]}'); if (!RP.rg) $('#rgBtn').click(); RP.rg.foes = ['SB', 'BB']; RP.rg.k = 1; go(0); 1`);
   await js(`document.querySelector('#rgGrid [data-h="AA"]').dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })); 1`); await wait(900);

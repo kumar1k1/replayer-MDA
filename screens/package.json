@@ -25,6 +25,7 @@
       "replayer.js",
       "read.cjs",
       "textform.cjs",
+      "bounty.js",
       "range.js",
       "rangeui.js", "rangepush.js",
       "icon.png"

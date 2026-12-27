@@ -13,9 +13,9 @@
 // Работает в браузере (window.RMEngine8) и в Node (require).
 // ============================================================================
 (function (root, factory) {
-  if (typeof module !== 'undefined') module.exports = factory(require('../lib/cards.js'), require('../lib/spots.js'), require('../lib/sizing.js'), require('../lib/lineup.js'));
-  else root.RMEngine8 = factory(root.RMCards, root.RMSpots, root.SIZING, root.LINEUP);
-})(typeof self !== 'undefined' ? self : this, function (K, SP, SZ, LU) {
+  if (typeof module !== 'undefined') module.exports = factory(require('../lib/cards.js'), require('../lib/spots.js'), require('../lib/sizing.js'), require('../lib/lineup.js'), require('../lib/bounty.js'));
+  else root.RMEngine8 = factory(root.RMCards, root.RMSpots, root.SIZING, root.LINEUP, root.BOUNTY);
+})(typeof self !== 'undefined' ? self : this, function (K, SP, SZ, LU, BO) {
   const ERR_BB = 0.5; // «ошибка» — только от 0,5 bb (план D13; подбирается на раздачах владельца)
   const K_SPOT = 60, K_HAND = 40, K_CLASS = 80, ALPHA_R = 12, MIN_HAND_N = 400;
   let DEBUG = null;
@@ -315,7 +315,7 @@
 
     // ---------- баунти PKO (план B) ----------
     // Общепринятое правило: учитывается только прямой баунти — половина баунти соперника, которую получаете сразу;
-    // пересчёт в фишки: фишки в игре / (оставшийся баунти-пул + призовой пул) ≈ S / (P + B − (1 − r)·0,59·B),
+    // пересчёт в фишки: все фишки / деньги, за которые ещё играют (невыплаченные призы + головы) — измерено, lib/bounty.js (владелец согласовал 27.12.2026),
     // S — стартовый стек, P и B — призовая и баунти-части бай-ина, r — доля оставшихся игроков (на старте 1/4 стека за стартовый баунти).
     // Хедз-ап (осталось 2): последний нокаут — весь баунти соперника + свой. Учитывается, только если герой перекрывает соперника.
     function bountyBB(sp, j) {
@@ -323,8 +323,8 @@
       const bo = sp.bounty[j]; if (!(bo > 0)) return null;
       const o = (sp.others || []).find(x => x.j === j); if (!o) return null;
       if (sp.stack + 1e-9 < o.stack) return { bb: 0, why: 'соперник перекрывает вас — его баунти не забрать' };
-      const T = sp.tour, r = T.r > 0 ? Math.min(1, T.r) : 1;
-      const perUsd = T.S / (T.P + T.B - (1 - r) * 0.59 * T.B);
+      const T = sp.tour, r = T.rb > 0 ? Math.min(1, T.rb) : T.r > 0 ? Math.min(1, T.r) : 1; // rb — доля по фишкам (стартовый / средний стек)
+      const perUsd = BO.per(T.S, T.P, T.B, r, T.R > 0 ? T.R / r : 0);
       const hu = T.R === 2, usd = hu ? bo + (sp.bounty[sp.i] || 0) : bo / 2;
       const bb = usd * perUsd / (sp.bbChips || 1);
       return { bb, usd, why: (hu ? 'хедз-ап: весь баунти соперника и ваш' : 'прямой баунти $' + (Math.round(usd * 100) / 100)) + ' ≈ ' + Math.round(bb * 10) / 10 + ' bb' };
