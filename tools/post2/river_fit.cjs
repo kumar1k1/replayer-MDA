@@ -1,7 +1,7 @@
 'use strict';
 /* ПОПРАВКА ШАНСОВ НА РИВЕРЕ (владелец 26.12.2026: «модель телефонит», 55 на A A J Q 9). Расчёт завышал, как часто мелкая пара впереди ставящего, особенно на столах с тремя и больше картами от девятки. Поправка: шансы → логистическая формула по виду руки, столу, размеру, линии и типу банка; учится на одной половине раздач, проверяется на другой.
    node tools/post2/river_fit.cjs <строки river_call_check…> [записать] → пост2/ривер.json; F — признаки, их же берут битва и разбор турнира */
-const fs = require('fs'), path = require('path'), OUT = path.join(__dirname, '../../pipeline/rec/пост2/ривер.json');
+const fs = require('fs'), path = require('path'), OUT = path.join(process.env.PDIR || path.join(__dirname, '../../pipeline/rec/пост2/'), 'ривер.json');
 const lg = (p) => { p = Math.max(.01, Math.min(.99, p)); return Math.log(p / (1 - p)); }, sg = (z) => 1 / (1 + Math.exp(-z));
 /* x: eq — расчётный шанс, ov — сколько карт стола старше моей пары (−1 нет пары, 9 трипс и сильнее), hc — разных карт стола от девятки, sz — доплата / банк со ставкой, un — до ривера никто не ставил, r3 — 3-бет и выше, bb — SB против BB, rs — мне рейзнули, su — сколько карт стола одной масти (0, если флеш у меня) */
 function F(x) { const l = lg(x.eq), pr = x.ov >= 1 && x.ov < 9 ? 1 : 0, lo = x.ov >= 2 && x.ov < 9 ? 1 : 0, no = x.ov === -1 ? 1 : 0, st = x.ov === 9 || x.ov === 0 ? 1 : 0, sm = x.sz < .286 ? 1 : 0, h3 = x.hc >= 3 ? 1 : 0, b = x.un ? 1 : 0, s4 = x.su >= 4 ? 1 : 0, s3 = x.su === 3 ? 1 : 0; return [1, l, st, no, pr, no * l, pr * l, lo * h3, lo * h3 * sm, pr * sm, no * sm, sm, b, b * pr, b * no, x.r3 ? 1 : 0, x.r3 ? l : 0, x.bb ? 1 : 0, x.rs ? 1 : 0, x.rs ? l : 0, s4, s4 * sm, s3 * pr * sm, s4 * sm * pr]; }

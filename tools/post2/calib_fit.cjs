@@ -3,7 +3,7 @@
    колл = a + b × расчёт (фолд — ровно 0); рейз = колл с поправкой + a + k × (рейз − колл); ставка против чека = a + k × (ставка − чек).
    Наклоны очищены от шума: один счёт — мерило для другого (средняя из двух перестановок). По улицам — с притяжением к общему, насколько хватает данных.
    Проверка честная: поправка подобрана на одной половине раздач, проверена на другой. node tools/post2/calib_fit.cjs → пост2/калибр.json + пост2/калибр_отчёт.txt */
-const fs = require('fs'), path = require('path'), D = path.join(__dirname, '../../pipeline/rec/пост2/'), O = process.env.CALDIR || D + 'калибр/', OUT = process.env.CALOUT || D + 'калибр';
+const fs = require('fs'), path = require('path'), D = (process.env.PDIR || path.join(__dirname, '../../pipeline/rec/пост2/')), O = process.env.CALDIR || D + 'калибр/', OUT = process.env.CALOUT || D + 'калибр';
 const kind = (q) => q === 0 ? 'чек' : q < 8 ? 'ставка' : q === 9 ? 'колл' : 'рейз', cl = (x) => Math.max(-3, Math.min(6, x));
 /* решение → {t, m1, m2 (выбранный ход), p1, p2 (чек / колл), y — итог} в долях банка */
 const conv = (x) => { const p = x[6]; return { t: kind(x[0]), m1: cl(x[1] / p), m2: cl(x[2] / p), p1: cl(x[3] / p), p2: cl(x[4] / p), y: Math.max(-6, Math.min(12, x[5] / p)), nb: x[8], ty: x[9], h: x[12], lv: x[7], k: x[13] }; };
