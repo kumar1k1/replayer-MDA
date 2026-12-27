@@ -3,7 +3,7 @@
    Ход и выгода должны совпасть до последнего знака. Для контроля — 5) заменены карты самой модели: тут ходы обязаны меняться. node tools/duel/blind.cjs [сек] [с какого] [шаг]; NR — доигрываний */
 const EN = require('./engine.cjs'), GM = require('../post2/game.cjs'), fs = require('fs'), path = require('path'), D = path.join(__dirname, '../../pipeline/rec/пост2/битва/'), SEC = +(process.argv[2] || 60), { HA, HB } = GM, real = Math.random;
 let s = 1; const seed = (x) => { s = x | 1; Math.random = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }, act = (d, k) => { seed(k); return JSON.stringify(EN.duel(d, +(process.env.NR || 60))); };
-const Q = [], seen = new Set(); for (const f of fs.readdirSync(D)) for (const d of JSON.parse(fs.readFileSync(D + f)).H) { const key = d.bd + '|' + d.hm; if (seen.has(key)) continue; seen.add(key); d.A.forEach((a, k) => { if (a[0] === 1) Q.push([d, k]); }); } Q.sort((a, b) => (a[0].id * 7919 + a[1] * 31) % 1009 - (b[0].id * 7919 + b[1] * 31) % 1009);
+const Q = [], seen = new Set(); for (const f of fs.readdirSync(D).filter(x => /\.json$/.test(x))) for (const d of JSON.parse(fs.readFileSync(D + f)).H) { const key = d.bd + '|' + d.hm; if (seen.has(key)) continue; seen.add(key); d.A.forEach((a, k) => { if (a[0] === 1) Q.push([d, k]); }); } Q.sort((a, b) => (a[0].id * 7919 + a[1] * 31) % 1009 - (b[0].id * 7919 + b[1] * 31) % 1009);
 const t0 = Date.now(), R = { hid: 0, ha: 0, bd: 0, hm: 0 }; let n = 0, nb = 0, touch = 0;
 for (let q0 = +(process.argv[3] || 0); q0 < Q.length; q0 += +(process.argv[4] || 1)) { const [d, k] = Q[q0];
   if (Date.now() - t0 > SEC * 1000) break; const x = { ...d, A: d.A.slice(0, k) }, g = EN.see(x, 1, k).g, open = g.nb, sd = d.id * 1000 + k, a = act(x, sd); n++;
