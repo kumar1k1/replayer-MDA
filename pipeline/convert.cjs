@@ -97,7 +97,7 @@ function ipokerGameToPS(g, sess) {
   if (pl.length < 2) return null;
   let btn = pl.find(p => p.dealer);
   // пустой баттон (dealer нет ни у кого, ≈5% раздач): баттон — последний перед малым блайндом (29.12.2026)
-  if (!btn) { const a = /<action\b[^>]*\btype="1"[^>]*>/.exec(g), n1 = a && unesc(attrs(a[0]).player), o = pl.slice().sort((x, y) => x.seat - y.seat), i = o.findIndex(p => p.name === n1); if (i < 0) return null; btn = o[(i - 1 + o.length) % o.length]; }
+  if (!btn) { const a = /<action\b[^>]*\btype="1"[^>]*>/.exec(g), n1 = a && unesc(attrs(a[0]).player), o = pl.slice().sort((x, y) => x.seat - y.seat), i = o.findIndex(p => p.name === n1); if (i < 0) return null; btn = o.length === 2 ? o[i] : o[(i - 1 + o.length) % o.length]; }
   if (new Set(pl.map(p => p.name)).size !== pl.length) return null; // одинаковые ники (обезличенные «player») — раздачу не разобрать
   const stackOf = {}; pl.forEach(p => { stackOf[p.name] = p.chips; });
   const maxSeat = Math.max(...pl.map(p => p.seat));
