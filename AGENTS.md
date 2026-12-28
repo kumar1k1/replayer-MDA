@@ -1,7 +1,8 @@
 # Руководство по проекту replayer-MDA для другой языковой модели
 
 Собрано 28.12.2026. Репозиторий: https://github.com/kumar1k1/replayer-MDA (ветка `main`, открытый).
-Это руководство одним файлом: https://raw.githubusercontent.com/kumar1k1/replayer-MDA/main/AGENTS.md
+Это руководство: https://raw.githubusercontent.com/kumar1k1/replayer-MDA/main/AGENTS.md
+Весь проект одним файлом (руководство, документы, находки, карта файлов): https://raw.githubusercontent.com/kumar1k1/replayer-MDA/main/PROJECT.md
 
 ## 1. Что это за проект
 
