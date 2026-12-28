@@ -28,7 +28,8 @@ screens/dist/
 stakes/dist/
 
 # настройки окна просмотра — только на ПК
-.claude/
+**/.claude/*
+!/.claude/skills/
 pipeline/rec/
 
 solver/
