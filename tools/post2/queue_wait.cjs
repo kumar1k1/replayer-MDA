@@ -1,0 +1,2 @@
+'use strict'; /* ждать, пока шаги очереди выполнены: node tools/post2/queue_wait.cjs id1 id2 … → код и хвост журнала */
+const fs = require('fs'), P = require('path').join(__dirname, '../../pipeline/rec/пост2/'), A = process.argv.slice(2), z = setInterval(() => { let M; try { M = JSON.parse(fs.readFileSync(P + 'очередь_метки.json', 'utf8')); } catch (e) { return; } if (!A.every(a => M[a])) return; clearInterval(z); for (const a of A) console.log(a, JSON.stringify(M[a]), '\n' + fs.readFileSync(P + 'очередь/' + a + '.log', 'utf8').slice(-1500)); }, 5000);
