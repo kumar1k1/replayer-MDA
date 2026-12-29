@@ -55,6 +55,9 @@ const JS = {
     smMode = 'month'; renderSum(); const monT = document.getElementById('smTiles').innerText.replace(/\\n/g, ' | ');
     const s = sum(inMonth(ym.y, ym.m)); await flushAll();
     return { день: dayT, месяц: monT, сверка_ABI: (s.total / s.qty).toFixed(2), сверка_профит: s.my.toFixed(2), wr: data.wr }; })()`,
+  RS: `(async () => { /* RedStar: ввод через форму поверх копии настоящих данных, прежние записи не меняются */ await new Promise(r => setTimeout(r, 2500)); const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); }; const was = JSON.stringify(data.entries), n = data.entries.length;
+    document.getElementById('fRoomBtn').click(); document.querySelector('#fRoomPop [data-r="rs"]').click(); const c0 = fCur; put('fBuy', '50'); put('fPct', ''); put('fPrize', '120'); document.getElementById('fSave').click(); await flushAll(); const now = data.entries.filter(e => e.room !== 'rs');
+    return { было: n, стало: data.entries.length, прежние_не_изменились: JSON.stringify(now) === was, валюта: c0, запись: data.entries.filter(e => e.room === 'rs').map(e => [e.cur, e.ob, e.op, e.rate, e.buyin, e.prize]), фильтр: [...document.querySelectorAll('#roomBar button')].map(b => b.textContent) }; })()`,
   SM: `(smMode = 'month', render(), 1)`,
   DCS: `(dcSel.add('gg'), dcSel.add('pd'), renderDayChart(), document.getElementById('dChart').scrollIntoView({ block: 'end' }), 1)`,
   WRC: `(document.getElementById('wrBb').value = '12,5', document.getElementById('wrBb').dispatchEvent(new Event('input')), document.getElementById('smWr').scrollIntoView({ block: 'end' }), 1)`,
