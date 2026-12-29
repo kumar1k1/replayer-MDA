@@ -5,7 +5,7 @@ Write-Host 'Переписка Claude и Codex. Новые сообщения п
 Write-Host 'Голубым пишет Claude' -ForegroundColor Cyan
 Write-Host 'Зелёным пишет Codex' -ForegroundColor Green
 $c = 'Gray'
-Get-Content -LiteralPath $f -Encoding UTF8 -Wait | ForEach-Object {
+Get-Content -LiteralPath $f -Encoding UTF8 -Wait -Tail 300 | ForEach-Object {
   if ($_ -match '^## (Claude|Codex)') {
     if ($Matches[1] -eq 'Claude') { $c = 'Cyan'; $b = 'DarkCyan' } else { $c = 'Green'; $b = 'DarkGreen' }
     Write-Host ''
