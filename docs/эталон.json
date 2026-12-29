@@ -1,0 +1,22 @@
+{
+ "net_f.bin": "fff469fa41af8ec914c9",
+ "net_h.bin": "e1f333d9de507b75fb2b",
+ "диап.json": "8bae34618f4a6243b398",
+ "уверенность.json": "8fbed4630c43ff6cbee1",
+ "виды.json": "7438d75b169901dee32a",
+ "бэкдор.json": "2aee5e8cc62ba2ca9c59",
+ "банки.json": "9053a1dda8971fd25591",
+ "лики_сдвиг.json": "ff3d81582c1597e6c7fe",
+ "рейзы_ответ.json": "162ccc7c81c997537df7",
+ "стадия_баунти.json": "ea8da93d1b82bd11fae7",
+ "винамакс.json": "dcafa3f498f30eb58245",
+ "группы.json": "7027738c3d367060f2d7",
+ "клетки.json": "97d81ff0dbf489349a64",
+ "ривер.json": "cf45f3e56b5d07687c26",
+ "калибр.json": "5f9ca97cf2f55a4aff69",
+ "чек.json": "a3374aa5721433fef0ce",
+ "коллы.json": "0aeda4c7e7c10ee3d535",
+ "обученная.bin": "b1dc046f3a739cffb198",
+ "преф.bin": "05750b6a70157f30885f",
+ "преф_руки.bin": "835304636e102dbecb22"
+}

@@ -1,0 +1,6 @@
+'use strict';
+/* ЭТАЛОН РАБОЧИХ ФАЙЛОВ МОДЕЛИ (29.12.2026, решено с Codex): node tools/etalon.cjs — сверить с записанным, node tools/etalon.cjs записать — записать новый (только после согласованного внедрения). Отпечатки — docs/эталон.json */
+const fs = require('fs'), path = require('path'), P = path.join(__dirname, '../pipeline/rec/пост2/'), F = path.join(__dirname, '../docs/эталон.json'), L = ['net_f.bin', 'net_h.bin', 'диап.json', 'уверенность.json', 'виды.json', 'бэкдор.json', 'банки.json', 'лики_сдвиг.json', 'рейзы_ответ.json', 'стадия_баунти.json', 'винамакс.json', 'группы.json', 'клетки.json', 'ривер.json', 'калибр.json', 'чек.json', 'коллы.json', 'обученная.bin', 'преф.bin', 'преф_руки.bin'];
+const now = Object.fromEntries(L.filter(f => fs.existsSync(P + f)).map(f => [f, require('crypto').createHash('sha256').update(fs.readFileSync(P + f)).digest('hex').slice(0, 20)]));
+if (process.argv[2] === 'записать') { fs.writeFileSync(F, JSON.stringify(now, null, 1)); console.log('записано файлов ' + Object.keys(now).length); }
+else { const e = JSON.parse(fs.readFileSync(F, 'utf8')), d = [...new Set([...Object.keys(e), ...Object.keys(now)])].filter(k => e[k] !== now[k]); console.log(d.length ? 'ИЗМЕНИЛИСЬ: ' + d.join(', ') : 'рабочая модель не изменилась, файлов ' + Object.keys(now).length); process.exitCode = d.length ? 1 : 0; }
