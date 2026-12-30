@@ -5,7 +5,7 @@ title Поправки по очереди, проверка
 cd /d "%~dp0"
 echo Выключаем поправки модели по одной и смотрим, точнее ли угадываются руки. Около 15 минут.
 chcp 65001 >nul
-node tools\heavy_run.cjs tools\post2\fix_dbl.cjs 400 9 || goto bad
+node tools\heavy_run.cjs tools\post2\fix_dbl.cjs 520 7 || goto bad
 echo.
 echo === ╨а╨░╤Б╤З╤С╤В ╨╖╨░╨║╨╛╨╜╤З╨╡╨╜ ===
 exit /b
