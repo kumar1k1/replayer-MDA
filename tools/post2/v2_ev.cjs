@@ -1,0 +1,4 @@
+'use strict';
+/* MDA v2: прежний расчёт (ev.cjs) с одной подменой в памяти — сам файл не меняется. hook(f): f(g, i, o) вызывается перед ходом соперника на ривере, когда ставить ещё некому (первая ставка или чек), и может исправить E.PR и E.AV */
+const fs = require('fs'), path = require('path'), M = require('module'), f = path.join(__dirname, 'ev.cjs'); let s = fs.readFileSync(f, 'utf8'); const a = 'if (Q.on && !face) { const B = brd(g.bd, g.nb); bluffs(g, o, B, B.V[my], fst); }'; if (s.split(a).length !== 2) throw Error('ev.cjs изменился: место подмены не найдено'); s = s.replace(a, () => 'if (HK && !face && g.nb === 5 && hu) HK(g, i, o); ' + a) + '\nvar HK = null; module.exports.hook = (x) => { HK = x; }; module.exports.particles = particles;';
+const m = new M(f, module); m.filename = f; m.paths = M._nodeModulePaths(__dirname); m._compile(s, f); module.exports = m.exports;
