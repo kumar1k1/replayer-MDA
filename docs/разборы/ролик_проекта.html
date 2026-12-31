@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<!-- Ролик придумал и написал Codex по просьбе владельца 31.12.2026; факты и проверка — Claude. window.film = { draw, DUR } -->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>48 дней за покерным столом</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#0d1116;color:#edf5fa;font-family:Arial,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+main{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;width:min(100vw,calc((100vh - 78px)*16/9));height:auto;max-height:100%;aspect-ratio:16/9}
+footer{height:78px;width:min(100%,1500px);display:flex;align-items:center;gap:16px;padding:12px 24px;background:#0d1116}
+button{border:1px solid #354554;border-radius:10px;padding:12px 19px;background:#17232e;color:#eef6fa;font:600 16px Arial;cursor:pointer;white-space:nowrap;transition:background .15s}
+button:hover{background:#263b4b}
+button:disabled{opacity:.55;cursor:default}
+#save{background:#174d3c;border-color:#308c69;color:#d9ffec}
+#save:hover{background:#21664f}
+#play{min-width:110px}
+input{flex:1;min-width:30px;accent-color:#68d5f7;cursor:pointer}
+#time{font-size:15px;color:#a6bbc9;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+footer{gap:6px;padding:8px;height:68px}
+button{font-size:12px;padding:11px 8px}
+#play{min-width:65px}
+#time{font-size:11px}
+}
+</style>
+</head>
+<body>
+<main><canvas id="screen" width="1920" height="1080" aria-label="История проекта за 48 дней"></canvas></main>
+<footer>
+<button id="play">Пауза</button>
+<button id="reset">Сначала</button>
+<input id="seek" type="range" min="0" max="72" step="0.01" value="0" aria-label="Перемотка">
+<span id="time">0:00 / 1:12</span>
+<button id="save">Сохранить видео</button>
+</footer>
+<script>
+"use strict";
+const canvas=document.getElementById("screen");
+const c=canvas.getContext("2d",{alpha:false});
+const DUR=72,W=1920,H=1080,PI=Math.PI;
+const C={
+ bg:"#0d1116",white:"#eff6fa",muted:"#a0b7c5",dim:"#577383",
+ blue:"#71d9ff",blue2:"#2389c1",gold:"#f4c66b",gold2:"#ae7026",
+ green:"#68e1aa",felt:"#114b3b",red:"#ff9589",line:"#29414b"
+};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const out=x=>1-Math.pow(1-clamp(x),3);
+const at=(t,a,b)=>ease((t-a)/(b-a));
+const pop=x=>{x=clamp(x);return 1+2.70158*Math.pow(x-1,3)+1.70158*Math.pow(x-1,2)};
+const hash=n=>{let v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+const fmt=(n,d=0)=>n.toFixed(d).replace(".",",");
+function group(x,y,fn,scale=1,angle=0,alpha=1){
+ c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);
+ c.globalAlpha*=clamp(alpha);fn();c.restore();
+}
+function alpha(a,fn){c.save();c.globalAlpha*=clamp(a);fn();c.restore()}
+function pathRound(x,y,w,h,r){
+ r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);
+ c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);
+ c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
+}
+function box(x,y,w,h,r,fill,stroke=null,lw=2){
+ pathRound(x,y,w,h,r);
+ if(fill){c.fillStyle=fill;c.fill()}
+ if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke()}
+}
+function line(x1,y1,x2,y2,col,lw=2){
+ c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);
+ c.strokeStyle=col;c.lineWidth=lw;c.lineCap="round";c.stroke();
+}
+function circle(x,y,r,fill,stroke=null,lw=2){
+ c.beginPath();c.arc(x,y,r,0,PI*2);
+ if(fill){c.fillStyle=fill;c.fill()}
+ if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke()}
+}
+function ellipse(x,y,rx,ry,fill,stroke=null,lw=2){
+ c.beginPath();c.ellipse(x,y,rx,ry,0,0,PI*2);
+ if(fill){c.fillStyle=fill;c.fill()}
+ if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke()}
+}
+function txt(str,x,y,size=48,col=C.white,weight=600,align="center",max=1700){
+ c.save();
+ c.font=weight+" "+size+"px Arial, sans-serif";
+ c.textAlign=align;c.textBaseline="middle";c.fillStyle=col;
+ const width=c.measureText(str).width;
+ if(width>max){
+  c.translate(x,y);c.scale(max/width,1);c.fillText(str,0,0);
+ }else c.fillText(str,x,y);
+ c.restore();
+}
+function caps(s,x,y,col=C.muted){txt(s,x,y,34,col,700)}
+function arrow(x1,y1,x2,y2,col=C.blue,lw=5){
+ line(x1,y1,x2,y2,col,lw);
+ let a=Math.atan2(y2-y1,x2-x1);
+ line(x2,y2,x2-20*Math.cos(a-.52),y2-20*Math.sin(a-.52),col,lw);
+ line(x2,y2,x2-20*Math.cos(a+.52),y2-20*Math.sin(a+.52),col,lw);
+}
+function glow(x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r);
+ g.addColorStop(0,color);g.addColorStop(1,"rgba(0,0,0,0)");
+ c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+}
+function shadow(blur=25,off=12){
+ c.shadowColor="rgba(0,0,0,.42)";c.shadowBlur=blur;c.shadowOffsetY=off;
+}
+function noShadow(){c.shadowBlur=0;c.shadowOffsetY=0;c.shadowColor="transparent"}
+function panel(x,y,w,h,accent=C.line){
+ box(x,y,w,h,28,"rgba(18,30,39,.94)",accent,2);
+}
+function suit(kind,x,y,r,col){
+ group(x,y,()=>{
+  c.fillStyle=col;c.beginPath();
+  if(kind==="♥"){
+   c.moveTo(0,r*.86);
+   c.bezierCurveTo(-r*.21,r*.56,-r,-r*.05,-r,-r*.49);
+   c.bezierCurveTo(-r,-r*1.14,-r*.27,-r*1.18,0,-r*.65);
+   c.bezierCurveTo(r*.27,-r*1.18,r,-r*1.14,r,-r*.49);
+   c.bezierCurveTo(r,-r*.05,r*.21,r*.56,0,r*.86);c.fill();
+  }else if(kind==="♦"){
+   c.moveTo(0,-r*1.09);c.lineTo(r*.77,0);c.lineTo(0,r*1.09);c.lineTo(-r*.77,0);c.closePath();c.fill();
+  }else if(kind==="♣"){
+   for(const [a,b] of [[0,-.44],[-.47,.14],[.47,.14]])circle(a*r,b*r,r*.51,col);
+   c.beginPath();c.moveTo(-r*.12,0);c.lineTo(-r*.38,r*.91);
+   c.lineTo(r*.38,r*.91);c.lineTo(r*.12,0);c.fill();
+  }else{
+   c.moveTo(0,-r);c.bezierCurveTo(-r*.24,-r*.67,-r,-r*.2,-r,r*.22);
+   c.bezierCurveTo(-r,r*.81,-r*.35,r*.9,0,r*.43);
+   c.bezierCurveTo(r*.35,r*.9,r,r*.81,r,r*.22);
+   c.bezierCurveTo(r,-r*.2,r*.24,-r*.67,0,-r);c.fill();
+   c.beginPath();c.moveTo(-r*.09,r*.12);c.lineTo(-r*.36,r*.96);
+   c.lineTo(r*.36,r*.96);c.lineTo(r*.09,r*.12);c.fill();
+  }
+ });
+}
+function card(x,y,w,rank,s,angle=0,flip=1,opacity=1){
+ group(x,y,()=>{
+  let h=w*1.4;
+  const k=Math.cos(PI*clamp(flip));
+  c.scale(Math.max(.025,Math.abs(k)),1);
+  shadow(18,9);
+  box(-w/2,-h/2,w,h,w*.075,k>0?"#1a6283":"#f4f3ec");
+  noShadow();
+  if(k>0){
+   box(-w*.45,-h*.46,w*.9,h*.92,w*.05,null,"#89cde1",3);
+   c.save();pathRound(-w*.41,-h*.43,w*.82,h*.86,w*.04);c.clip();
+   for(let i=-15;i<=15;i++){
+    line(i*w*.13-w,-h/2,i*w*.13+w,h/2,"#3283a0",2);
+    line(i*w*.13+w,-h/2,i*w*.13-w,h/2,"#3283a0",2);
+   }
+   circle(0,0,w*.26,"#185672","#92d2e7",3);
+   suit("♠",0,0,w*.16,"#c0e8f4");c.restore();
+  }else{
+   const col=(s==="♥"||s==="♦")?"#bf4149":"#162836";
+   for(let j=0;j<2;j++){
+    group(0,0,()=>{
+     txt(rank,-w*.31,-h*.355,Math.max(34,w*.25),col,800);
+     suit(s,-w*.31,-h*.19,w*.085,col);
+    },1,j*PI);
+   }
+   suit(s,0,0,w*.255,col);
+  }
+ },1,angle,opacity);
+}
+function chip(x,y,r,gold=false,n=1,rotation=0){
+ const a=gold?"#e8ae47":"#42a8db",dark=gold?"#92601f":"#1c5e87";
+ const light=gold?"#ffe09b":"#9de9ff";
+ group(x,y,()=>{
+  c.save();c.scale(1,.62);
+  for(let i=0;i<n;i++){
+   const h=-i*r*.29;
+   circle(0,h+5,r,dark);
+   for(let k=0;k<8;k++){
+    const an=k*PI/4+rotation;
+    c.beginPath();c.arc(0,h+4,r*.92,an-.12,an+.12);
+    c.strokeStyle=light;c.lineWidth=r*.16;c.stroke();
+   }
+   circle(0,h,r,a,"#0a1a22",1.3);
+   if(i===n-1){
+    for(let k=0;k<8;k++){
+     const an=k*PI/4+rotation;
+     c.beginPath();c.arc(0,h,r*.87,an-.115,an+.115);
+     c.strokeStyle=light;c.lineWidth=r*.24;c.stroke();
+    }
+    circle(0,h,r*.65,dark);
+    circle(0,h,r*.57,a,light,2);
+    suit(gold?"♦":"♠",0,h,r*.33,light);
+   }
+  }
+  c.restore();
+ });
+}
+function table(x,y,w,h,opacity=1){
+ alpha(opacity,()=>{
+  c.save();shadow(50,22);
+  box(x-w/2,y-h/2,w,h,h/2,"#101a23","#314655",6);
+  noShadow();
+  box(x-w/2+17,y-h/2+17,w-34,h-34,h/2-17,"#182c32","#0c151c",5);
+  const g=c.createRadialGradient(x,y-40,20,x,y,w*.55);
+  g.addColorStop(0,"#195e49");g.addColorStop(.65,"#104434");g.addColorStop(1,"#0a3028");
+  box(x-w/2+38,y-h/2+38,w-76,h-76,h/2-38,g,"#34765e",3);
+  box(x-w/2+69,y-h/2+69,w-138,h-138,h/2-69,null,"rgba(158,220,181,.21)",3);
+  c.restore();
+ });
+}
+function avatar(x,y,r,col=C.blue){
+ circle(x,y,r,"#172932",col,3);
+ circle(x,y-r*.21,r*.28,col);
+ c.beginPath();c.arc(x,y+r*.49,r*.48,PI*1.06,PI*1.94);c.closePath();
+ c.fillStyle=col;c.fill();
+}
+function check(x,y,r,col=C.green){
+ circle(x,y,r,"#163b31",col,3);
+ line(x-r*.5,y,x-r*.12,y+r*.34,col,6);
+ line(x-r*.12,y+r*.34,x+r*.51,y-r*.36,col,6);
+}
+const boardRanks=["Q","8","3","J","5"];
+const boardSuits=["♠","♦","♣","♥","♠"];
+function board(t,x,y,w=125,gap=16,count=5,step=.22){
+ for(let i=0;i<count;i++){
+  const p=out((t-i*step)/.55);
+  if(p<=0)continue;
+  const tx=x+(i-(count-1)/2)*(w+gap);
+  card(lerp(x-390,tx,p),lerp(y-240,y,p),w,boardRanks[i],boardSuits[i],
+      -.55*(1-p),at(t,i*step+.2,i*step+.65),p);
+ }
+}
+function flyingChip(t,x1,y1,x2,y2,r,gold=false){
+ const u=clamp(t),p=ease(u);
+ chip(lerp(x1,x2,p),lerp(y1,y2,p)-76*Math.sin(PI*u),r,gold,1,u*2);
+}
+function rule(y){line(170,y,1750,y,"#253d49",2)}
+function heading(date,title,t){
+ const a=out(t/.5);
+ group(0,15*(1-a),()=>{
+  caps(date,960,110,C.gold);
+  txt(title,960,196,66,C.white,750,"center",1710);
+ },1,0,a);
+}
+function caption(s,t,start=1.1,col=C.muted){
+ const p=at(t,start,start+.38);
+ group(0,16*(1-p),()=>txt(s,960,917,43,col,500,"center",1690),1,0,p);
+}
+function numberBlock(x,y,n,label,col,p,w=490){
+ const v=out(p);
+ group(x,y+30*(1-v),()=>{
+  txt(n,0,0,88,col,800,"center",w);
+  txt(label,0,88,40,C.muted,500,"center",w);
+ },1,0,v);
+}
+function background(t){
+ c.fillStyle=C.bg;c.fillRect(0,0,W,H);
+ glow(950+Math.sin(t*.13)*180,530,1020,"rgba(24,78,67,.24)");
+ glow(150,80,600,"rgba(30,90,120,.09)");
+ for(let i=0;i<60;i++){
+  const x=hash(i+44)*W;
+  const y=(hash(i+78)*H-t*(2+hash(i+515)*3)+H*2)%H;
+  circle(x,y,1+hash(i)*1.6,"rgba(126,182,193,.12)");
+ }
+}
+const scenes=[
+ {a:0,b:4.7,fn(t){
+  const k=out(t/1.1);
+  group(0,70*(1-k),()=>{
+   table(960,640,1460,460,.93);
+   for(let i=0;i<3;i++){
+    const p=out((t-.35-i*.13)/.8);
+    if(p)card(lerp(300,820+i*143,p),lerp(900,645+Math.abs(i-1)*18,p),166,
+      ["A","K","Q"][i],["♠","♥","♦"][i],lerp(-.8,(i-1)*.15,p),at(t,.6+i*.13,1.1+i*.13),p);
+   }
+   for(let i=0;i<2;i++){
+    let p=out((t-.9-i*.18)/.7);
+    if(p)chip(1265+i*95,725,56,i===1,Math.max(1,Math.ceil(p*(5+i*3))),t*.04);
+   }
+  },1,0,k);
+  alpha(at(t,0,.6),()=>{
+   caps("14 НОЯБРЯ 2026",960,104,C.gold);
+   txt("Как мы учились",960,218,87,C.white,750);
+   txt("понимать игру людей",960,322,87,C.blue,750);
+  });
+  alpha(at(t,1.55,2),()=>{
+   box(551,805,818,82,41,"#102d27","#38795e",2);
+   txt("Разбор турниров после игры",960,846,42,C.green,600);
+  });
+  caption("В начале разбирали только решения до флопа.",t,2.1);
+ }},
+ {a:4.7,b:9.2,fn(t){
+  heading("20–23 НОЯБРЯ","Раздача за раздачей",t);
+  const xs=[420,600,780,960,1140,1320,1500];
+  for(let j=0;j<7;j++){
+   const p=out((t-.15-j*.09)/1.4);
+   if(p<=0)continue;
+   const cnt=Math.max(1,Math.ceil((7+Math.round(hash(j)*8))*p));
+   chip(xs[j],684,65,j===3||j===5,cnt,j*.2);
+   const v=at(t,.12+j*.09,.6+j*.09);
+   if(v<1)flyingChip(v,960,285,xs[j],640-cnt*11,47,j%3===0);
+  }
+  alpha(at(t,.7,1.3),()=>{
+   box(463,293,994,154,33,"#132730","#306375",2);
+   txt("≈ 440 млн раздач",960,369,88,C.blue,800);
+  });
+  alpha(at(t,1.35,1.9),()=>txt("Из семи покерных румов",960,795,52,C.white,600));
+  caption("Так появилась база для изучения соперников.",t,1.8);
+ }},
+ {a:9.2,b:13.6,fn(t){
+  heading("НОЯБРЬ","У каждого свой стиль игры",t);
+  const data=[
+   ["Реги",C.blue,7],["Ниты","#b6c8d7",3],["Фиши",C.green,5],["Суперфиши",C.gold,8]
+  ];
+  for(let j=0;j<data.length;j++){
+   const x=350+j*407;
+   let p=out((t-.15-j*.15)/.7);
+   group(x,520+65*(1-p),()=>{
+    panel(-180,-195,360,382,"#2a4450");
+    avatar(0,-70,67,data[j][1]);
+    txt(data[j][0],0,58,43,data[j][1],700,"center",330);
+    for(let i=0;i<3;i++)chip(-55+i*55,137,28,j===3,1+Math.floor(hash(i+j)*4),j*.3);
+   },1,0,p);
+  }
+  alpha(at(t,1.35,1.9),()=>{
+   box(565,765,790,100,50,"#29261e","#725f38",2);
+   suit("♦",628,815,23,C.gold);
+   txt("Отдельно выделили топов",989,815,42,C.gold,600);
+  });
+  caption("Сравниваем, как разные игроки принимают решения.",t,2);
+ }},
+ {a:13.6,b:17.3,fn(t){
+  heading("23 НОЯБРЯ — 1 ДЕКАБРЯ","О сопернике можно спросить",t);
+  let p=out((t-.25)/.55);
+  group(0,30*(1-p),()=>{
+   box(300,307,1150,123,36,"#1b3c50","#336780",2);
+   txt("Как часто он ставит на ривере?",875,370,48,C.white,500);
+  },1,0,p);
+  for(let i=0;i<35;i++){
+   const a=at(t,.35+i*.012,.6+i*.012);
+   const h=7+a*(12+Math.abs(Math.sin(i*.48+t*5))*42)*(Math.sin(i*.35)**2+.25);
+   line(495+i*27,538-h,495+i*27,538+h,C.blue,8);
+  }
+  p=out((t-1.1)/.65);
+  group(0,32*(1-p),()=>{
+   box(477,645,1143,153,36,"#13382f","#307b5b",2);
+   avatar(573,721,43,C.green);
+   txt("Статистика игрока — в ответ",1100,720,47,C.green,600);
+  },1,0,p);
+  caption("Голосом или текстом.",t,1.7);
+ }},
+ {a:17.3,b:21.3,fn(t){
+  heading("17–22 ДЕКАБРЯ","Появился «Разбор раздач»",t);
+  table(960,558,1470,538);
+  avatar(960,315,51,C.gold);avatar(960,796,51,C.blue);
+  board(t-.15,960,540,125,18,5,.25);
+  for(let i=0;i<3;i++){
+   let p=at(t,.8+i*.27,1.45+i*.27);
+   if(p>0)flyingChip(p,630+i*40,735,885+i*75,673,33,i===1);
+  }
+  c.save();c.globalAlpha=.7;
+  line(390,871,1530,871,"#37515f",5);
+  const u=at(t,.4,3.3);
+  line(390,871,390+1140*u,871,C.blue,5);
+  circle(390+1140*u,871,11,C.blue);c.restore();
+  caption("Теперь сыгранную раздачу можно прокрутить заново.",t,1.4);
+ }},
+ {a:21.3,b:25.8,fn(t){
+  heading("25 ДЕКАБРЯ","Каждая раздача сохранена целиком",t);
+  for(let i=0;i<32;i++){
+   const st=hash(i+12)*1.3,p=out((t-st)/1.3);
+   if(p<=0)continue;
+   const x0=220+hash(i+122)*1480;
+   const y0=280+hash(i+88)*350;
+   const x1=630+(i%8)*94,y1=452+Math.floor(i/8)*17;
+   group(lerp(x0,x1,p),lerp(y0,y1,p),()=>{
+    box(-39,-58,78,116,8,"#1b5165","#5ca9bc",2);
+    suit(i%2?"♠":"♦",0,0,19,i%2?C.blue:C.gold);
+   },1,(1-p)*(hash(i+34)-.5)*2,p*.8);
+  }
+  alpha(at(t,.45,1.05),()=>{
+   box(420,285,1080,153,33,"#112b36","#326579",2);
+   txt("460,7 млн раздач",960,364,91,C.blue,800);
+  });
+  numberBlock(595,676,"997 тыс.","игроков",C.white,(t-1.1)/.55,580);
+  numberBlock(1325,676,"336 тыс.","турниров",C.gold,(t-1.35)/.55,580);
+  line(960,628,960,781,C.line,3);
+  caption("От первого хода до последней фишки.",t,2);
+ }},
+ {a:25.8,b:30.2,fn(t){
+  heading("25–26 ДЕКАБРЯ","Модель вышла за пределы префлопа",t);
+  table(960,550,1535,540);
+  avatar(960,310,50,C.gold);
+  board(t-.15,960,528,124,18,5,.32);
+  let p=at(t,.38,1.15);
+  for(let j=0;j<2;j++)card(890+j*140,752,119,j?"J":"A",j?"♣":"♠",(j-.5)*.11,p,p);
+  for(let i=0;i<4;i++){
+   let u=at(t,1.35+i*.13,2.1+i*.13);
+   if(u)flyingChip(u,960,358,1250+i*40,666,31,i%2===0);
+  }
+  alpha(at(t,1.7,2.12),()=>{
+   box(273,420,249,85,40,"#143328","#478467",2);
+   txt("Ваш ход",397,463,40,C.green,700);
+  });
+  caption("Сначала — разбор на столе. Затем — игра против модели.",t,1.6);
+ }},
+ {a:30.2,b:34.1,fn(t){
+  heading("26 ДЕКАБРЯ","За стол позвали друзей",t);
+  table(960,550,1210,457);
+  board(t-.25,960,544,108,14,3,.18);
+  const seats=[[960,341],[1480,450],[1440,690],[960,766],[479,690],[438,450]];
+  seats.forEach(([x,y],i)=>{
+   const p=out((t-.2-i*.17)/.55);
+   if(!p)return;
+   group(x,y,()=>avatar(0,0,57,i===0?C.gold:i===3?C.blue:C.green),pop(p),0,p);
+   if(i>0){
+    const u=at(t,.75+i*.17,1.35+i*.17);
+    if(u)flyingChip(u,x,y,lerp(x,960,.59),lerp(y,550,.59),26,i%2===0);
+   }
+  });
+  caption("К игре можно присоединиться по ссылке.",t,1.5);
+ }},
+ {a:34.1,b:38.2,fn(t){
+  heading("27–28 ДЕКАБРЯ","Где ошибаются даже реги?",t);
+  for(let i=0;i<12;i++){
+   const j=i%6,k=Math.floor(i/6),p=out((t-.09*i-.1)/.55);
+   const x=425+j*214,y=412+k*154;
+   group(x,y+45*(1-p),()=>{
+    box(-83,-54,166,108,18,"#15342e","#30694e",2);
+    check(0,0,30);
+   },1,0,p);
+  }
+  alpha(at(t,1.1,1.6),()=>{
+   txt("12 проверенных правил",960,757,76,C.gold,800);
+  });
+  caption("Слабые места нашли по всей базе.",t,1.7);
+ }},
+ {a:38.2,b:42.8,fn(t){
+  heading("К 28 ДЕКАБРЯ","Стали точнее предсказывать ходы",t);
+  const x=465,w=1110;
+  txt("Промах в частотах ходов соперника",960,292,40,C.muted,500);
+  const a=out((t-.32)/1.05),b=out((t-1.03)/1.1);
+  txt("В начале",x,408,42,C.white,600,"left");
+  box(x,448,w,72,16,"#1a303b");
+  if(a>.001)box(x,448,w*a,72,16,"#c29346");
+  alpha(at(t,.65,1.15),()=>txt("3,74 пункта",x+w,405,51,C.gold,700,"right"));
+  txt("К 28 декабря",x,628,42,C.white,600,"left");
+  box(x,668,w,72,16,"#1a303b");
+  if(b>.001)box(x,668,w*(.89/3.74)*b,72,16,C.blue2);
+  alpha(at(t,1.3,1.9),()=>txt("0,89 пункта",x+w,625,51,C.blue,700,"right"));
+  const v=at(t,1.35,2.2);
+  if(v>0){
+   c.save();c.setLineDash([8,12]);
+   line(x+w*.89/3.74,523,x+w*.89/3.74,523+68*v,"#77cbe3",3);
+   c.restore();
+  }
+  caption("Чем меньше промах, тем лучше.",t,2,C.green);
+ }},
+ {a:42.8,b:47.1,fn(t){
+  heading("28 ДЕКАБРЯ","Но обещали слишком много",t);
+  const p=out((t-.2)/.8);
+  panel(274,307,637,447);
+  panel(1009,307,637,447);
+  txt("Расчёт модели",592,378,43,C.blue,600);
+  txt("Итоги людей",1327,378,43,C.gold,600);
+  for(let j=0;j<3;j++){
+   const a=clamp((t-.3-j*.17)/1.1);
+   if(a>0){
+    chip(474+j*118,670,62,false,Math.max(1,Math.ceil(a*(j===1?15:11))),j);
+    chip(1209+j*118,670,62,true,Math.max(1,Math.ceil(a*(j===1?8:5))),j);
+   }
+  }
+  alpha(at(t,1.4,1.85),()=>{
+   txt(">",960,555,67,C.red,700);
+   txt("Расчёт сделали осторожнее.",960,824,49,C.white,700);
+  });
+  caption("«Ошибка» — только когда она доказана.",t,1.95,C.green);
+ }},
+ {a:47.1,b:51.5,fn(t){
+  heading("30–31 ДЕКАБРЯ","Вторую модель начали с нуля",t);
+  alpha(at(t,.25,.65),()=>txt("Насколько точно угадана рука соперника на тёрне",960,294,40,C.muted,500));
+  const p=at(t,.3,1.15);
+  group(0,25*(1-p),()=>{
+   panel(245,364,592,376);
+   panel(1083,364,592,376,"#35725f");
+   for(let j=0;j<2;j++){
+    const x=j?1379:541;
+    card(x-41,465,99,"Q","♠",-.16,at(t,.5+j*.29,1.2+j*.29));
+    card(x+41,465,99,"9","♥",.16,at(t,.65+j*.29,1.35+j*.29));
+    txt(j?"Новая":"Прежняя",x,589,40,j?C.green:C.muted,600);
+    txt(j?"5,822":"6,008",x,674,74,j?C.green:C.white,800);
+   }
+  },1,0,p);
+  alpha(at(t,1.1,1.5),()=>arrow(887,556,1033,556,C.gold,6));
+  txt("Меньше — лучше.",960,812,43,C.blue,600);
+  caption("Прежнюю модель сохранили для сравнения.",t,1.65);
+ }},
+ {a:51.5,b:55.5,fn(t){
+  heading("30–31 ДЕКАБРЯ","Колл олл-ина на тёрне",t);
+  table(960,520,1480,432);
+  board(t-.16,960,478,116,17,4,.2);
+  for(let j=0;j<6;j++){
+   const u=at(t,.4+j*.10,1.15+j*.10);
+   if(u)flyingChip(u,j%2?390:1530,572,793+j*68,632,39,j%3===0);
+  }
+  alpha(at(t,1.15,1.65),()=>{
+   box(475,704,970,136,35,"#12382e","#3d8b6a",2);
+   txt("+24 ± 5 бб на 100",960,772,76,C.green,800);
+  });
+  caption("Прибавка к прежней модели на проверенных коллах.",t,1.6);
+ }},
+ {a:55.5,b:60.2,fn(t){
+  heading("31 ДЕКАБРЯ","Обычные коллы тёрна",t);
+  const items=[
+   ["Прежняя обещала",717,C.gold,"+717"],
+   ["Новая обещала",623,C.blue,"+623"],
+   ["На деле",624,C.green,"+624 ± 38"]
+  ];
+  const xb=670,scale=1.06;
+  items.forEach(([label,v,col,num],i)=>{
+   const y=375+i*158;
+   const p=out((t-.2-i*.33)/1.1);
+   txt(label,605,y,42,C.white,500,"right",510);
+   box(xb,y-31,805,62,13,"#1b3038");
+   if(p>.001)box(xb,y-31,v*scale*p,62,13,col);
+   alpha(at(t,.7+i*.33,1.1+i*.33),()=>txt(num,1512,y,48,col,700,"left",325));
+  });
+  alpha(at(t,1.75,2.2),()=>{
+   c.save();c.setLineDash([9,11]);
+   line(xb+624*scale,320,xb+624*scale,753,"#e2f5ef",3);c.restore();
+   txt("Ближе к настоящему итогу.",960,825,49,C.green,700);
+  });
+  caption("Бб на 100 решений. Точность обещания — ещё не прибыль.",t,2);
+ }},
+ {a:60.2,b:65.6,fn(t){
+  heading("31 ДЕКАБРЯ · СЕГОДНЯ","Как отвечать на ставку ривера?",t);
+  panel(234,293,1452,497,"#315742");
+  for(let j=0;j<7;j++){
+   const x=450+j*170;
+   const p=out((t-.15-j*.12)/.5);
+   group(x,423,()=>{
+    avatar(0,0,50,j===3?C.gold:C.blue);
+    const u=at(t,.85+j*.12,1.17+j*.12);
+    if(u)group(38,38,()=>check(0,0,22),u);
+   },p,0,p);
+  }
+  alpha(at(t,1.15,1.65),()=>{
+   txt("Лучше обычного рега против всех семи соперников",960,550,42,C.white,600,"center",1370);
+  });
+  alpha(at(t,1.55,2.05),()=>{
+   txt("(+7,0 ± 0,5)% банка тёрна",960,656,72,C.green,800);
+   txt("против обычного соперника",960,743,38,C.muted,500);
+  });
+  alpha(at(t,2.1,2.5),()=>{
+   box(240,832,1440,122,24,"#30271c","#71562d",2);
+   txt("Это лаборатория. Прибыль против людей ещё не доказана.",960,893,42,C.gold,700,"center",1370);
+  });
+ }},
+ {a:65.6,b:72,fn(t){
+  const p=out(t/.65);
+  alpha(p,()=>{
+   caps("14 НОЯБРЯ — 31 ДЕКАБРЯ",960,104,C.gold);
+   txt("737 изменений за 48 дней",960,207,75,C.white,800);
+  });
+  const steps=[
+   ["Слабые","места"],["Свои ставки","и рейзы"],["До","флопа"],["Закрытый","экзамен"],["Решение","владельца"]
+  ];
+  const y=431,x0=250,dx=355;
+  alpha(at(t,.35,.8),()=>txt("Дальше",960,320,41,C.muted,600));
+  for(let i=0;i<4;i++){
+   line(x0+i*dx+39,y,x0+(i+1)*dx-39,y,"#29434a",5);
+   let u=at(t,.55+i*.28,1.05+i*.28);
+   if(u>.01)line(x0+i*dx+39,y,x0+i*dx+39+(dx-78)*u,y,C.green,5);
+  }
+  steps.forEach(([a,b],i)=>{
+   const x=x0+i*dx,p=out((t-.4-i*.28)/.5);
+   group(x,y,()=>{
+    chip(0,5,45,i===4,1,i*.5);
+    txt(a,0,95,37,C.white,600,"center",330);
+    txt(b,0,143,37,C.white,600,"center",330);
+   },1,0,p);
+  });
+  alpha(at(t,1.8,2.3),()=>rule(661));
+  const u=at(t,2.1,2.75);
+  group(0,25*(1-u),()=>{
+   txt("Точнее понимать людей",960,785,77,C.white,800);
+   txt("и приносить больше бб.",960,888,79,C.green,800);
+  },1,0,u);
+ }}
+];
+function draw(t){
+ t=Number.isFinite(t)?clamp(t,0,DUR):0;
+ c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;
+ c.globalCompositeOperation="source-over";c.setLineDash([]);noShadow();
+ c.lineCap="round";c.lineJoin="round";
+ background(t);
+ let idx=scenes.findIndex(s=>t>=s.a&&t<s.b);
+ if(idx<0)idx=scenes.length-1;
+ const s=scenes[idx],local=t-s.a;
+ const enter=idx===0?1:at(local,0,.22);
+ const leave=idx===scenes.length-1?1:1-at(t,s.b-.22,s.b);
+ group(0,(1-enter)*12-(1-leave)*10,()=>s.fn(local),1,0,enter*leave);
+ const px=110,py=1011,pw=1700;
+ line(px,py,px+pw,py,"#25343e",4);
+ line(px,py,px+pw*t/DUR,py,"#559d94",4);
+ for(let i=0;i<scenes.length;i++){
+  const x=px+pw*scenes[i].a/DUR;
+  circle(x,py,i===idx?6:3.5,i<=idx?C.green:"#46606c");
+ }
+ circle(px+pw*t/DUR,py,7,C.gold);
+}
+window.film={draw,DUR};
+const play=document.getElementById("play");
+const reset=document.getElementById("reset");
+const seek=document.getElementById("seek");
+const timeLabel=document.getElementById("time");
+const save=document.getElementById("save");
+let pos=0,playing=true,anchor=performance.now(),origin=0,recording=false,rec=null,stream=null;
+function clock(v){
+ const n=Math.floor(v);
+ return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
+}
+function sync(){
+ seek.value=pos;
+ timeLabel.textContent=clock(pos)+" / "+clock(DUR);
+ play.textContent=playing?"Пауза":pos>=DUR?"Повторить":"Играть";
+}
+function startAt(t){
+ pos=clamp(t,0,DUR);origin=pos;anchor=performance.now();playing=true;draw(pos);sync();
+}
+function pause(){
+ if(playing)pos=clamp(origin+(performance.now()-anchor)/1000,0,DUR);
+ playing=false;draw(pos);sync();
+}
+function finishRecording(){
+ if(!rec||rec.state==="inactive")return;
+ rec.stop();
+}
+function tick(now){
+ if(playing){
+  pos=clamp(origin+(now-anchor)/1000,0,DUR);
+  draw(pos);sync();
+  if(recording)save.textContent="Запись "+Math.floor(pos/DUR*100)+"%";
+  if(pos>=DUR){
+   playing=false;sync();
+   if(recording)finishRecording();
+  }
+ }
+ requestAnimationFrame(tick);
+}
+play.addEventListener("click",()=>{
+ if(recording)return;
+ if(playing)pause();else startAt(pos>=DUR?0:pos);
+});
+reset.addEventListener("click",()=>{if(!recording)startAt(0)});
+seek.addEventListener("input",()=>{
+ if(recording)return;
+ pos=Number(seek.value);origin=pos;anchor=performance.now();
+ draw(pos);sync();
+});
+document.addEventListener("keydown",ev=>{
+ if(recording||ev.target===seek||ev.target.tagName==="BUTTON")return;
+ if(ev.code==="Space"){ev.preventDefault();play.click()}
+ if(ev.code==="ArrowRight"||ev.code==="ArrowLeft"){
+  ev.preventDefault();pos=clamp(pos+(ev.code==="ArrowRight"?5:-5),0,DUR);
+  origin=pos;anchor=performance.now();draw(pos);sync();
+ }
+});
+function lockControls(lock){
+ recording=lock;
+ play.disabled=reset.disabled=seek.disabled=save.disabled=lock;
+ save.textContent=lock?"Запись 0%":"Сохранить видео";
+}
+function cleanup(){
+ if(stream)stream.getTracks().forEach(track=>track.stop());
+ stream=null;rec=null;lockControls(false);
+}
+save.addEventListener("click",()=>{
+ if(recording)return;
+ if(!canvas.captureStream||typeof MediaRecorder==="undefined"){
+  alert("Этот браузер не поддерживает сохранение видео.");
+  return;
+ }
+ try{
+  pause();pos=0;draw(0);sync();
+  const formats=["video/mp4;codecs=avc1.640028","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
+  const mime=formats.find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)throw new Error("Запись видео недоступна в этом браузере.");
+  stream=canvas.captureStream(30);
+  const chunks=[];
+  rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});
+  rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)chunks.push(ev.data)};
+  rec.onstop=()=>{
+   if(chunks.length){
+    const blob=new Blob(chunks,{type:mime.split(";")[0]});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;a.download="48-дней-за-покерным-столом."+(mime.includes("mp4")?"mp4":"webm");
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+   }
+   cleanup();
+  };
+  rec.onerror=()=>{cleanup();alert("Не удалось сохранить видео.")};
+  lockControls(true);
+  rec.start(1000);
+  startAt(0);
+ }catch(e){cleanup();alert(e.message||"Не удалось начать запись видео.")}
+});
+draw(0);sync();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
