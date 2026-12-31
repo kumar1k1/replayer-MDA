@@ -1,0 +1,8 @@
+'use strict';
+/* MDA v2: насколько чаще или реже поля соперник 3-бетит (та же позиция, открывший, стек). node tools/post2/v2_pre_vil.cjs → v2/р3_соп.json {номер ника: ln(сделал / ждали)}, сжато к нулю */
+const fs = require('fs'), PM = require('./pre_model.cjs'), PD = require('../../lib/predb.js'), { NK, NAC } = require('../../lib/prestats.js'), O = PM.O + 'v2/', K = 25, T0 = Date.now();
+const NM = fs.readFileSync(PM.D + 'ники.txt', 'utf8').split('\n'), V = new Set(); for (const l of fs.readFileSync(O + 'р3.jsonl', 'utf8').trim().split('\n')) { const r = l.split(','); if (+r[0] < 2) V.add(+r[32]); }
+const db = PD.open(PM.D + 'статы/преф.db'), F = new Map(), P = []; let miss = 0;
+for (const i of V) { const p = db.get(NM[i]); if (!p) { miss++; continue; } const c = new Map(); for (const [k, m] of p.c) { const a = k % NAC, y = (k - a) / NAC, d = PD.ND[y % NK]; if (d.sit !== 3 && d.sit !== 6) continue; const q = Math.floor(y / NK) * 1000 + d.sit * 10 + (d.ag || 0); let g = c.get(q); if (!g) c.set(q, g = [0, 0]); g[0] += m; if (a > 1) g[1] += m; } for (const [q, g] of c) { const f = F.get(q) || [0, 0]; f[0] += g[0]; f[1] += g[1]; F.set(q, f); } P.push([i, c]); }
+const OUT = {}, X = []; for (const [i, c] of P) { let n = 0, k = 0, e = 0; for (const [q, g] of c) { const f = F.get(q); n += g[0]; k += g[1]; e += g[0] * f[1] / f[0]; } OUT[i] = +Math.log((k + K) / (e + K)).toFixed(3); if (n > 500) X.push(OUT[i]); }
+fs.writeFileSync(O + 'р3_соп.json', JSON.stringify(OUT)); X.sort((a, b) => a - b); console.log('соперников', V.size, 'нет в базе статов', miss, '| от 500 ситуаций:', X.length, 'разброс 10 / 50 / 90%:', [.1, .5, .9].map(q => X[Math.floor(q * X.length)]).join(' / '), ((Date.now() - T0) / 1000).toFixed(0) + ' с');
