@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1116">
+<title>Как растёт наша модель игры</title>
+<style>
+:root{
+ color-scheme:dark;
+ --bg:#0d1116;
+ --panel:#131c25;
+ --panel2:#17232e;
+ --line:#283744;
+ --text:#edf4f8;
+ --muted:#a3b5c3;
+ --green:#6ee0ad;
+ --blue:#79d6ff;
+ --gold:#f3c574;
+ --gray:#a0aab6;
+ --red:#ff9b90;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+ margin:0;
+ background:
+ radial-gradient(ellipse at 75% 0%,rgba(22,91,72,.19),transparent 33%),
+ var(--bg);
+ color:var(--text);
+ font-family:Arial,Helvetica,sans-serif;
+ font-variant-numeric:tabular-nums;
+ line-height:1.5;
+}
+main{width:min(1160px,100%);margin:auto;padding:30px 32px 70px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:43px}
+.brand{display:flex;align-items:center;gap:13px;font-size:17px;font-weight:700;letter-spacing:.04em}
+.logo{width:43px;height:43px;flex-shrink:0}
+.topnote{color:var(--muted);font-size:15px;text-align:right}
+.eyebrow{font-size:13px;text-transform:uppercase;letter-spacing:.15em;font-weight:700;color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,5vw,62px);line-height:1.09;letter-spacing:-.043em;font-weight:750;margin:12px 0 17px}
+h1 em{color:var(--green);font-style:normal}
+.intro{font-size:clamp(17px,2.1vw,22px);max-width:880px;color:#bed0da;line-height:1.5}
+.status{
+ margin:24px 0 26px;display:flex;gap:13px;align-items:flex-start;
+ padding:15px 19px;border:1px solid #5b4b30;background:#29241b;
+ border-radius:14px;color:#f5d69c;font-weight:600;font-size:17px
+}
+.status svg{flex-shrink:0;margin-top:3px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.summary-card{
+ position:relative;overflow:hidden;padding:22px 23px 20px;
+ border:1px solid var(--line);border-radius:19px;
+ background:linear-gradient(145deg,#172631,#111a22);
+ min-width:0;
+}
+.summary-card.green{background:linear-gradient(145deg,#15352e,#111c23);border-color:#295547}
+.summary-card.gray{background:linear-gradient(145deg,#202933,#151c24)}
+.summary-label{font-size:16px;line-height:1.35;color:#c6d6df;font-weight:600}
+.summary-value{font-size:clamp(29px,3.8vw,46px);line-height:1.15;letter-spacing:-.04em;font-weight:750;margin:13px 0 6px}
+.summary-card.green .summary-value{color:var(--green)}
+.summary-card.blue .summary-value{color:var(--blue)}
+.summary-card.gray .summary-value{color:var(--gray)}
+.summary-card p{font-size:15px;color:var(--muted);line-height:1.45}
+.small-status{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.02em;margin-top:14px;color:var(--green)}
+.gray .small-status{color:var(--gray)}
+.blue .small-status{color:var(--blue)}
+.legend{
+ display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;
+ color:var(--muted);font-size:14px;padding:24px 0 4px
+}
+.legend-item{display:flex;align-items:center;gap:8px}
+.dot{width:11px;height:11px;display:inline-block;border-radius:4px;background:var(--green)}
+.dot.gray{background:var(--gray)}
+.dot.blue{background:var(--blue)}
+.error-symbol{position:relative;width:29px;height:2px;background:#d8e6ed;display:inline-block}
+.error-symbol:before,.error-symbol:after{content:"";position:absolute;background:#d8e6ed;width:2px;height:10px;top:-4px}
+.error-symbol:before{left:0}.error-symbol:after{right:0}
+.section{margin-top:46px}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:19px}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.025em;margin-bottom:9px}
+.description{font-size:16px;color:var(--muted);max-width:850px;line-height:1.55}
+.unit{color:var(--blue);font-size:14px;font-weight:700;white-space:nowrap;padding:7px 12px;border:1px solid #29485c;border-radius:9px}
+.chart{
+ border:1px solid var(--line);border-radius:20px;
+ background:linear-gradient(150deg,#141f29,#111922);
+ overflow:hidden;
+}
+.chart-head{
+ display:grid;grid-template-columns:32% 1fr 22%;gap:16px;padding:17px 24px;
+ font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)
+}
+.chart-head span:last-child{text-align:right}
+.row{
+ display:grid;grid-template-columns:32% minmax(0,1fr) 22%;gap:16px;align-items:center;
+ position:relative;padding:22px 24px;
+ border-bottom:1px solid #23323f;
+ outline:none;cursor:help;transition:background .2s;
+}
+.row:last-child{border-bottom:0}
+.row:hover,.row:focus-visible,.row.pinned{background:#1b2c37}
+.row:focus-visible{box-shadow:inset 0 0 0 2px var(--blue)}
+.row-title{font-size:18px;line-height:1.32;font-weight:650}
+.row-sub{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.45}
+.row-value{text-align:right;min-width:0}
+.value{font-size:clamp(21px,2.4vw,29px);font-weight:750;line-height:1.2;letter-spacing:-.035em;color:var(--green)}
+.blue .value{color:var(--blue)}
+.gray .value{color:var(--gray)}
+.red .value{color:var(--red)}
+.uncertainty{font-size:15px;font-weight:500;line-height:1.4;margin-top:4px;color:#b8cbd7}
+.result-label{font-size:13px;font-weight:700;color:var(--green);margin-top:5px}
+.gray .result-label{color:var(--gray)}
+.blue .result-label{color:var(--blue)}
+.red .result-label{color:var(--red)}
+.plot{position:relative;height:48px;display:flex;align-items:center;min-width:0}
+.track{
+ position:absolute;inset:10px 0;
+ background:#22313e;border-radius:6px;
+}
+.zero{
+ position:absolute;width:2px;top:3px;bottom:3px;
+ background:#7790a1;opacity:.8;z-index:2
+}
+.bar{
+ position:absolute;height:22px;top:13px;
+ border-radius:5px;background:linear-gradient(90deg,#268363,#6ee0ad);
+ transform:scaleX(0);transform-origin:left center;
+ transition:transform 1.05s cubic-bezier(.16,.76,.25,1);
+}
+.blue .bar{background:linear-gradient(90deg,#247ea8,#79d6ff)}
+.gray .bar{background:repeating-linear-gradient(130deg,#758190 0,#758190 6px,#64717e 6px,#64717e 12px)}
+.red .bar{background:linear-gradient(90deg,#bd675e,#ff9b90)}
+.bar.neg{transform-origin:right center}
+.chart.run .bar{transform:scaleX(1)}
+.whisker{
+ position:absolute;height:3px;background:#e8f4fa;top:22.5px;
+ z-index:3;opacity:0;box-shadow:0 1px 3px #0e1920;transition:opacity .45s;
+}
+.whisker:before,.whisker:after{
+ content:"";position:absolute;width:2px;height:15px;background:#e8f4fa;
+ top:-6px;border-radius:2px;
+}
+.whisker:before{left:0}.whisker:after{right:0}
+.point{
+ position:absolute;width:10px;height:10px;top:19px;margin-left:-5px;
+ border-radius:50%;background:#fff;box-shadow:0 0 0 2px #1a3039;
+ z-index:4;opacity:0;transition:opacity .45s;
+}
+.chart.run .whisker,.chart.run .point{opacity:1}
+.axis{
+ display:grid;grid-template-columns:32% minmax(0,1fr) 22%;gap:16px;padding:0 24px 14px;
+ font-size:12px;color:var(--muted)
+}
+.axis-in{position:relative;height:20px}
+.axis-in span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
+.axis-in span:first-child{transform:none}
+.axis-in span:last-child{transform:translateX(-100%)}
+.note{
+ display:flex;align-items:flex-start;gap:12px;padding:17px 20px;margin-top:13px;
+ color:#adc2cf;background:#121d25;border:1px solid #243642;border-radius:14px;font-size:15px
+}
+.note strong{color:var(--text)}
+.note-mark{color:var(--blue);font-size:22px;font-weight:700;line-height:1.1;flex-shrink:0}
+.note.gold .note-mark{color:var(--gold)}
+.pair-chart{
+ display:grid;grid-template-columns:1fr 1fr;gap:16px;
+}
+.pair{border-radius:18px;background:var(--panel);border:1px solid var(--line);padding:22px}
+.pair h3{font-size:19px;margin-bottom:18px}
+.pair-label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:16px;color:var(--muted);margin:13px 0 7px}
+.pair-label strong{font-size:21px;color:var(--text)}
+.pair-label.actual strong{color:var(--gold)}
+.pair-label.new strong{color:var(--green)}
+.pair-track{height:17px;background:#233340;border-radius:5px;position:relative}
+.pair-fill{height:100%;border-radius:5px;background:#657f91;transform:scaleX(0);transform-origin:left;transition:transform 1.2s cubic-bezier(.16,.76,.25,1)}
+.pair.run .pair-fill{transform:scaleX(1)}
+.pair-fill.new{background:linear-gradient(90deg,#288e6b,var(--green))}
+.pair-fill.actual{background:linear-gradient(90deg,#9c763b,var(--gold))}
+.pair .whisker{top:7px}
+.pair.run .whisker{opacity:1}
+.pair-note{font-size:14px;color:var(--muted);margin-top:18px}
+.compare-item{outline:none;cursor:help;padding:2px 0;border-radius:5px}
+.compare-item:focus-visible{box-shadow:0 0 0 2px var(--blue)}
+.method{
+ margin-top:42px;padding:25px;border:1px solid var(--line);border-radius:18px;background:#121b23
+}
+.method h3{font-size:22px;margin-bottom:14px}
+.method p{color:var(--muted);margin:10px 0;font-size:15px}
+.method strong{color:#dfeaf1}
+.end{
+ text-align:center;margin-top:48px;border-top:1px solid var(--line);padding:34px 0 5px;
+}
+.end h2{color:var(--green)}
+.end p{color:var(--muted);font-size:16px}
+#tooltip{
+ position:fixed;z-index:50;pointer-events:none;max-width:min(360px,calc(100vw - 24px));
+ background:#203341;border:1px solid #537386;border-radius:14px;padding:15px 17px;
+ box-shadow:0 12px 45px rgba(0,0,0,.5);font-size:15px;color:#e3eff5;
+ visibility:hidden;opacity:0;transition:opacity .12s;
+}
+#tooltip.show{visibility:visible;opacity:1}
+#tooltip strong{display:block;color:white;font-size:17px;line-height:1.3;margin-bottom:8px}
+#tooltip p{padding:3px 0}
+#tooltip .tip-muted{color:#b4cad8;font-size:14px}
+#tooltip .tip-value{color:var(--green);font-weight:700;font-size:17px}
+#tooltip .tip-value.uncertain{color:#c1cbd4}
+@media(min-width:950px){
+ .summary-card{min-height:187px}
+}
+@media(max-width:850px){
+ main{padding:25px 22px 60px}
+ .summary{gap:10px}
+ .summary-card{padding:18px 16px}
+ .summary-value{font-size:30px}
+ .summary-card p,.summary-label{font-size:14px}
+ .row,.chart-head,.axis{grid-template-columns:31% minmax(0,1fr) 24%;gap:12px;padding-left:17px;padding-right:17px}
+ .pair-chart{grid-template-columns:1fr}
+ .row-title{font-size:16px}
+ .section-head{display:block}
+ .unit{display:inline-block;margin-top:12px}
+}
+@media(max-width:620px){
+ main{padding:19px 15px 44px}
+ .top{margin-bottom:29px}
+ .brand{font-size:14px;letter-spacing:.02em;gap:8px}
+ .logo{width:35px;height:35px}
+ .topnote{font-size:12px;max-width:130px}
+ .eyebrow{font-size:11px}
+ h1{font-size:36px;margin-top:10px}
+ .intro{font-size:17px}
+ .status{font-size:15px;padding:13px 14px;gap:10px;margin:18px 0}
+ .summary{grid-template-columns:1fr;gap:10px}
+ .summary-card{padding:15px 17px;display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}
+ .summary-label{font-size:15px}
+ .summary-value{font-size:29px;margin:0;text-align:right}
+ .summary-card p{grid-column:1/-1;margin-top:7px;font-size:14px}
+ .small-status{grid-column:1/-1;margin-top:7px;font-size:12px}
+ .legend{font-size:13px;gap:10px 15px}
+ .section{margin-top:35px}
+ .section-head{margin-bottom:14px}
+ h2{font-size:26px}
+ .description{font-size:15px}
+ .chart{border-radius:15px}
+ .chart-head{display:none}
+ .row{grid-template-columns:minmax(0,1fr) auto;gap:11px 9px;padding:17px 15px}
+ .row-title{font-size:16px}
+ .row-sub{font-size:13px}
+ .value{font-size:23px}
+ .uncertainty{font-size:13px}
+ .result-label{font-size:12px}
+ .plot{grid-row:2;grid-column:1/-1;height:42px}
+ .track{inset:7px 0}
+ .bar{top:10px}
+ .whisker{top:19.5px}
+ .point{top:16px}
+ .axis{display:block;padding:0 15px 12px}
+ .note{font-size:14px;padding:14px;gap:9px}
+ .pair{padding:17px}
+ .pair h3{font-size:18px}
+ .pair-label{font-size:15px}
+ .pair-label strong{font-size:19px}
+ .method{padding:18px;margin-top:32px}
+ .method p{font-size:14px}
+ .end{margin-top:32px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{transition:none!important;animation:none!important}
+ .bar,.pair-fill{transform:scaleX(1)!important}
+ .whisker,.point{opacity:1!important}
+}
+</style>
+</head>
+<body>
+<script>
+const DATA = [
+ {
+  "id": "steps",
+  "kind": "relative",
+  "title": "Как росла точность: шаг за шагом",
+  "description": "Прогноз ответа соперника на рейз до флопа. Прежняя модель — ноль, дальше каждый новый шаг уменьшает ошибку.",
+  "unit": "Снижение ошибки к прежней модели, %",
+  "legend": "Шаг",
+  "rows": [
+   {
+    "name": "Прежняя модель",
+    "n": 4771632,
+    "base": 0.6487,
+    "delta": 0,
+    "err": 0,
+    "proven": true,
+    "detail": "Точка отсчёта. Она пока и работает."
+   },
+   {
+    "name": "Шаг 1: новая сеть ответов",
+    "n": 4771632,
+    "base": 0.6487,
+    "delta": -0.0129,
+    "err": 0.0002,
+    "proven": true,
+    "detail": "Проверено один раз на раздачах вне обучения."
+   },
+   {
+    "name": "Шаг 2: плюс личные привычки",
+    "n": 3984467,
+    "base": 0.6487,
+    "delta": -0.0202,
+    "err": 0.0004,
+    "proven": true,
+    "detail": "Привычки добавили ещё 0,0073. Два шага проверены на разных раздачах, поэтому сумма приблизительная.",
+    "hero": "green",
+    "heroLabel": "Ответы на рейз до флопа",
+    "heroNote": "Ошибка прогноза меньше, чем у прежней модели, за два шага"
+   }
+  ],
+  "note": "Направление верное: каждый шаг уменьшает ошибку. Следующий шаг добавим сюда же."
+ },
+ {
+  "id": "pre",
+  "kind": "relative",
+  "title": "До флопа — лучше предсказываем ход",
+  "description": "На сколько процентов уменьшилась ошибка прогноза по сравнению с прежней моделью. Чем длиннее зелёный столбик, тем лучше.",
+  "unit": "Снижение ошибки, %",
+  "legend": "Вид решения",
+  "rows": [
+   {
+    "id": "preAll",
+    "name": "Все ответы на рейз",
+    "n": 4771632,
+    "base": 0.6487,
+    "delta": -0.0129,
+    "err": 0.0002,
+    "proven": true,
+    "detail": "Прогноз паса, колла, рейза или олл-ина. Проверка на турнирах вне обучения."
+   },
+   {
+    "name": "Открытия и лимпы",
+    "n": 1145762,
+    "base": 0.6881,
+    "delta": -0.0046,
+    "err": 0.0002,
+    "proven": true,
+    "detail": "Первый вход в банк и решения в лимпованных банках."
+   },
+   {
+    "name": "Малый блайнд против большого",
+    "n": 55322,
+    "base": 1.1557,
+    "delta": -0.0216,
+    "err": 0.0019,
+    "proven": true,
+    "detail": "Решение малого блайнда, когда до него все сбросили."
+   },
+   {
+    "name": "Защита блайндов",
+    "n": 977598,
+    "base": 0.8106,
+    "delta": -0.0073,
+    "err": 0.0003,
+    "proven": true,
+    "detail": "Ответ игрока на блайнде на открытие соперника."
+   },
+   {
+    "name": "Открывающий против 3-бета",
+    "n": 128113,
+    "base": 0.9955,
+    "delta": -0.0178,
+    "err": 0.0013,
+    "proven": true,
+    "detail": "Как отвечает игрок, открывший торговлю и получивший повышение."
+   },
+   {
+    "name": "Открывающий против сквиза",
+    "n": 25775,
+    "base": 0.9186,
+    "delta": -0.0352,
+    "err": 0.0036,
+    "proven": true,
+    "detail": "Сначала открытие и колл, затем повышение другого соперника."
+   },
+   {
+    "name": "Ответ на 4-бет и выше",
+    "n": 22658,
+    "base": 0.7321,
+    "delta": -0.0405,
+    "err": 0.0044,
+    "proven": true,
+    "detail": "Прогноз решения в банках с несколькими повышениями."
+   },
+   {
+    "name": "Ответ на олл-ин",
+    "n": 886309,
+    "base": 0.4953,
+    "delta": -0.0358,
+    "err": 0.0006,
+    "proven": true,
+    "detail": "Решение против игрока, который поставил все фишки."
+   }
+  ],
+  "note": "Наибольшее улучшение видно в ответах на крупную агрессию. Прогноз стал точнее во всех проверенных видах решений. Это ещё не измерение выигрыша."
+ },
+ {
+  "id": "habits",
+  "kind": "relative",
+  "title": "Личные привычки до флопа",
+  "description": "Сколько добавляет знание прошлых раздач соперника к новой модели. Больше всего — там, где люди играют по-разному.",
+  "unit": "Дополнительное снижение ошибки, %",
+  "legend": "Где",
+  "rows": [
+   {
+    "name": "SB первым против BB",
+    "n": 45906,
+    "base": 1.1341,
+    "delta": -0.0435,
+    "err": 0.0029,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "Лимпер против рейза",
+    "n": 56386,
+    "base": 0.7419,
+    "delta": -0.0336,
+    "err": 0.0025,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "Коллер против сквиза",
+    "n": 23162,
+    "base": 0.7333,
+    "delta": -0.0243,
+    "err": 0.0028,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "Открывший против 3-бета",
+    "n": 108324,
+    "base": 0.9777,
+    "delta": -0.0174,
+    "err": 0.0013,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "BB против открытия SB",
+    "n": 52952,
+    "base": 0.986,
+    "delta": -0.0146,
+    "err": 0.0015,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "Блайнд против открытия",
+    "n": 815197,
+    "base": 0.8033,
+    "delta": -0.0088,
+    "err": 0.0004,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "Открытие",
+    "n": 809657,
+    "base": 0.6471,
+    "delta": -0.0037,
+    "err": 0.0003,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   },
+   {
+    "name": "Ответ на олл-ин",
+    "n": 723422,
+    "base": 0.4595,
+    "delta": -0.0033,
+    "err": 0.0003,
+    "proven": true,
+    "detail": "Только прошлые месяцы этого игрока. Чужие привычки прогноз портят — значит, это личное."
+   }
+  ],
+  "note": "Проверено один раз на 4,9 млн решений. Исходная ошибка взята из прошлого экзамена той же модели."
+ },
+ {
+  "id": "hands",
+  "kind": "relative",
+  "title": "С какими руками так играют?",
+  "description": "Сравнение с прежней моделью на новых источниках, которых она не видела. Проверяли, насколько точно по ходу игрока восстанавливаются его карты.",
+  "unit": "Снижение ошибки, %",
+  "legend": "Ход соперника",
+  "rows": [
+   {
+    "name": "Все проверенные ходы",
+    "n": 204229,
+    "base": 4.329,
+    "delta": -0.0289,
+    "err": 0.0039,
+    "proven": true,
+    "detail": "Новые источники, отложенные владельцы архивов. Карты известны независимо от вскрытия."
+   },
+   {
+    "name": "Колл против рейза",
+    "n": 48701,
+    "base": 4.5374,
+    "delta": -0.0299,
+    "err": 0.0056,
+    "proven": true,
+    "detail": "Распределение рук игрока, который уравнял повышение."
+   },
+   {
+    "name": "Первый рейз",
+    "n": 94820,
+    "base": 4.375,
+    "delta": -0.0096,
+    "err": 0.0031,
+    "proven": false,
+    "status": "Порог не взят",
+    "detail": "Улучшение статистически заметно, но меньше заранее установленного порога 0,01. Решено оставить прежний диапазон."
+   },
+   {
+    "name": "3-бет",
+    "n": 18655,
+    "base": 3.7628,
+    "delta": -0.0414,
+    "err": 0.0133,
+    "proven": true,
+    "detail": "Какие руки соперник выбирает для повторного повышения."
+   },
+   {
+    "name": "Олл-ин первым",
+    "n": 7213,
+    "base": 4.1722,
+    "delta": -0.0586,
+    "err": 0.0152,
+    "proven": true,
+    "detail": "Руки, с которыми игрок первым ставит весь стек."
+   },
+   {
+    "name": "Олл-ин поверх рейза",
+    "n": 8008,
+    "base": 3.6601,
+    "delta": -0.0681,
+    "err": 0.017,
+    "proven": true,
+    "detail": "Руки, с которыми игрок идёт олл-ин против открытия."
+   },
+   {
+    "name": "Колл олл-ина",
+    "n": 2500,
+    "base": 4.4694,
+    "delta": -0.161,
+    "err": 0.0396,
+    "proven": true,
+    "detail": "Руки игрока, который отвечает на чужой олл-ин."
+   }
+  ],
+  "note": "Большинство владельцев архивов — регулярные игроки. Перенос этих результатов на все типы соперников пока не подтверждён."
+ },
+ {
+  "id": "size",
+  "kind": "relative",
+  "title": "Размер рейза — отдельная задача",
+  "description": "Раньше для ситуации выбирали обычный размер. Теперь модель оценивает вероятность разных размеров. Здесь сравнение с простой таблицей частот размеров, построенной на тех же данных.",
+  "unit": "Снижение ошибки, %",
+  "legend": "Вид повышения",
+  "color": "blue",
+  "rows": [
+   {
+    "name": "Первый рейз",
+    "n": 878657,
+    "base": 1.1971,
+    "delta": -0.1371,
+    "err": 0.0122,
+    "proven": true,
+    "detail": "Размер первого повышения, включая изолирующие рейзы. Сравнение с таблицей частот."
+   },
+   {
+    "name": "Повторное повышение",
+    "n": 162125,
+    "base": 2.1838,
+    "delta": -0.2343,
+    "err": 0.0059,
+    "proven": true,
+    "detail": "Размер 3-бета и дальнейших повышений относительно предыдущей ставки."
+   }
+  ],
+  "note": "Угадывать размер действия научились лучше. Вопрос, насколько этот размер выдаёт силу руки, проверяется отдельно."
+ },
+ {
+  "id": "riverPredict",
+  "kind": "loss",
+  "title": "После флопа — лучше понимаем соперника",
+  "description": "Насколько уменьшилась ошибка прогноза. Исходная ошибка здесь не приведена, поэтому процентов нет.",
+  "unit": "Снижение ошибки",
+  "legend": "Что изменили",
+  "rows": [
+   {
+    "name": "Тёрн: рука того, кто поставил",
+    "n": 178801,
+    "delta": -0.1865,
+    "err": 0.0046,
+    "proven": true,
+    "detail": "Обычные игроки, только раздачи, дошедшие до вскрытия."
+   },
+   {
+    "name": "Флоп: рука того, кто поставил",
+    "n": 221736,
+    "delta": -0.1747,
+    "err": 0.0036,
+    "proven": true,
+    "detail": "Обычные игроки, только раздачи, дошедшие до вскрытия."
+   },
+   {
+    "name": "Ривер: ход соперника",
+    "n": 79418,
+    "delta": -0.0076,
+    "err": 0.0011,
+    "proven": true,
+    "detail": "Прогноз действия на ривере после ставки соперника на тёрне и нашего колла. Сравнение с прежней моделью."
+   },
+   {
+    "name": "Ривер: ход, с привычками",
+    "n": 40490,
+    "delta": -0.03,
+    "err": 0.003,
+    "proven": true,
+    "detail": "Та же задача с учётом прошлых решений конкретного игрока. Сравнение с прежней моделью на раздачах с 2026 года."
+   }
+  ],
+  "note": "Личные привычки оказались полезны. В прямом сравнении с той же новой моделью без привычек ошибка уменьшилась на 0,0227 ± 0,0025. Выборки этих двух столбиков различаются."
+ },
+ {
+  "id": "money",
+  "kind": "money",
+  "title": "Что изменилось в больших блайндах?",
+  "description": "Новая модель против прежней. Каждый результат относится к конкретному виду решений. Справа от нуля — выигрыш, слева — потеря.",
+  "unit": "Бб на 100 таких решений",
+  "legend": "Где сравнивали",
+  "rows": [
+   {
+    "name": "Олл-ины тёрна",
+    "n": 145683,
+    "delta": 24,
+    "err": 4.8,
+    "proven": true,
+    "detail": "Новая модель против прежней на сыгранных коллах олл-инов тёрна. Просмотренная выборка.",
+    "hero": "green",
+    "heroLabel": "Коллы олл-инов тёрна",
+    "heroNote": "Новая модель против прежней"
+   },
+   {
+    "name": "Олл-ины флопа",
+    "n": 81525,
+    "delta": 6.2,
+    "err": 3.7,
+    "proven": true,
+    "detail": "Новая модель против прежней на сыгранных коллах олл-инов флопа. Просмотренная выборка."
+   },
+   {
+    "name": "Обычные коллы тёрна",
+    "n": 25000,
+    "delta": -3.6,
+    "err": 13.6,
+    "proven": false,
+    "detail": "Обычные коллы без олл-ина. Дальше за игрока продолжает обычный регулярный игрок. Доказанного преимущества нет."
+   },
+   {
+    "name": "Обычные коллы флопа",
+    "delta": -0.7,
+    "err": 7.9,
+    "proven": false,
+    "detail": "Сравнение решений о колле обычной ставки на флопе. Разница находится в пределах погрешности."
+   },
+   {
+    "id": "riverBet",
+    "name": "Первая ставка ривера",
+    "n": 240250,
+    "delta": 12,
+    "err": 13,
+    "proven": false,
+    "hero": "gray",
+    "heroLabel": "Своя ставка ривера",
+    "heroNote": "Преимущество над прежней моделью",
+    "detail": "Оценка на раздачах вне общей базы. Выбор между чеком и размером ставки. Ноль входит в интервал."
+   }
+  ],
+  "note": "По обычным коллам и собственным ставкам ривера ещё нельзя утверждать, что новая модель приносит больше прежней. Прибыль за весь турнир из этих цифр не вычисляется."
+ },
+ {
+  "id": "riverMoney",
+  "kind": "pot",
+  "title": "Ривер — что показывает оценка решений",
+  "description": "Оценка прибавки в долях банка при сравнении с решениями людей. Она учитывает, как часто люди выбирали каждый ход.",
+  "unit": "Доля банка на решение",
+  "legend": "Решение",
+  "rows": [
+   {
+    "name": "Пас или колл: прежняя модель",
+    "n": 131837,
+    "delta": 0.02,
+    "err": 0.006,
+    "proven": true,
+    "status": "К решениям людей",
+    "detail": "Прибавка прежней модели к решениям людей."
+   },
+   {
+    "name": "Пас или колл: новая модель",
+    "n": 131837,
+    "delta": 0.038,
+    "err": 0.006,
+    "proven": true,
+    "status": "К решениям людей",
+    "detail": "Прибавка новой модели к решениям людей. Способ оценки исправлен после просмотра результата."
+   },
+   {
+    "name": "Новая минус прежняя",
+    "n": 131837,
+    "delta": 0.018,
+    "err": 0.005,
+    "proven": true,
+    "status": "Разница",
+    "detail": "Прямая проверка на 2 182 раздачах дала то же число, +0,020 ± 0,022, но раздач мало."
+   }
+  ],
+  "note": "Это доля банка на одно решение ривера, а не общий винрейт. Способ оценки поправлен после первого просмотра, нужна ещё одна независимая проверка."
+ }
+];
+</script>
+
+<main>
+<header>
+ <div class="top">
+  <div class="brand">
+   <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="22" fill="#164436" stroke="#6ee0ad" stroke-width="2"/>
+    <circle cx="24" cy="24" r="17" fill="none" stroke="#6ee0ad" stroke-width="4" stroke-dasharray="6 7.35"/>
+    <circle cx="24" cy="24" r="12" fill="#123329" stroke="#6ee0ad"/>
+    <path d="M24 13 C21 17 15 20 15 25 C15 30 21 31 23 27 L21 34 H27 L25 27 C28 31 33 30 33 25 C33 20 27 17 24 13Z" fill="#8de8bf"/>
+   </svg>
+   <span>РАЗБОР ИГРЫ</span>
+  </div>
+  <div class="topnote">Новая модель<br>против прежней</div>
+ </div>
+ <div class="eyebrow">Итоги проверок</div>
+ <h1>Движемся<br><em>в правильном направлении.</em></h1>
+ <p class="intro">Мы точнее предсказываем решения соперников. На олл-инах уже видна прибавка в фишках. В обычных банках преимущество ещё предстоит доказать.</p>
+ <div class="status">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+   <circle cx="12" cy="12" r="10" stroke="#f3c574" stroke-width="1.8"/>
+   <path d="M12 11V17M12 7V7.5" stroke="#f3c574" stroke-width="2.4" stroke-linecap="round"/>
+  </svg>
+  <span>Рабочая модель пока прежняя; общий выигрыш за турнир не измерен.</span>
+ </div>
+ <div id="summary" class="summary"></div>
+ <div class="legend">
+  <div class="legend-item"><span class="dot"></span>Подтверждённое улучшение</div>
+  <div class="legend-item"><span class="dot blue"></span>Отдельная проверка</div>
+  <div class="legend-item"><span class="dot gray"></span>Не доказано</div>
+  <div class="legend-item"><span class="error-symbol"></span>Погрешность</div>
+ </div>
+</header>
+
+<div id="sections"></div>
+
+<section class="method">
+ <h3>Как читать эти результаты</h3>
+ <p><strong>Проценты на графиках точности</strong> показывают, насколько уменьшилась ошибка относительно исходной модели. Например, улучшение точности прогноза не означает такой же прирост прибыли.</p>
+ <p><strong>Большие блайнды</strong> показывают разницу в фишках на сто решений указанного вида. Частота таких ситуаций в турнире различается.</p>
+ <p><strong>Белая черта</strong> показывает диапазон погрешности. Если он пересекает ноль, уверенно говорить о преимуществе нельзя. Серым также отмечены результаты, не прошедшие заранее заданную проверку.</p>
+ <p><strong>Размер выборки</strong> — число проверенных решений. Наведите мышь на столбик или коснитесь его, чтобы увидеть исходные значения и условия сравнения.</p>
+ <p><strong>Почему нет одного общего процента?</strong> Точность прогнозов, качество оценки руки и выигрыш в фишках измеряют разные стороны игры. Складывать их нельзя.</p>
+</section>
+<div class="end">
+ <h2>Цель — точнее понимать людей<br>и выигрывать больше фишек.</h2>
+ <p>Окончательное решение о замене модели — после независимой проверки всей игры.</p>
+</div>
+</main>
+
+<div id="tooltip" role="tooltip" aria-hidden="true"></div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const el=(tag,cls,text)=>{
+ const n=document.createElement(tag);
+ if(cls)n.className=cls;
+ if(text!==undefined)n.textContent=text;
+ return n;
+};
+const fmt=(x,d=0)=>Math.abs(x).toLocaleString("ru-RU",{
+ minimumFractionDigits:d,maximumFractionDigits:d
+});
+const signed=(x,d=0)=> (x>0?"+":x<0?"−":"")+fmt(x,d);
+const nfmt=x=>x.toLocaleString("ru-RU");
+const tip=$("#tooltip");
+let pinned=null;
+let active=null;
+
+function result(group,row){
+ if(group.kind==="relative"){
+  return {
+   value:-100*row.delta/row.base,
+   err:100*row.err/row.base,
+   decimals:2,
+   suffix:"%",
+   unit:"%"
+  };
+ }
+ if(group.kind==="loss"){
+  return {value:-row.delta,err:row.err,decimals:4,suffix:"",unit:""};
+ }
+ if(group.kind==="money"){
+  const decimals=(Number.isInteger(row.delta)&&Number.isInteger(row.err))?0:1;
+  return {value:row.delta,err:row.err,decimals,suffix:"",unit:"бб/100"};
+ }
+ return {value:row.delta,err:row.err,decimals:group.id==="lab"?4:3,suffix:"",unit:"банка"};
+}
+
+function getColor(group,row){
+ if(!row.proven)return "gray";
+ if(group.color==="blue")return "blue";
+ if(result(group,row).value<0)return "red";
+ return "green";
+}
+
+function getStatus(row){
+ if(row.proven)return row.status||"Подтверждено";
+ return row.status?"Не доказано · "+row.status.toLowerCase():"Не доказано";
+}
+
+function setTip(node,lines){
+ const content=()=> {
+  tip.replaceChildren();
+  lines.forEach(([tag,cls,text])=>tip.appendChild(el(tag,cls,text)));
+ };
+ const show=(event)=>{
+  if(pinned&&pinned!==node)return;
+  active=node;
+  content();
+  tip.classList.add("show");
+  tip.setAttribute("aria-hidden","false");
+  const rect=node.getBoundingClientRect();
+  const box=tip.getBoundingClientRect();
+  const px=event&&typeof event.clientX==="number"&&event.clientX>0?event.clientX:rect.left+rect.width*.5;
+  let x=px+17;
+  if(x+box.width>window.innerWidth-12)x=px-box.width-17;
+  x=Math.max(12,Math.min(x,window.innerWidth-box.width-12));
+  let y=rect.top-box.height-10;
+  if(y<12)y=rect.bottom+10;
+  if(y+box.height>window.innerHeight-12)y=Math.max(12,window.innerHeight-box.height-12);
+  tip.style.left=x+"px";
+  tip.style.top=y+"px";
+ };
+ const hide=()=>{
+  if(pinned||active!==node)return;
+  hideTip();
+ };
+ node.tabIndex=0;
+ node.setAttribute("aria-label",lines.map(x=>x[2]).join(". "));
+ node.addEventListener("mouseenter",show);
+ node.addEventListener("mouseleave",hide);
+ node.addEventListener("focus",()=>show());
+ node.addEventListener("blur",hide);
+ node.addEventListener("click",event=>{
+  event.stopPropagation();
+  if(pinned===node){hideTip();return}
+  if(pinned)pinned.classList.remove("pinned");
+  pinned=node;node.classList.add("pinned");
+  show(event);
+ });
+}
+function hideTip(){
+ if(pinned)pinned.classList.remove("pinned");
+ pinned=null;active=null;
+ tip.classList.remove("show");
+ tip.setAttribute("aria-hidden","true");
+}
+document.addEventListener("click",hideTip);
+document.addEventListener("keydown",event=>{if(event.key==="Escape")hideTip()});
+window.addEventListener("scroll",hideTip,{passive:true});
+window.addEventListener("resize",hideTip);
+
+function tipLines(group,row){
+ const r=result(group,row);
+ const lines=[["strong","",row.name]];
+ if(row.n)lines.push(["p","tip-muted",nfmt(row.n)+" решений"]);
+ lines.push(["p","",row.detail]);
+ if(group.kind==="relative"){
+  lines.push(["p","","Ошибка исходной модели: "+fmt(row.base,4)]);
+  lines.push(["p","","Изменение ошибки: "+signed(row.delta,4)+" ± "+fmt(row.err,4)]);
+  lines.push(["p","tip-value"+(!row.proven?" uncertain":""),"Снижение ошибки: "+signed(r.value,2)+"% ± "+fmt(r.err,2)+"%"]);
+ }else if(group.kind==="loss"){
+  lines.push(["p","tip-value"+(!row.proven?" uncertain":""),"Новая минус исходная: "+signed(row.delta,4)+" ± "+fmt(row.err,4)]);
+  lines.push(["p","tip-muted","Уменьшение ошибки означает улучшение. На графике оно направлено вправо."]);
+ }else{
+  lines.push(["p","tip-value"+(!row.proven?" uncertain":""),
+   signed(r.value,r.decimals)+" ± "+fmt(r.err,r.decimals)+" "+r.unit]);
+ }
+ lines.push(["p","tip-muted",getStatus(row)]);
+ return lines;
+}
+
+function renderSummary(){
+ const container=$("#summary");
+ DATA.forEach(group=>{
+  group.rows.forEach(row=>{
+   if(!row.hero)return;
+   const r=result(group,row);
+   const item=el("div","summary-card "+row.hero);
+   item.append(el("div","summary-label",row.heroLabel));
+   item.append(el("div","summary-value",signed(r.value,r.decimals)+r.suffix));
+   const extra=group.kind==="money"?" бб на 100 решений":"%";
+   item.append(el("p","",row.heroNote+" · ±"+fmt(r.err,r.decimals)+extra));
+   item.append(el("span","small-status",getStatus(row)));
+   setTip(item,tipLines(group,row));
+   container.append(item);
+  });
+ });
+}
+
+function niceMax(value){
+ if(value<=0)return 1;
+ const magnitude=Math.pow(10,Math.floor(Math.log10(value)));
+ const q=value/magnitude;
+ const step=[1,1.5,2,2.5,3,4,5,6,8,10].find(v=>v>=q)||10;
+ return step*magnitude;
+}
+function makeScale(group,rows){
+ const values=rows.map(row=>result(group,row));
+ const hi=Math.max(...values.map(r=>r.value+r.err));
+ const lo=Math.min(0,...values.map(r=>r.value-r.err));
+ const max=niceMax(Math.max(hi,0)*1.06);
+ const min=lo<0?-niceMax(-lo*1.06):0;
+ return {
+  min,max,
+  x:v=>Math.max(0,Math.min(100,(v-min)/(max-min)*100))
+ };
+}
+function axisNumber(v,group){
+ if(v===0)return "0";
+ if(group.kind==="relative")return signed(v,Number.isInteger(v)?0:1)+"%";
+ if(group.kind==="money")return signed(v,Number.isInteger(v)?0:1);
+ return signed(v,Math.abs(v)<.01?3:2);
+}
+function rowText(group,row){
+ if(row.n)return nfmt(row.n)+" решений";
+ return row.baseline||"Сравнение на сыгранных раздачах";
+}
+function renderChart(group){
+ const rows=group.rows.filter(row=>!row.separate);
+ const scale=makeScale(group,rows);
+ const chart=el("div","chart");
+ const head=el("div","chart-head");
+ head.append(el("span","",group.legend));
+ head.append(el("span","","Изменение относительно исходной модели"));
+ head.append(el("span","","Результат ± погрешность"));
+ chart.append(head);
+
+ rows.forEach((row,i)=>{
+  const r=result(group,row);
+  const color=getColor(group,row);
+  const node=el("div","row "+color);
+  const label=el("div","row-label");
+  label.append(el("div","row-title",row.name));
+  label.append(el("div","row-sub",rowText(group,row)));
+  node.append(label);
+  const plot=el("div","plot");
+  plot.setAttribute("aria-hidden","true");
+  plot.append(el("div","track"));
+  const zero=el("div","zero");
+  zero.style.left=scale.x(0)+"%";
+  plot.append(zero);
+
+  const bar=el("div","bar"+(r.value<0?" neg":""));
+  bar.style.left=Math.min(scale.x(0),scale.x(r.value))+"%";
+  bar.style.width=Math.max(.35,Math.abs(scale.x(r.value)-scale.x(0)))+"%";
+  bar.style.transitionDelay=Math.min(i*.07,.45)+"s";
+  plot.append(bar);
+
+  const whisker=el("div","whisker");
+  whisker.style.left=scale.x(r.value-r.err)+"%";
+  whisker.style.width=Math.max(.35,scale.x(r.value+r.err)-scale.x(r.value-r.err))+"%";
+  whisker.style.transitionDelay=(.64+Math.min(i*.07,.45))+"s";
+  plot.append(whisker);
+  const point=el("div","point");
+  point.style.left=scale.x(r.value)+"%";
+  point.style.transitionDelay=(.7+Math.min(i*.07,.45))+"s";
+  plot.append(point);
+  node.append(plot);
+
+  const value=el("div","row-value");
+  value.append(el("div","value",signed(r.value,r.decimals)+r.suffix));
+  value.append(el("div","uncertainty","± "+fmt(r.err,r.decimals)+r.suffix));
+  value.append(el("div","result-label",getStatus(row)));
+  node.append(value);
+  setTip(node,tipLines(group,row));
+  chart.append(node);
+ });
+
+ const axis=el("div","axis");
+ axis.append(el("span"));
+ const inner=el("div","axis-in");
+ const ticks=scale.min<0?[scale.min,0,scale.max]:[0,scale.max/2,scale.max];
+ ticks.forEach(v=>{
+  const label=el("span","",axisNumber(v,group));
+  label.style.left=scale.x(v)+"%";
+  inner.append(label);
+ });
+ axis.append(inner);
+ axis.append(el("span"));
+ chart.append(axis);
+ return chart;
+}
+
+function renderPromise(group){
+ const chart=el("div","pair");
+ const max=niceMax(Math.max(...group.rows.map(r=>r.value+(r.err||0)))*1.04);
+ group.rows.forEach((r,i)=>{
+  const entry=el("div","compare-item");
+  const h=el("div","pair-label "+r.role);
+  h.append(el("span","",r.name));
+  h.append(el("strong","",signed(r.value)+(r.err!==null?" ± "+fmt(r.err):"")));
+  entry.append(h);
+  const track=el("div","pair-track");
+  const fill=el("div","pair-fill "+r.role);
+  fill.style.width=(100*r.value/max)+"%";
+  fill.style.transitionDelay=(i*.15)+"s";
+  track.append(fill);
+  if(r.err!==null){
+   const whisker=el("div","whisker");
+   whisker.style.left=(100*(r.value-r.err)/max)+"%";
+   whisker.style.width=(200*r.err/max)+"%";
+   whisker.style.transitionDelay=(.7+i*.15)+"s";
+   track.append(whisker);
+  }
+  entry.append(track);
+  if(r.err===null){
+   const p=el("div","row-sub","Погрешность обещания не указана");
+   entry.append(p);
+  }
+  const lines=[
+   ["strong","",r.name],
+   ["p","",r.detail],
+   ["p","tip-value",signed(r.value)+(r.err!==null?" ± "+fmt(r.err):"")+" бб на 100 коллов"]
+  ];
+  setTip(entry,lines);
+  chart.append(entry);
+ });
+ return chart;
+}
+
+renderSummary();
+const sections=$("#sections");
+DATA.forEach(group=>{
+ const section=el("section","section");
+ section.id=group.id;
+ const header=el("div","section-head");
+ const title=el("div");
+ title.append(el("h2","",group.title));
+ title.append(el("p","description",group.description));
+ header.append(title);
+ header.append(el("span","unit",group.unit));
+ section.append(header);
+ section.append(group.kind==="promise"?renderPromise(group):renderChart(group));
+ if(group.note){
+  const note=el("div","note"+(group.id==="lab"||group.id==="riverMoney"?" gold":""));
+  note.append(el("span","note-mark","i"));
+  note.append(el("div","",group.note));
+  section.append(note);
+ }
+ sections.append(section);
+});
+
+const charts=document.querySelectorAll(".chart,.pair");
+if("IntersectionObserver" in window){
+ const observer=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   if(entry.isIntersecting){
+    requestAnimationFrame(()=>entry.target.classList.add("run"));
+    observer.unobserve(entry.target);
+   }
+  });
+ },{threshold:.04});
+ charts.forEach(chart=>observer.observe(chart));
+}else{
+ charts.forEach(chart=>chart.classList.add("run"));
+}
+})();
+</script>
+</body>
+</html>
