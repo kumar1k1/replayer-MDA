@@ -1,6 +1,6 @@
 'use strict'
 const {eval7}=require('../../lib/cards.js')
-function calc({h,d,r,st,joint,seed=777,target=.0015,max=160000}){
+function calc({h,d,r,st,joint,seed=777,target=.0015,max=160000,simulate=false}){
  const used=new Set([...h,...d]),n=r.length,total=st.reduce((a,b)=>a+b)
  if(![1,2,3].includes(n)||st.length!==n+1||st.some(x=>!(x>0))||h.length!==2||used.size!==2+d.length||![3,4,5].includes(d.length)||[...used].some(c=>!Number.isInteger(c)||c<0||c>=52)||joint&&n!==2)throw Error('вход')
  const clean=r.map(row=>row.map(([a,b,w])=>{
@@ -40,6 +40,71 @@ function calc({h,d,r,st,joint,seed=777,target=.0015,max=160000}){
  let cs=[...d,0,0,0,0],hero
  function rank(a,b){cs[5]=a;cs[6]=b;return eval7(cs,7)}
  function rel(x){return 1+Math.sign(rank(x.a,x.b)-hero)}
+ let free=52-used.size-2*n
+ let cost=(pairs?pairs.length:rows.reduce((s,a)=>s*a.length,1))*(d.length===3?free*(free-1)/2:d.length===4?free:1)
+ let extreme=false
+ for(let row of pairs?[pairs]:rows){
+   let peak=row.reduce((s,x)=>Math.max(s,x.w),0)
+   if(!peak)throw Error('нет вариантов')
+   for(let x of row){x.log=Math.log(x.w);x.w/=peak;if(x.w<1e-8)extreme=true}
+ }
+ if((!simulate&&d.length<5&&cost<=45000)||extreme&&cost<=2000000){
+   let stack=[],dead=new Set(used),mass=0,s=0,peak=-Infinity
+   function run(i,start,w){
+     if(i<5){
+       for(let c=start;c<52;c++)if(!dead.has(c)){cs[i]=c;run(i+1,c+1,w)}
+       return
+     }
+     hero=rank(...h)
+     let k=0
+     for(let j=0;j<n;j++)k+=rel(stack[j])*3**j
+     mass+=w;s+=w*pay[k]
+   }
+   function deal(j,l){
+     if(j===n){
+       if(l>peak){let scale=Math.exp(peak-l);mass*=scale;s*=scale;peak=l}
+       run(d.length,0,Math.exp(l-peak));return
+     }
+     for(let x of rows[j])if(!dead.has(x.a)&&!dead.has(x.b)){
+       stack[j]=x;dead.add(x.a);dead.add(x.b);deal(j+1,l+x.log);dead.delete(x.a);dead.delete(x.b)
+     }
+   }
+   if(pairs)for(let {x,y,log} of pairs){stack=[x,y];dead=new Set([...used,x.a,x.b,y.a,y.b]);deal(n,log)}
+   else deal(0,0)
+   if(!mass)throw Error('нет вариантов')
+   return {bb:s/mass,q:s/mass/total,exact:true,se:0}
+ }
+ if(extreme&&d.length===5&&n===3){
+   hero=rank(...h)
+   for(let row of rows)for(let x of row)x.z=rel(x)
+   /* Отдельные суммы по порядкам величины. Число оставшихся рук
+      проверяется целыми числами, чтобы не принять шум за вес. */
+   let groups=new Map(),peak=-Infinity,s=0,mass=0
+   for(let x of rows[2]){
+     let bucket=Math.floor(x.log/6),key=bucket*3+x.z
+     if(!groups.has(key))groups.set(key,{z:x.z,offset:bucket*6,v:new Float64Array(2757),count:new Int32Array(2757)})
+     let g=groups.get(key),{a,b}=x
+     for(let i of [0,1+a,1+b,53+a*52+b,53+b*52+a]){
+       g.v[i]+=Math.exp(x.log-g.offset);g.count[i]++
+     }
+   }
+   function left(t,a,b,c,d){
+     return t[0]-t[1+a]-t[1+b]-t[1+c]-t[1+d]+t[53+a*52+b]+t[53+a*52+c]+t[53+a*52+d]+t[53+b*52+c]+t[53+b*52+d]+t[53+c*52+d]
+   }
+   let sorted=[...groups.values()].sort((a,b)=>b.offset-a.offset)
+   for(let x of rows[0])for(let y of rows[1])if(ok(x,y)){
+     for(let g of sorted){
+       let l=x.log+y.log+g.offset
+       if(l<peak-70)break
+       if(!left(g.count,x.a,x.b,y.a,y.b))continue
+       if(l>peak){let scale=Math.exp(peak-l);s*=scale;mass*=scale;peak=l}
+       let w=Math.exp(l-peak)*left(g.v,x.a,x.b,y.a,y.b)
+       mass+=w;s+=w*pay[x.z+3*y.z+9*g.z]
+     }
+   }
+   if(!mass)throw Error('нет вариантов')
+   return {bb:s/mass,q:s/mass/total,exact:true,se:0}
+ }
  if(d.length===5){
  hero=rank(...h)
  for(let row of clean)for(let x of row)x.z=rel(x)
