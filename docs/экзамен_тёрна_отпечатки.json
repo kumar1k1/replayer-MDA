@@ -1,6 +1,6 @@
 {
  "node": "v26.13.0",
- "tools/post2/v2_open.cjs": "3635801afc3b24430997",
+ "tools/post2/v2_open.cjs": "15e5aa7ce8f4381cfea6",
  "tools/post2/v2_turn2.cjs": "7cafbb06311378155aa9",
  "tools/post2/v2_play.cjs": "2b7820a94dedacd35bf8",
  "tools/post2/v2_play_feats.cjs": "949791bac772d136754f",
@@ -21,7 +21,7 @@
  "lib/handrec.js": "edd8b07ce4405ddd7cd7",
  "lib/cards.js": "7df134dd7c903075581f",
  "docs/эталон.json": "b209137b21de57958ccb",
- "docs/ПРОТОКОЛ_ЭКЗАМЕНА_ТЁРНА.md": "99530f972281f8c4cf8c",
+ "docs/ПРОТОКОЛ_ЭКЗАМЕНА_ТЁРНА.md": "3f2c7f783b9cee9be4bc",
  "pipeline/rec/пост2/v2/игра_тёрн2и.bin": "b541c80883a24ea1af11",
  "pipeline/rec/пост2/v2/судья_тёрн2и.bin": "182cc5b31166c1ebfee9",
  "pipeline/rec/пост2/v2/кандидат2.json": "4844c13e0bb5c1c3f8f3",
