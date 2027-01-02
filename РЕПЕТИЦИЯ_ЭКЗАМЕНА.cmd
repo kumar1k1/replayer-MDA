@@ -6,4 +6,6 @@ echo РЕПЕТИЦИЯ ОБЩЕГО ЭКЗАМЕНА: 450 тысяч сданн
 node --max-old-space-size=9000 tools\post2\full_exam.cjs 450000
 if errorlevel 1 goto end
 node --max-old-space-size=9000 tools\post2\full_judge.cjs
+set ИТОГ=y1
+node --max-old-space-size=9000 tools\post2\full_judge.cjs
 :end
