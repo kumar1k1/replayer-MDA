@@ -27,4 +27,4 @@ function pick(q, { p, m, PMIN }) { const a = q.a, VS = q.pl === 'bb' || q.pl ===
 function advise(r, h, S0, type, src = SRC(r.room)) { return one(row(r, h, S0, type, src), r, S0) || one(rowR3(r, h, S0, type, src), r, S0); }
 function one(q, r, S0) { if (!q) return null; const s = score(q), b = pick(q, s), K = b < 0 ? null : (OK[q.pl][q.a] || {})[b]; return K && q.e >= K[0] && q.e < K[1] ? { z: q.z, a: q.a, b, d: (s.m[b] - s.m[q.a]) * K[2], e: q.e, place: q.pl, m: s.m, p: s.p, sz: b === 2 ? s.sz : 0, /* почему не доказано: 1 — люди так играют редко; 2 — олл-ин рискует больше, чем стек открывшего: такого не проверяли; 3 — мало осталось игроков, рядом призовые */ no: near(r, S0) ? 3 : b === 3 && q.deep > 1.25 * q.e ? 2 : s.p[b] < MINP[q.pl][b] ? 1 : 0 } : null; }
 /* осталось меньше пятой части поля (стартовый стек к среднему) — в фишках плюс, в деньгах не проверено */ function near(r, S0) { return S0 > 0 && S0 / (r.P.reduce((s, p) => s + p.st, 0) / r.P.length) < .2; }
-module.exports = { has, row, rowR3, score, pick, advise, SRC, NM };
+module.exports = { has, near, row, rowR3, score, pick, advise, SRC, NM };
